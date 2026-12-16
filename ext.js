@@ -356,7 +356,7 @@ function contactForm(id,preset={},onSaved){
    if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
    applyDeps(frm,tg.id);syncDates(tg);commit()},
   del:c?()=>{S.contacts=S.contacts.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);S.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id]}));U.cid=null;commit()}:null});
- const frm=$('#frm');if(!c)frm.dataset.sug='contato';frm.dataset.cid=id||'';depBox(frm,id||'')}
+ const frm=$('#frm');if(!c)frm.dataset.sug=U.leadCtx?'lider':'contato';frm.dataset.cid=id||'';depBox(frm,id||'')}
 
 function churchForm(id){
  const c=id?chById(id):null;
@@ -409,6 +409,9 @@ Object.assign(A,{
   if(i<0&&isFinPh(d.id)&&!isCh(c)){commit();askVia({igrejaId:c.igrejaId},r=>{if(r){c.via=r.via;c.viaIgrejaId=r.viaIgrejaId}commit()});return}
   commit()},
  editVia(){const c=ctxEnt();if(!c)return;askVia({via:c.via,viaIgrejaId:c.viaIgrejaId,igrejaId:c.igrejaId},r=>{if(r){c.via=r.via;c.viaIgrejaId=r.viaIgrejaId;commit()}})},
+ sugLeader(d){const L=U.leadCtx;U.leadCtx=null;closeM();const ch=L&&chById(L.chId),x=ch&&ch.societies.find(y=>y.id===L.sid);if(!x){A.selP({id:d.id});return}
+  if(!x.leaders.includes(d.id))x.leaders.push(d.id);x.roles=x.roles||{};if(x.roles[d.id]===undefined)x.roles[d.id]='';
+  save();U.chid=L.chId;U.view='contatos';U.sub.contatos='igrejas';societyForm(L.chId,L.sid);toast('Adicionado. Escreva o cargo e salve.')},
  sugOpen(d){closeM();if(chById(d.id))A.openChurch({id:d.id});else A.selP({id:d.id})},
  sfDel(d,e){const r=e.target.closest('.drow');if(r){r.remove();U.sfFill&&U.sfFill()}},
  sfAdd(){const v=$('#sfPick').value;if(!v)return;const p=cById(v);$('#sfRows').insertAdjacentHTML('beforeend',socRow(p,''));U.sfFill()},
@@ -433,9 +436,9 @@ document.addEventListener('input',e=>{
  if(el.name!=='f_nome'&&el.name!=='f_name')return;
  let box=frm.querySelector('#sug');if(!box){box=document.createElement('div');box.id='sug';box.className='sug';el.closest('.fld').appendChild(box)}
  const q=noAcc(el.value);if(q.length<1){box.innerHTML='';return}
- const ig=frm.dataset.sug==='igreja';
+ const ig=frm.dataset.sug==='igreja',ld=frm.dataset.sug==='lider';
  const hits=(ig?S.churches:S.contacts).filter(c=>noAcc(ig?c.name:(c.nome+' '+(c.conjuge||''))).includes(q)).slice(0,6);
- box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">Já cadastrado: toque para abrir (evita duplicar)</div>${hits.map(c=>`<div class="li clk" data-a="sugOpen" data-id="${c.id}"><div class="grow"><b>${esc(ig?c.name:c.nome+(c.conjuge?' & '+c.conjuge:''))}</b><span class="mut sml">${esc(ig?c.city||'':(chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`:(q.length>=2?`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum igual: será criado um ${ig?'nova igreja':'novo contato'}.</div>`:'')});
+ box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">${ld?'Já cadastrado: toque para adicionar como responsável desta sociedade':'Já cadastrado: toque para abrir (evita duplicar)'}</div>${hits.map(c=>`<div class="li clk" data-a="${ld?'sugLeader':'sugOpen'}" data-id="${c.id}"><div class="grow"><b>${esc(ig?c.name:c.nome+(c.conjuge?' & '+c.conjuge:''))}</b><span class="mut sml">${esc(ig?c.city||'':(chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`:(q.length>=2?`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum igual: será criado um ${ig?'nova igreja':'novo contato'}.</div>`:'')});
 
 /* arrastar linhas (mouse e toque) */
 document.addEventListener('pointerdown',e=>{
@@ -449,3 +452,7 @@ document.addEventListener('pointerdown',e=>{
   const arr=kind==='field'?FA():S[h.dataset.k];if(!arr||order.length!==arr.length)return;
   const neu=order.map(i=>arr[i]);arr.splice(0,arr.length,...neu);commit()};
  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)});
+
+{const _nl=A.newLeader,_nc=A.newContact;
+ A.newLeader=function(d){U.leadCtx={chId:d.id,sid:d.s};return _nl.call(A,d)};
+ A.newContact=function(d){U.leadCtx=null;return _nc.call(A,d)}}
