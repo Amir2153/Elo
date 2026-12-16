@@ -1,7 +1,7 @@
 /* Elo · service worker. Suba o número de VERSION a cada atualização do app. */
-const VERSION='elo-v7';
+const VERSION='elo-v8';
 const TILES='elo-tiles-v1';
-const SHELL=['./','index.html','app.css','vault.js','qrcode.js','app.js','sync.js','leaflet.js','leaflet.css','nunito-400.woff2','nunito-600.woff2','nunito-700.woff2','nunito-800.woff2','manifest.webmanifest','icon.svg','icon-192.png'];
+const SHELL=['./','index.html','app.css','vault.js','qrcode.js','app.js','ext.js','sync.js','leaflet.js','leaflet.css','nunito-400.woff2','nunito-600.woff2','nunito-700.woff2','nunito-800.woff2','manifest.webmanifest','icon.svg','icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION&&k!==TILES).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 async function trim(cache,max){const ks=await cache.keys();if(ks.length>max)await Promise.all(ks.slice(0,ks.length-max).map(k=>cache.delete(k)))}
