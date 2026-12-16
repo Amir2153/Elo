@@ -19,6 +19,13 @@ function migrateModel(){
   par2.forEach(f=>{if(f.k==='proxPedidoValor')f.prospect=1});
   if(!S.fields.basico.some(f=>f.k==='fase'))S.fields.basico.push(D.basico.find(f=>f.k==='fase'));
   S.meta.fv=2}
+ if(!S.accounts)S.accounts=[{id:'a1',name:'Nubank'},{id:'a2',name:'Bradesco'},{id:'a3',name:'Itaú'},{id:'a4',name:'APMT'}];
+ if((S.meta.fv||0)<3){
+  const D=defFields(),rec=D.contato.parceria.find(f=>f.k==='recebimento'),fix=(arr,withVia)=>{
+   const i=arr.findIndex(f=>f.k==='debito');if(i>=0)arr.splice(i,1,Object.assign({},rec));else if(!arr.some(f=>f.k==='recebimento'))arr.push(Object.assign({},rec));
+   if(withVia&&!arr.some(f=>f.k==='via')){const j=Math.max(0,arr.findIndex(f=>f.k==='tipos')+1);arr.splice(j,0,...D.contato.parceria.filter(f=>f.k==='via'||f.k==='viaIgrejaId'))}};
+  fix(S.fields.parceria,true);fix(S.fieldsIgr.parceria,false);S.meta.fv=3}
+ S.churches.forEach(ch=>(ch.societies||[]).forEach(x=>{if(!x.roles)x.roles={}}));
  const fase1=(S.phases.filter(p=>!p.partner).pop()||{}).id;
  S.contacts.concat(S.churches).forEach(c=>{
   if(!Array.isArray(c.tipos)){const t=tiposOf(c);c.tipos=t;if(t.length&&fase1)c.fase=fase1}
@@ -26,6 +33,9 @@ function migrateModel(){
   if(c.informe===undefined&&c.newsletter)c.informe='E-mail'})}
 
 /* ---------- utilidades ---------- */
+function viaCh(c){return c&&c.via==='Parceria via igreja'&&c.viaIgrejaId?chById(c.viaIgrejaId):null}
+const isFinPh=id=>/financ/i.test((S.phases.find(p=>p.id===id)||{}).name||'');
+const MONEYK=['promessaValor','promessaFreq','recebimento','debito'];
 const ctxChurch=()=>U.view==='contatos'&&U.sub.contatos==='igrejas'&&U.chid&&chById(U.chid);
 const ctxEnt=()=>ctxChurch()||S.contacts.find(c=>c.id===U.cid);
 const isCh=c=>!!chById(c.id);
@@ -48,7 +58,7 @@ function fieldsCard(){
  <div class="sml mut" style="margin-bottom:8px">Crie, renomeie, mude a ordem ou exclua qualquer campo. Excluir só esconde o campo: os valores já preenchidos continuam guardados.</div>
  <div class="seg">${[['contato','Pessoas'],['igreja','Igrejas']].map(t=>`<button class="${U.cfgEnt===t[0]?'on':''}" data-a="cfgEnt" data-s="${t[0]}">${t[1]}</button>`).join('')}</div>
  <div class="seg">${T.map(t=>`<button class="${U.cfgTab===t[0]?'on':''}" data-a="cfgTab" data-s="${t[0]}">${t[1]}</button>`).join('')}</div>
- ${FA().map((f,i)=>`<div class="li"><div class="grow"><b>${esc(f.label)}</b><span class="mut sml">${TYPE_PT[f.type]||f.type}${f.k===ess?' · obrigatório':''}</span></div>${ibtn('fmv','up','data-i="'+i+'" data-d="-1"','Subir')}${ibtn('fmv','down','data-i="'+i+'" data-d="1"','Descer')}${ibtn('fren','edit','data-i="'+i+'"','Renomear')}${f.k===ess?'':ibtn('fdel','trash','data-i="'+i+'"','Excluir')}</div>`).join('')||empty('Sem campos nesta aba.')}
+ ${FA().map((f,i)=>`<div class="li drow" data-i="${i}"><span class="dh" data-drag="field" title="Arraste para reordenar">⠿</span><div class="grow"><b>${esc(f.label)}</b><span class="mut sml">${TYPE_PT[f.type]||f.type}${f.k===ess?' · obrigatório':''}</span></div>${ibtn('fmv','up','data-i="'+i+'" data-d="-1"','Subir')}${ibtn('fmv','down','data-i="'+i+'" data-d="1"','Descer')}${ibtn('fren','edit','data-i="'+i+'"','Renomear')}${f.k===ess?'':ibtn('fdel','trash','data-i="'+i+'"','Excluir')}</div>`).join('')||empty('Sem campos nesta aba.')}
  <div class="row" style="margin-top:8px">${btn('fadd','+ Novo campo nesta aba','','soft')}${btn('fres','Restaurar campos padrão excluídos','','ghost sm')}</div></div>`}
 
 /* ---------- valores e telas de campos ---------- */
@@ -59,7 +69,7 @@ function ftxt(d,c){
  if(v===''||v==null)return '';
  if(d.type==='date')return fd(v);
  if(d.money)return R$(v);
- if(d.type==='select'){const o=optList(d).find(x=>x.v==v);return o?o.l:String(v)}
+ if(d.type==='select'){const o=optList(d).find(x=>x.v==v);return o?o.l:(d.src?'':String(v))}
  return String(v)}
 function fval(d,c){
  if(d.type==='multi'){const t=tiposOf(c);return t.length?t.map(id=>{const i=S.phases.findIndex(p=>p.id===id);return chip(S.phases[i].name,pc(i))}).join(' '):'<span class="mut">—</span>'}
@@ -69,7 +79,7 @@ function fval(d,c){
  return esc(ftxt(d,c))}
 function fieldsView(tab,c){
  const ch=isCh(c),fs=(ch?S.fieldsIgr:S.fields)[tab]||[],partner=isPartner(c);
- const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner));
+ const vc=viaCh(c);const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner)&&!(vc&&MONEYK.includes(f.k))&&!(f.k==='viaIgrejaId'&&!vc));
  return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div><div class="kv">${list.map(d=>`<div><small>${esc(d.label)}</small>${fval(d,c)}</div>`).join('')}</div>${tab==='familia'?famExtra(c):''}`}
 
 /* ---------- parceria: fases exclusivas + vários tipos ---------- */
@@ -79,14 +89,21 @@ function tParceria(c){
  <div class="steps">${fases.map(p=>{const i=S.phases.indexOf(p);return `<button class="step ${!t.length&&c.fase===p.id?'on':''}" style="--c:${pc(i)}" data-a="setPhase" data-id="${p.id}">${esc(p.name)}</button>`}).join('')}</div>
  <h3 style="margin:14px 0 6px">Tipos de parceria</h3><div class="sml mut" style="margin-bottom:6px">Marque todos os que valem para ${isCh(c)?'esta igreja':'este parceiro'}.</div>
  <div class="row">${tipos.map(p=>{const i=S.phases.indexOf(p);return `<button class="chip chipb ${t.includes(p.id)?'on':''}" style="--c:${pc(i)};padding:9px 14px;font-size:14px" data-a="toggleTipo" data-id="${p.id}">${t.includes(p.id)?ic('check')+' ':''}${esc(p.name)}</button>`}).join('')||'<span class="mut sml">Cadastre tipos em Configurações › Fases e tipos de parceria.</span>'}</div>
+ ${viaBlock(c)}
  <div style="margin-top:14px">${fieldsView('parceria',c)}</div>
  ${freqCard(c)}
- ${giftPanel(c)}`}
+ ${viaCh(c)?`<div class="note blue" style="margin-top:16px">Os valores, o recebimento e as ofertas deste parceiro aparecem na página da igreja <b>${esc(viaCh(c).name)}</b>. ${btn('openChurch','Abrir a igreja','data-id="'+viaCh(c).id+'"','soft sm')}</div>`:giftPanel(c)}
+ ${isCh(c)?viaMembers(c):''}`}
+function viaBlock(c){const v=viaCh(c);if(isCh(c)||!tiposOf(c).some(isFinPh))return '';
+ return `<div class="note" style="margin-top:12px">${v?`Parceiro financeiro <b>via igreja</b>: <span class="tag" data-a="openChurch" data-id="${v.id}">${esc(v.name)}</span>`:'Parceiro financeiro <b>direto</b>'} ${btn('editVia','Mudar','','ghost sm')}</div>`}
+function viaMembers(ch){const m=S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===ch.id);
+ return `<h3 style="margin:18px 0 6px">Parceiros via esta igreja</h3>${m.length?`<table class="tbl"><thead><tr><th>Nome</th><th>Promessa mensal</th><th>Recebimento</th></tr></thead><tbody>${m.map(p=>`<tr class="clk" data-a="selP" data-id="${p.id}"><td>${esc(p.nome)}</td><td>${pm(p)?R$(pm(p)):''}</td><td>${esc((S.accounts.find(a=>a.id===p.recebimento)||{}).name||'')}</td></tr>`).join('')}</tbody></table><div class="sml mut" style="margin-top:6px">Total mensal via igreja: <b>${R$(m.reduce((a,p)=>a+pm(p),0)+pm(ch))}</b> (inclui o que a própria igreja promete).</div>`:'<div class="mut sml">Nenhum parceiro marcado como “via igreja” aponta para esta igreja.</div>'}`}
 
 /* ---------- ofertas: gráfico 3 / 6 / 12 / completo / personalizado ---------- */
 function giftPanel(c){
  const st=U.gr[c.id]||(U.gr[c.id]={r:'6',from:addD(-90),to:TODAY});
- const gs=S.gifts.filter(g=>g.contactId===c.id).sort((a,b)=>b.date.localeCompare(a.date));
+ const ids=new Set([c.id].concat(isCh(c)?S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c.id).map(p=>p.id):[]));
+ const gs=S.gifts.filter(g=>ids.has(g.contactId)).sort((a,b)=>b.date.localeCompare(a.date));
  const cur=TODAY.slice(0,7);let chart='',per=[],title='';
  if(['3','6','12'].includes(st.r)){
   const n=+st.r,ms=Array.from({length:n},(_,i)=>ymAdd(cur,i-n+1));
@@ -110,7 +127,7 @@ function giftPanel(c){
  ${st.r==='custom'?`<div class="fgrid" style="margin-bottom:8px"><div class="fld"><label>De</label><input type="date" data-c="grfrom" data-id="${c.id}" value="${st.from||''}"></div><div class="fld"><label>Até</label><input type="date" data-c="grto" data-id="${c.id}" value="${st.to||''}"></div></div>`:''}
  <div class="note blue" style="margin-bottom:8px">${per.length?`${per.length} oferta(s) ${title}: <b>${R$(sumG(per))}</b>`:`Nenhuma oferta ${title}.`}</div>
  ${chart?`<div style="margin-bottom:8px">${chart}</div>`:''}
- <div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,false)).join('')}</div>`}
+ <div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,ids.size>1)).join('')}</div>`}
 
 /* ---------- cabeçalho do contato ---------- */
 /* (banner "Parceiro desde" já vem de app.js) */
@@ -122,7 +139,7 @@ function churchDetail(ch){
  if(!CTABS.some(t=>t[0]===U.ctab))U.ctab='resumo';
  const resumo=()=>`<div class="stack">
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Sociedades internas</h3>${btn('newSociety','+ Sociedade','data-id="'+ch.id+'"','soft sm')}</div>
- <div class="grid2">${(ch.societies||[]).map(s=>`<div class="soc"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span>${ibtn('editSociety','edit','data-id="'+ch.id+'" data-s="'+s.id+'"','Editar sociedade')}</span></div><div class="row" style="margin:8px 0">${s.leaders.map(l=>S.contacts.find(x=>x.id===l)?`<span class="tag" data-a="selP" data-id="${l}">${esc(cById(l).nome)}</span>`:'').join('')||'<span class="mut sml">Sem responsável.</span>'}</div>${btn('newLeader','+ Novo responsável','data-id="'+ch.id+'" data-s="'+s.id+'"','ghost sm')}</div>`).join('')||empty('Nenhuma sociedade cadastrada. Ex.: SAF, UMP, Conselho.')}</div></div>
+ <div class="stack">${(ch.societies||[]).map(s=>`<div class="soc"><div class="row" style="justify-content:space-between"><b>${esc(s.name)}</b><span>${ibtn('editSociety','edit','data-id="'+ch.id+'" data-s="'+s.id+'"','Editar sociedade')}</span></div>${s.leaders.some(l=>cById(l))?`<table class="tbl" style="margin:6px 0"><thead><tr><th>Nome</th><th>Cargo</th></tr></thead><tbody>${s.leaders.filter(l=>cById(l)).map(l=>`<tr><td><span class="clk" data-a="selP" data-id="${l}" style="font-weight:800;text-decoration:underline;cursor:pointer">${esc(cById(l).nome)}</span></td><td>${esc((s.roles||{})[l]||'')}</td></tr>`).join('')}</tbody></table>`:'<div class="mut sml" style="margin:8px 0">Sem responsável.</div>'}${btn('newLeader','+ Novo responsável','data-id="'+ch.id+'" data-s="'+s.id+'"','ghost sm')}</div>`).join('')||empty('Nenhuma sociedade cadastrada. Ex.: SAF, UMP, Conselho.')}</div></div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${ic('flag')} Pedidos desta igreja</h3>${btn('newReq','+ Pedido','data-id="'+ch.id+'"','soft sm')}</div>${reqs.map(r=>reqRow(r,false)).join('')||empty('Nenhum pedido.')}</div>
  <div class="card"><h3>Campanhas</h3>${S.campaigns.map(k=>`<div class="li"><div class="grow"><b>${esc(k.name)}</b><span class="mut sml">${k.sent[ch.id]?'Enviada em '+fd(k.sent[ch.id]):'Ainda não enviada'}</span></div>${btn('toggleSent',k.sent[ch.id]?'Desmarcar':'Marcar enviada','data-k="'+k.id+'" data-id="'+ch.id+'"','soft sm')}</div>`).join('')}</div>
  <div class="card"><h3>${ic('users')} Contatos desta igreja</h3>${people.map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChip(p)}</div>`).join('')||empty('Nenhum contato ligado a esta igreja.')}<div style="margin-top:8px">${btn('newContact','+ Novo contato nesta igreja','data-ch="'+ch.id+'"','soft sm')}</div></div></div>`;
@@ -290,3 +307,145 @@ Object.assign(C,{
  tbsort(el){U.tb.sort=el.value;render()},tbdir(el){U.tb.dir=+el.value;render()},tbq(el){U.tb.q=el.value;render()},
  tbcol(el){const T=U.tb;T.cols=T.cols||{};const ig=T.ent==='igrejas';const cur=(T.cols[T.ent]||(ig?['name','city','state','pastor','_reg','tipos','_n']:['nome','igrejaId','cidade','estado','tipos','_prom'])).slice();const i=cur.indexOf(el.dataset.k);if(el.checked&&i<0)cur.push(el.dataset.k);if(!el.checked&&i>=0)cur.splice(i,1);T.cols[T.ent]=cur;render()}
 });
+
+/* =====================================================================
+   Parceria direta / via igreja, departamentos, nome com sugestões,
+   foto, contas de recebimento, arrastar para ordenar
+   ===================================================================== */
+function askVia(cur,apply){
+ if(!S.churches.length){toast('Cadastre a igreja primeiro para usar “via igreja”.');apply&&apply({via:'Parceria direta',viaIgrejaId:''});return}
+ const d=$('#dlg'),isIg=cur&&cur.via==='Parceria via igreja',def=(cur&&(cur.viaIgrejaId||cur.igrejaId))||'';
+ d.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Parceria financeira</b></div><div class="stack">
+ <label class="chk"><input type="radio" name="vo" value="Parceria direta"${isIg?'':' checked'}> <b>Parceria direta</b> <span class="mut sml">(a pessoa contribui diretamente)</span></label>
+ <label class="chk"><input type="radio" name="vo" value="Parceria via igreja"${isIg?' checked':''}> <b>Parceria via igreja</b> <span class="mut sml">(os valores aparecem na página da igreja)</span></label>
+ <div class="fld" id="vcw" style="${isIg?'':'display:none'}"><label>Qual igreja?</label><select id="vch">${S.churches.map(c=>`<option value="${c.id}"${c.id===def?' selected':''}>${esc(c.name)} · ${esc(c.city)}</option>`).join('')}</select></div></div>
+ <div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeD">Cancelar</button><button type="button" class="btn" id="vok">Confirmar</button></div></div>`;
+ d.classList.add('on');
+ d.querySelectorAll('input[name=vo]').forEach(r=>r.onchange=()=>{$('#vcw').style.display=d.querySelector('input[name=vo]:checked').value==='Parceria via igreja'?'':'none'});
+ $('#vok').onclick=()=>{const v=d.querySelector('input[name=vo]:checked').value;const ch=v==='Parceria via igreja'?$('#vch').value:'';closeD();apply&&apply({via:v,viaIgrejaId:ch})}}
+const setSel=(frm,n,v)=>{const el=frm.elements[n];if(el)el.value=v||''};
+
+/* departamentos da igreja dentro do formulário de contato */
+function depBox(frm,cid){
+ const box=frm.querySelector('#depBox');if(!box)return;
+ const sel=frm.elements['f_igrejaId'],ch=sel&&chById(sel.value);
+ if(!ch){box.innerHTML='';box.dataset.ch='';return}
+ const keep={};box.querySelectorAll('input[name=dp]').forEach(i=>{keep[i.value]={on:i.checked,c:(box.querySelector('[name="dc_'+i.value+'"]')||{}).value}});
+ box.dataset.ch=ch.id;
+ box.innerHTML=`<h4 class="fsec" style="margin-top:14px">Departamentos de ${esc(ch.name)}</h4><div class="sml mut" style="margin-bottom:6px">Marque se esta pessoa faz parte e escreva o cargo.</div>
+ ${(ch.societies||[]).map(x=>{const k=keep[x.id],on=k?k.on:(cid&&x.leaders.includes(cid)),cg=k?k.c:((x.roles||{})[cid]||'');return `<div class="row" style="margin:4px 0"><label class="chk" style="flex:1"><input type="checkbox" name="dp" value="${x.id}"${on?' checked':''}> ${esc(x.name)}</label><input name="dc_${x.id}" placeholder="Cargo" value="${esc(cg||'')}" style="max-width:150px"></div>`}).join('')}
+ <div class="row" style="margin-top:8px"><input name="ndn" placeholder="+ Criar novo departamento nesta igreja" style="flex:1"><input name="ndc" placeholder="Cargo" style="max-width:150px"></div>`}
+function applyDeps(frm,pid){
+ const box=frm.querySelector('#depBox');if(!box||!box.dataset.ch)return;const ch=chById(box.dataset.ch);if(!ch)return;
+ (ch.societies||[]).forEach(x=>{const cb=box.querySelector('input[name=dp][value="'+x.id+'"]');if(!cb)return;x.roles=x.roles||{};
+  if(cb.checked){if(!x.leaders.includes(pid))x.leaders.push(pid);x.roles[pid]=(box.querySelector('[name="dc_'+x.id+'"]')||{}).value||''}
+  else{x.leaders=x.leaders.filter(l=>l!==pid);delete x.roles[pid]}});
+ const nn=(box.querySelector('[name=ndn]')||{}).value;
+ if(nn&&nn.trim()){ch.societies.push({id:'s'+uid(),name:nn.trim(),leaders:[pid],roles:{[pid]:(box.querySelector('[name=ndc]')||{}).value||''}})}}
+
+/* foto ao cadastrar */
+function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
+
+function contactForm(id,preset={},onSaved){
+ const c=id?cById(id):null;U.pendFoto=null;
+ const extra=`<div id="depBox"></div><div class="row" style="margin-top:12px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${c?'Adicionar foto':'Foto do contato'}<input type="file" accept="image/*" hidden id="nfoto"></label><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"></div>`;
+ openForm({title:c?'Editar contato':'Novo contato',defs:sectionDefs(['basico','endereco','parceria','familia']),extra,vals:c||Object.assign({fase:(S.phases.find(p=>!p.partner)||{}).id,userStatus:S.userStatuses[0],pais:'Brasil'},preset),
+  save:(v,frm)=>{let tg=c;if(c)Object.assign(c,v);else{const n=Object.assign({id:'p'+uid(),fotos:[],groups:[],notas:''},v);S.contacts.push(n);tg=n;U.cid=n.id;U.view='contatos';U.sub.contatos='pessoas';onSaved&&onSaved(n.id)}
+   if(!tiposOf(tg).some(isFinPh)){tg.via='';tg.viaIgrejaId=''}else if(tg.via!=='Parceria via igreja')tg.viaIgrejaId='';
+   if(tiposOf(tg).length&&!tg.parceiroDesde)tg.parceiroDesde=TODAY;
+   if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
+   applyDeps(frm,tg.id);syncDates(tg);commit()},
+  del:c?()=>{S.contacts=S.contacts.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);S.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id]}));U.cid=null;commit()}:null});
+ const frm=$('#frm');if(!c)frm.dataset.sug='contato';frm.dataset.cid=id||'';depBox(frm,id||'')}
+
+function churchForm(id){
+ const c=id?chById(id):null;
+ openForm({title:c?'Editar igreja':'Nova igreja',vals:c||{pais:'Brasil'},defs:sectionDefs(['basico','endereco','parceria'],S.fieldsIgr),
+  extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>`,
+  save:v=>{if(c)Object.assign(c,v);else{const n=Object.assign({id:'c'+uid(),societies:[],tipos:[]},v);if(!n.tipos)n.tipos=[];S.churches.push(n);U.chid=n.id;U.view='contatos';U.sub.contatos='igrejas'}
+   if(v.tipos&&v.tipos.length){const t=c||S.churches[S.churches.length-1];if(!t.parceiroDesde)t.parceiroDesde=TODAY}commit()},
+  del:c?()=>{S.churches=S.churches.filter(x=>x.id!==id);S.contacts.forEach(p=>{if(p.igrejaId===id)p.igrejaId='';if(p.viaIgrejaId===id){p.viaIgrejaId='';p.via=''}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);U.chid=null;commit()}:null});
+ if(!c)$('#frm').dataset.sug='igreja'}
+
+/* sociedade: linhas arrastáveis com cargo */
+function socRow(p,cargo){return `<div class="li drow" data-id="${p.id}"><span class="dh" data-drag="dom" title="Arraste para reordenar">⠿</span><div class="grow"><b>${esc(p.nome)}</b></div><input class="cg" placeholder="Cargo" value="${esc(cargo||'')}" style="max-width:140px">${ibtn('sfDel','trash','','Tirar da lista')}</div>`}
+function societyForm(chId,sid){
+ const ch=chById(chId),s=sid?ch.societies.find(x=>x.id===sid):null;
+ const rows=(s?s.leaders:[]).map(l=>S.contacts.find(x=>x.id===l)).filter(Boolean);
+ const extra=`<div class="fld" style="margin-top:10px"><label>Responsáveis e cargos (arraste ⠿ para ordenar)</label><div id="sfRows">${rows.map(p=>socRow(p,(s.roles||{})[p.id])).join('')}</div>
+ <div class="row" style="margin-top:8px"><select id="sfPick" style="flex:1"></select>${btn('sfAdd','+ Adicionar','','soft sm')}</div>
+ <div class="row" style="margin-top:6px">${btn('sfNew','Cadastrar pessoa nova agora','','ghost sm')}</div></div>`;
+ const fillPick=()=>{const used=new Set([...document.querySelectorAll('#sfRows .drow')].map(r=>r.dataset.id));const a=S.contacts.filter(c=>!used.has(c.id));const mine=a.filter(c=>c.igrejaId===chId),oth=a.filter(c=>c.igrejaId!==chId);
+  $('#sfPick').innerHTML='<option value="">— escolher pessoa —</option>'+(mine.length?`<optgroup label="Desta igreja">${mine.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="Outras">${oth.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')};
+ U.sfFill=fillPick;U.sfCtx={chId,sid};
+ openForm({title:s?'Editar sociedade interna':'Nova sociedade interna',vals:s||{},defs:[{k:'name',label:'Nome (ex.: SAF, UMP, Conselho, Diaconia, Escola Dominical)',type:'text',full:1}],extra,
+  save:(v,frm)=>{const st=readSoc(frm);if(s){s.name=v.name;s.leaders=st.leaders;s.roles=st.roles}else ch.societies.push({id:'s'+uid(),name:v.name,leaders:st.leaders,roles:st.roles});commit()},
+  del:s?()=>{ch.societies=ch.societies.filter(x=>x.id!==sid);commit()}:null});
+ fillPick()}
+function readSoc(frm){const leaders=[],roles={};frm.querySelectorAll('#sfRows .drow').forEach(r=>{leaders.push(r.dataset.id);roles[r.dataset.id]=r.querySelector('.cg').value.trim()});return{leaders,roles}}
+
+/* ---------- contas de recebimento + nova aba em Configurações ---------- */
+function contasTab(){return `<div class="stack"><div class="note">Cadastre as contas onde as ofertas chegam. Elas aparecem no campo “Recebimento” da aba Parceria. Arraste ⠿ para mudar a ordem.</div>${listEd('Contas de recebimento','accounts','Ex.: Nubank, Bradesco, Itaú, APMT.')}</div>`}
+function vConfig(){const cur=U.sub.config||'geral';return `<div class="stack">${seg([['geral','Geral'],['contas','Contas'],['seguranca','Segurança'],['sincronia','Sincronia']],cur)}${cur==='contas'?contasTab():cur==='seguranca'?securityTab():cur==='sincronia'?syncTab():vConfigGeral()}</div>`}
+
+/* ---------- Painel: via igreja x diretos ---------- */
+function pVisao(){
+ const pl=totalPledge(),ser=monthsSeries(6),partners=allEnts().filter(isPartner);
+ const ph=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i)}));
+ const via=S.churches.map((c,i)=>{const v=pm(c)+S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c.id).reduce((a,p)=>a+pm(p),0);return{l:c.name,v,c:pc(i+2),t:R$(v)}}).filter(x=>x.v>0);
+ const dir=S.churches.map((c,i)=>{const v=S.contacts.filter(p=>p.igrejaId===c.id&&!viaCh(p)).reduce((a,p)=>a+pm(p),0);return{l:c.name,v,c:pc(i+4),t:R$(v)}}).filter(x=>x.v>0);
+ return `<div class="grid2"><div class="card hl"><h3>Meta de sustento</h3><div class="row" style="gap:20px">${ring(S.goal?pl/S.goal*100:0,{size:140,label:'prometido'})}<div><div class="h2">${R$(pl)}</div><div class="mut">de ${R$(S.goal)} por mês</div><div class="sml" style="margin-top:6px">${partners.length} parceiros ativos</div></div></div></div>
+ <div class="card"><h3>Recebido nos últimos 6 meses</h3>${bars(ser.map(s=>({l:s.l,v:s.v,c:'#A8D5BA'})),{fmt:v=>v?Math.round(v):''})}</div>
+ <div class="card"><h3>Contatos por fase</h3><div class="row" style="gap:18px">${donut(ph,{center:S.contacts.length+' contatos'})}${legend(ph)}</div></div>
+ <div class="card"><h3>Promessa mensal via igreja</h3>${via.length?`<div class="sml mut" style="margin-bottom:6px">Parceiros que contribuem por meio da igreja.</div>${donut(via,{center:R$(via.reduce((a,x)=>a+x.v,0))})}${legend(via)}`:empty('Nenhum parceiro “via igreja” ainda.')}</div>
+ <div class="card"><h3>Parceiros diretos por igreja de origem</h3>${dir.length?`<div class="sml mut" style="margin-bottom:6px">Pessoas que ofertam diretamente, agrupadas pela igreja que frequentam.</div>${donut(dir,{center:R$(dir.reduce((a,x)=>a+x.v,0))})}${legend(dir)}`:empty('Nenhum parceiro direto ligado a uma igreja.')}</div></div>`}
+
+/* ---------- ações ---------- */
+Object.assign(A,{
+ toggleTipo(d){const c=ctxEnt();if(!c)return;const t=tiposOf(c).slice(),i=t.indexOf(d.id);
+  if(i>=0)t.splice(i,1);else{t.push(d.id);if(!c.parceiroDesde)c.parceiroDesde=TODAY}
+  c.tipos=t;
+  if(!t.some(isFinPh)){c.via='';c.viaIgrejaId=''}
+  if(i<0&&isFinPh(d.id)&&!isCh(c)){commit();askVia({igrejaId:c.igrejaId},r=>{if(r){c.via=r.via;c.viaIgrejaId=r.viaIgrejaId}commit()});return}
+  commit()},
+ editVia(){const c=ctxEnt();if(!c)return;askVia({via:c.via,viaIgrejaId:c.viaIgrejaId,igrejaId:c.igrejaId},r=>{if(r){c.via=r.via;c.viaIgrejaId=r.viaIgrejaId;commit()}})},
+ sugOpen(d){closeM();if(chById(d.id))A.openChurch({id:d.id});else A.selP({id:d.id})},
+ sfDel(d,e){const r=e.target.closest('.drow');if(r){r.remove();U.sfFill&&U.sfFill()}},
+ sfAdd(){const v=$('#sfPick').value;if(!v)return;const p=cById(v);$('#sfRows').insertAdjacentHTML('beforeend',socRow(p,''));U.sfFill()},
+ sfNew(){const frm=$('#frm'),c=U.sfCtx,ch=chById(c.chId),st=readSoc(frm),nm=(frm.elements['f_name'].value||'').trim();
+  if(!nm){toast('Escreva o nome da sociedade primeiro.');return}
+  let s=c.sid?ch.societies.find(x=>x.id===c.sid):null;
+  if(s){s.name=nm;s.leaders=st.leaders;s.roles=st.roles}else{s={id:'s'+uid(),name:nm,leaders:st.leaders,roles:st.roles};ch.societies.push(s)}
+  save();A.newLeader({id:c.chId,s:s.id})}
+});
+
+/* ---------- listeners globais: formulário, sugestões, foto, arrastar ---------- */
+document.addEventListener('change',e=>{
+ const el=e.target,frm=el.closest&&el.closest('#frm');
+ if(el.id==='nfoto'&&el.files[0]){shrink(el.files[0],u=>{U.pendFoto=u;const im=$('#nfprev');if(im){im.src=u;im.style.display=''}});return}
+ if(!frm)return;
+ if(el.name==='f_igrejaId')depBox(frm,frm.dataset.cid||'');
+ if(el.name==='f_tipos'&&isFinPh(el.value)&&frm.elements['f_via']){
+  if(el.checked)askVia({via:frm.elements['f_via'].value,viaIgrejaId:frm.elements['f_viaIgrejaId']&&frm.elements['f_viaIgrejaId'].value,igrejaId:frm.elements['f_igrejaId']&&frm.elements['f_igrejaId'].value},r=>{if(r){setSel(frm,'f_via',r.via);setSel(frm,'f_viaIgrejaId',r.viaIgrejaId)}});
+  else{setSel(frm,'f_via','');setSel(frm,'f_viaIgrejaId','')}}});
+document.addEventListener('input',e=>{
+ const el=e.target,frm=el.closest&&el.closest('#frm');if(!frm||!frm.dataset.sug)return;
+ if(el.name!=='f_nome'&&el.name!=='f_name')return;
+ let box=frm.querySelector('#sug');if(!box){box=document.createElement('div');box.id='sug';box.className='sug';el.closest('.fld').appendChild(box)}
+ const q=noAcc(el.value);if(q.length<1){box.innerHTML='';return}
+ const ig=frm.dataset.sug==='igreja';
+ const hits=(ig?S.churches:S.contacts).filter(c=>noAcc(ig?c.name:(c.nome+' '+(c.conjuge||''))).includes(q)).slice(0,6);
+ box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">Já cadastrado: toque para abrir (evita duplicar)</div>${hits.map(c=>`<div class="li clk" data-a="sugOpen" data-id="${c.id}"><div class="grow"><b>${esc(ig?c.name:c.nome+(c.conjuge?' & '+c.conjuge:''))}</b><span class="mut sml">${esc(ig?c.city||'':(chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`:(q.length>=2?`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum igual: será criado um ${ig?'nova igreja':'novo contato'}.</div>`:'')});
+
+/* arrastar linhas (mouse e toque) */
+document.addEventListener('pointerdown',e=>{
+ const h=e.target.closest&&e.target.closest('.dh');if(!h)return;
+ const row=h.closest('.drow'),cont=row&&row.parentElement;if(!row)return;
+ e.preventDefault();row.classList.add('dragging');
+ const mv=ev=>{const sib=[...cont.children].filter(x=>x.classList.contains('drow')&&x!==row);if(!sib.length)return;let t=null;for(const x of sib){const r=x.getBoundingClientRect();if(ev.clientY<r.top+r.height/2){t=x;break}}if(t)cont.insertBefore(row,t);else sib[sib.length-1].after(row)};
+ const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);row.classList.remove('dragging');
+  const kind=h.dataset.drag;if(kind==='dom')return;
+  const order=[...cont.children].filter(x=>x.classList.contains('drow')).map(x=>+x.dataset.i);
+  const arr=kind==='field'?FA():S[h.dataset.k];if(!arr||order.length!==arr.length)return;
+  const neu=order.map(i=>arr[i]);arr.splice(0,arr.length,...neu);commit()};
+ document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up)});

@@ -106,7 +106,7 @@ function demo(){
  {id:uid(),churchId:'c2',type:'Vídeo',text:'Pediram um vídeo de 3 minutos para o culto de missões.',due:addD(10),done:false},
  {id:uid(),churchId:'c1',type:'Contato pessoal',text:'A SAF quer uma conversa por Zoom com a família.',due:addD(2),done:false},
  {id:uid(),churchId:'c4',type:'Informação',text:'Querem o relatório financeiro do último ano.',due:addD(15),done:false}];
- return {v:1,goal:3000,phases,userStatuses:['Ativo','Em oração','Pausado','Encerrado'],taskTypes:['Encontro','Ligar','E-mail','Carta/Email','WhatsApp','Mensagem Facebook','Carta de Oração','Agradecer','Presente','A Fazer'],purposes:['Desafio','Agradecer','Envio em massa','Manter contato','Parabenizar'],contactDays:[1,2,3,4,5],requestTypes:['Vídeo','Informação','Contato pessoal','Outro'],
+ return {v:1,goal:3000,accounts:[{id:'a1',name:'Nubank'},{id:'a2',name:'Bradesco'},{id:'a3',name:'Itaú'},{id:'a4',name:'APMT'}],phases,userStatuses:['Ativo','Em oração','Pausado','Encerrado'],taskTypes:['Encontro','Ligar','E-mail','Carta/Email','WhatsApp','Mensagem Facebook','Carta de Oração','Agradecer','Presente','A Fazer'],purposes:['Desafio','Agradecer','Envio em massa','Manter contato','Parabenizar'],contactDays:[1,2,3,4,5],requestTypes:['Vídeo','Informação','Contato pessoal','Outro'],
  groupsCustom:[{id:'g1',name:'Mobilizadores'},{id:'g2',name:'Líderes de igreja'}],
  fields:defFields().contato,fieldsIgr:defFields().igreja,
  churches,contacts,gifts,tasks,history,events,campaigns,requests};
@@ -114,12 +114,12 @@ function demo(){
 const fld=(k,label,type,o={})=>Object.assign({k,label,type,vis:true,builtin:true},o);
 function defFields(){
  const f=fld;
- const parc=()=>[f('tipos','Tipos de parceria','multi',{src:'partnerPhases'}),f('parceiroDesde','Parceiro desde','date'),f('proxPedidoValor','Próximo pedido (valor)','number',{money:1,prospect:1}),f('promessaValor','Promessa mensal (valor)','number',{money:1}),f('promessaFreq','Frequência','select',{opts:['Mensal','Trimestral','Semestral','Anual','Única']}),f('informe','Recebe o Informe mensal (PDF) por','select',{opts:['E-mail','WhatsApp','Impresso','Não recebe']}),f('referencia','Indicado por','text'),f('debito','Débito automático','check'),f('falecido','Falecido','check')];
+ const parc=()=>[f('tipos','Tipos de parceria','multi',{src:'partnerPhases'}),f('parceiroDesde','Parceiro desde','date'),f('proxPedidoValor','Próximo pedido (valor)','number',{money:1,prospect:1}),f('promessaValor','Promessa mensal (valor)','number',{money:1}),f('promessaFreq','Frequência','select',{opts:['Mensal','Trimestral','Semestral','Anual','Única']}),f('informe','Recebe o Informe mensal (PDF) por','select',{opts:['E-mail','WhatsApp','Impresso','Não recebe']}),f('referencia','Indicado por','text'),f('recebimento','Recebimento (conta)','select',{src:'accounts'}),f('falecido','Falecido','check')];
  return {
  contato:{
   basico:[f('nome','Nome','text'),f('conjuge','Cônjuge','text'),f('igrejaId','Igreja','select',{src:'churches'}),f('userStatus','Status do usuário','select',{src:'userStatuses'}),f('fase','Fase da parceria','select',{src:'phases'}),f('telefone','Telefone','tel'),f('whatsapp','WhatsApp','tel'),f('email','E-mail','email')],
   endereco:[f('rua','Rua e número','text'),f('bairro','Bairro','text'),f('cidade','Cidade','text'),f('estado','Estado','text'),f('cep','CEP','text'),f('pais','País','text'),f('comercial','Telefone comercial','tel'),f('site','Site ou rede social','text')],
-  parceria:parc(),
+  parceria:(()=>{const a=parc();a.splice(1,0,f('via','Forma de parceria financeira','select',{opts:['Parceria direta','Parceria via igreja']}),f('viaIgrejaId','Igreja (parceria via igreja)','select',{src:'churches'}));return a})(),
   familia:[f('lado','Lado familiar','select',{opts:['Dele','Dela','Ambos','Nenhum']}),f('nivel','Nível de relacionamento','select',{opts:['Família próxima','Família distante','Amigo próximo','Conhecido','Igreja']}),f('filhos','Filhos','text'),f('irmaos','Irmãos','text'),f('aniv','Aniversário','date'),f('anivConjuge','Aniversário do cônjuge','date'),f('anivCasamento','Aniversário de casamento','date'),f('interesses','Interesses','text')]},
  igreja:{
   basico:[f('name','Nome da igreja','text'),f('pastor','Pastor','text'),f('phone','Telefone','tel'),f('whatsapp','WhatsApp','tel'),f('email','E-mail','email'),f('userStatus','Status','select',{src:'userStatuses'}),f('fase','Fase da parceria','select',{src:'phases'}),f('notes','Notas','textarea')],
@@ -199,6 +199,7 @@ function optList(d){
  if(d.src==='phases')return S.phases.filter(p=>!p.partner).map(p=>({v:p.id,l:p.name}));
  if(d.src==='partnerPhases')return S.phases.filter(p=>p.partner).map(p=>({v:p.id,l:p.name}));
  if(d.src==='contacts')return S.contacts.map(c=>({v:c.id,l:c.nome})).concat(S.churches.map(c=>({v:c.id,l:'Igreja: '+c.name})));
+ if(d.src==='accounts')return S.accounts.map(c=>({v:c.id,l:c.name}));
  if(d.src==='campaigns')return S.campaigns.map(c=>({v:c.id,l:c.name}));
  const a=d.src?S[d.src]:d.opts||[];return a.map(x=>typeof x==='string'?{v:x,l:x}:x)}
 function F(d,val){
@@ -749,7 +750,7 @@ function pProgresso(){
 
 /* ============ configurações ============ */
 function listEd(title,key,help){
- return `<div class="card"><h3>${title}</h3>${help?`<div class="sml mut" style="margin-bottom:6px">${help}</div>`:''}${S[key].map((it,i)=>{const nm=typeof it==='string'?it:it.name;return `<div class="li"><div class="grow"><b>${esc(nm)}</b>${it.partner!==undefined?`<label class="chk sml" style="font-weight:600"><input type="checkbox" data-c="partnerf" data-i="${i}"${it.partner?' checked':''}> é tipo de parceria (pode ter vários)</label>`:''}</div>${ibtn('lmv','up','data-k="'+key+'" data-i="'+i+'" data-d="-1"','Subir')}${ibtn('lmv','down','data-k="'+key+'" data-i="'+i+'" data-d="1"','Descer')}${ibtn('lren','edit','data-k="'+key+'" data-i="'+i+'"','Renomear')}${ibtn('ldel','trash','data-k="'+key+'" data-i="'+i+'"','Excluir')}</div>`}).join('')}<div class="row" style="margin-top:8px"><input id="add_${key}" placeholder="Novo item" style="flex:1" data-enter="ladd" data-k="${key}">${btn('ladd','+ Adicionar','data-k="'+key+'"','soft')}</div></div>`}
+ return `<div class="card"><h3>${title}</h3>${help?`<div class="sml mut" style="margin-bottom:6px">${help}</div>`:''}${S[key].map((it,i)=>{const nm=typeof it==='string'?it:it.name;return `<div class="li drow" data-i="${i}"><span class="dh" data-drag="list" data-k="${key}" title="Arraste para reordenar">⠿</span><div class="grow"><b>${esc(nm)}</b>${it.partner!==undefined?`<label class="chk sml" style="font-weight:600"><input type="checkbox" data-c="partnerf" data-i="${i}"${it.partner?' checked':''}> é tipo de parceria (pode ter vários)</label>`:''}</div>${ibtn('lmv','up','data-k="'+key+'" data-i="'+i+'" data-d="-1"','Subir')}${ibtn('lmv','down','data-k="'+key+'" data-i="'+i+'" data-d="1"','Descer')}${ibtn('lren','edit','data-k="'+key+'" data-i="'+i+'"','Renomear')}${ibtn('ldel','trash','data-k="'+key+'" data-i="'+i+'"','Excluir')}</div>`}).join('')}<div class="row" style="margin-top:8px"><input id="add_${key}" placeholder="Novo item" style="flex:1" data-enter="ladd" data-k="${key}">${btn('ladd','+ Adicionar','data-k="'+key+'"','soft')}</div></div>`}
 function vConfig(){const cur=U.sub.config||'geral';return `<div class="stack">${seg([['geral','Geral'],['seguranca','Segurança'],['sincronia','Sincronia']],cur)}${cur==='seguranca'?securityTab():cur==='sincronia'?syncTab():vConfigGeral()}</div>`}
 function vConfigGeral(){
  const T=[['basico','Dados básicos'],['endereco','Endereço'],['parceria','Parceria'],['familia','Família']];
@@ -931,7 +932,7 @@ const A={
  saveRoute(){const R=U.route;R.stops.forEach((s,i)=>S.events.push({id:uid(),date:R.legs[i].date,time:R.legs[i].t,title:'Visita: '+s.name,kind:'Visita',contactId:'',churchId:s.id,place:s.city,notes:'Roteiro automático'}));toast('Roteiro salvo no calendário.');commit()},
  cfgTab(d){U.cfgTab=d.s;render()},
  saveGoal(){S.goal=+$('#goal').value||0;commit();toast('Meta atualizada.')},
- ladd(d){const i=$('#add_'+d.k),v=i.value.trim();if(!v)return;S[d.k].push(d.k==='phases'?{id:'f'+uid(),name:v,partner:false}:v);commit()},
+ ladd(d){const i=$('#add_'+d.k),v=i.value.trim();if(!v)return;S[d.k].push(d.k==='phases'?{id:'f'+uid(),name:v,partner:false}:d.k==='accounts'?{id:'a'+uid(),name:v}:v);commit()},
  lmv(d){const a=S[d.k],i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit()},
  lren(d){const a=S[d.k],i=+d.i,old=typeof a[i]==='string'?a[i]:a[i].name;
   openForm({title:'Renomear',defs:[{k:'n',label:'Novo nome',type:'text',full:1}],vals:{n:old},save:v=>{const n=v.n.trim();if(!n)return;if(typeof a[i]==='string'){a[i]=n;const ren=(arr,f)=>arr.forEach(x=>{if(x[f]===old)x[f]=n});if(d.k==='taskTypes'){ren(S.tasks,'type');ren(S.history,'type')}if(d.k==='purposes'){ren(S.tasks,'purpose');ren(S.history,'purpose')}if(d.k==='userStatuses')ren(S.contacts,'userStatus');if(d.k==='requestTypes')ren(S.requests,'type')}else a[i].name=n;commit()}})},
