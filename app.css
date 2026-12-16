@@ -180,3 +180,5 @@ input[type=checkbox]{width:auto}
 .pinl{position:absolute;top:34px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:800;color:#2E3B38;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
 .leaflet-div-icon{background:none;border:0}
 a.btn{text-decoration:none}
+
+html,body{overscroll-behavior-y:none}
