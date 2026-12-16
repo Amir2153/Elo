@@ -431,10 +431,16 @@ function b32dec(t){let bits=0,v=0;const o=[];for(const ch of t.toUpperCase()){co
 async function hotp(sec,n){const k=await crypto.subtle.importKey('raw',b32dec(sec),{name:'HMAC',hash:'SHA-1'},false,['sign']);const b=new DataView(new ArrayBuffer(8));b.setUint32(0,Math.floor(n/4294967296));b.setUint32(4,n>>>0);const h=new Uint8Array(await crypto.subtle.sign('HMAC',k,b.buffer)),o=h[19]&15;return String((((h[o]&127)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3])%1000000).padStart(6,'0')}
 /* devolve o passo aceito (para impedir reuso do mesmo código) ou -1 */
 async function totpCheck(sec,code,last){const st=Math.floor(Date.now()/30000);for(const d of[0,-1,1]){if(st+d<=last)continue;if(await hotp(sec,st+d)===code)return st+d}return -1}
+const TRUST_KEY='elo-trust',TRUST_DAYS=30;
+function trustOk(t){try{const id=localStorage.getItem(TRUST_KEY);return !!(id&&t.trust&&t.trust.id===id&&t.trust.exp>Date.now())}catch(e){return false}}
+function askTrust(){
+ openForm({title:'Confiar neste aparelho?',defs:[],saveLabel:'Confiar por 30 dias',extra:'<div class="note" style="margin-top:10px">Nos próximos 30 dias este aparelho pedirá só a senha (ou a biometria), sem o código do Authenticator. Use só em aparelho seu. Cada aparelho decide separadamente. Você pode cancelar em Configurações → Segurança.</div>',
+  save:()=>{const t=S.security&&S.security.totp;if(!t)return;const id=b32enc(crypto.getRandomValues(new Uint8Array(16)));t.trust={id,exp:Date.now()+TRUST_DAYS*864e5};try{localStorage.setItem(TRUST_KEY,id)}catch(e){toast('Este navegador não permite guardar a confiança.');delete t.trust;return}save();toast('Aparelho confiável por 30 dias.');render()}})}
 async function finishLogin(method){
  await refreshFlags();U.fails=0;
  const t=S.security&&S.security.totp;
- if(t&&(method==='pw'||t.withBio)){U.auth=false;U.mode='totp';render();setTimeout(()=>{if(U.mode==='totp')lockNow()},120000);return}
+ if(t&&t.trust&&t.trust.exp<=Date.now()){delete t.trust;try{localStorage.removeItem(TRUST_KEY)}catch(e){}save()}
+ if(t&&(method==='pw'||t.withBio)&&!trustOk(t)){U.auth=false;U.mode='totp';render();setTimeout(()=>{if(U.mode==='totp')lockNow()},120000);return}
  U.auth=true;U.mode='lock';U.view='inicio';migrate();startIdle();render()}
 
 /* ============ cofre: bloqueio, backup, início ============ */
@@ -752,6 +758,7 @@ function securityTab(){
  <div class="card"><h3>${ic('lock')} Acesso e autenticação</h3><div class="stack">
   <div class="row"><b>Biometria</b>${chip(U.bio?'ativada':'desativada',U.bio?'var(--mint)':'#EFEAE0')}${U.bio?btn('disableBio','Desativar','','ghost sm'):btn('enableBio','Ativar biometria','','soft sm')}</div>
   <div class="row"><b>Autenticador (Google Authenticator)</b>${chip(S.security.totp?'ativo':'desativado',S.security.totp?'var(--mint)':'#EFEAE0')}${S.security.totp?btn('totpOff','Desativar','','danger sm'):btn('totpSetup','Ativar com QR code','','soft sm')}</div>
+  ${S.security.totp?`<div class="row"><b>Aparelho confiável</b>${trustOk(S.security.totp)?chip('até '+fd(new Date(S.security.totp.trust.exp).toISOString().slice(0,10)),'var(--mint)')+btn('trustOff','Esquecer confiança deste aparelho','','ghost sm'):chip('não','#EFEAE0')+btn('trustOn','Confiar por 30 dias','','soft sm')+(S.security.totp.trust?btn('trustOff','Esquecer confiança deste aparelho','','ghost sm'):'')}</div>`:''}
   ${S.security.totp?`<label class="chk"><input type="checkbox" data-c="totpBio" ${S.security.totp.withBio?'checked':''}> Pedir o código também depois da biometria</label>`:''}
   <div class="row"><b>Código de recuperação</b>${chip(U.rec?'ativo':'não criado',U.rec?'var(--mint)':'#EFEAE0')}${btn('makeRec',U.rec?'Gerar novo código':'Criar código','','soft sm')}${U.rec?btn('revokeRec','Revogar','','danger sm'):''}</div>
   <div class="sml mut">${S.meta.recoveryEmail?'E-mail cadastrado: '+esc(S.meta.recoveryEmail)+'. ':''}A biometria só abre o cofre neste aparelho. O autenticador é uma segunda barreira para entrar no app (ele não substitui a senha, que é o que criptografa os dados). Se trocar a senha, ative de novo a biometria e gere outro código.</div></div></div>
@@ -792,7 +799,7 @@ const A={
   const t=S&&S.security&&S.security.totp;if(!t){await lockNow();return}
   const st=await totpCheck(t.secret,c,t.lastStep||0);
   if(st<0){U.fails++;$('#tc').value='';toast('Código incorreto ou já usado.');if(U.fails>=5){await lockNow();toast('Muitas tentativas. Entre de novo.')}return}
-  t.lastStep=st;save();U.fails=0;U.auth=true;U.mode='lock';U.view='inicio';migrate();startIdle();render()},
+  t.lastStep=st;save();U.fails=0;U.auth=true;U.mode='lock';U.view='inicio';migrate();startIdle();render();if(!trustOk(t)){let n=0;const iv=setInterval(()=>{if(!U.auth||++n>60)return clearInterval(iv);if(!$('#modal').innerHTML){clearInterval(iv);askTrust()}},500)}},
  totpSetup(){
   U.tmpSecret=U.tmpSecret||b32enc(crypto.getRandomValues(new Uint8Array(20)));
   const sec=U.tmpSecret,uri='otpauth://totp/Elo?secret='+sec+'&issuer=Elo&algorithm=SHA1&digits=6&period=30';
@@ -801,10 +808,12 @@ const A={
   save:async()=>{const c=($('#tc').value||'').replace(/\D/g,'');const st=await totpCheck(sec,c,0);
    if(st<0){toast('Código incorreto. Confira a hora do celular e tente de novo.');setTimeout(()=>A.totpSetup(),150);return}
    S.security.totp={secret:sec,lastStep:st,withBio:false};U.tmpSecret=null;save();toast('Autenticador ativado.');render()}})},
+ trustOn(){askTrust()},
+ trustOff(){const t=S.security.totp;if(t){t.trust={id:b32enc(crypto.getRandomValues(new Uint8Array(16))),exp:0};}try{localStorage.removeItem(TRUST_KEY)}catch(e){}save();toast('Este aparelho volta a pedir o código.');render()},
  totpOff(){
   openForm({title:'Desativar autenticador',defs:[],saveLabel:'Desativar',extra:`<div class="fld" style="margin-top:10px"><label for="tc">Código atual de 6 dígitos</label><input id="tc" inputmode="numeric" maxlength="6" autocomplete="off"></div>`,
   save:async()=>{const t=S.security.totp,c=($('#tc').value||'').replace(/\D/g,'');const st=await totpCheck(t.secret,c,t.lastStep||0);
-   if(st<0){toast('Código incorreto.');return}delete S.security.totp;save();toast('Autenticador desativado.');render()}})},
+   if(st<0){toast('Código incorreto.');return}delete S.security.totp;try{localStorage.removeItem(TRUST_KEY)}catch(e){}save();toast('Autenticador desativado.');render()}})},
  toRecover(){U.prevMode='lock';U.mode='recover';render()},
  async bioLogin(){
   try{S=await Vault.unlockBio();await finishLogin('bio')}
