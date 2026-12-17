@@ -164,7 +164,7 @@ input[type=checkbox]{width:auto}
 .chkbox.on{background:var(--pri);border-color:var(--pri)}
 .done{text-decoration:line-through;opacity:.55}
 .empty{text-align:center;color:var(--mut);padding:22px 10px}
-.hl{background:linear-gradient(135deg,#DFF1E6,#DCE9F7);border:0}
+.hero{background:linear-gradient(135deg,#DFF1E6,#DCE9F7);border:0}
 .scroll-x{overflow-x:auto}
 
 /* ---- app real ---- */
@@ -278,3 +278,14 @@ input,select,textarea{font-size:16px}
 .trow .ib.sm{width:22px;height:22px}
 .trow .tbox>.row>b{font-size:11.5px!important}
 .trow .tbox>.row{gap:2px}
+
+/* lote 8: início, sem estouro lateral */
+html,body{overflow-x:hidden;max-width:100%}
+.card,.stack>*,.grid2>*,.hgrid>*,.li>.grow{min-width:0;max-width:100%}
+.li .grow b,.li .grow span{overflow-wrap:anywhere}
+.hdesc{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.hgrid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:699px){.hgrid>.hf{order:4}}
+.hday .clk{cursor:pointer}
+.hlbtns{display:flex;flex-direction:column;gap:8px;flex:1;max-width:220px}.hlbtns .btn{width:100%;justify-content:center}

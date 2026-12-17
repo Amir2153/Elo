@@ -713,7 +713,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 9',APP_DATE='17/12/2026';
+const APP_VER='Atualização 10',APP_DATE='17/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -1048,3 +1048,44 @@ function loadCard2(){
  return `<div class="card tbox"><div class="row" style="justify-content:space-between;margin-bottom:4px;flex-wrap:nowrap"><button class="ib sm" data-a="cnav" data-w="b" data-d="-1" aria-label="Mês anterior">${ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"')}</button><b style="font-size:14px">Carga · ${MESL[m].toLowerCase()} ${y}</b><span class="row" style="gap:2px;flex-wrap:nowrap"><button class="ib sm ${U.calLink?'lnkon':''}" data-a="clink" title="${U.calLink?'Calendários sincronizados (toque para desligar)':'Calendários independentes (toque para sincronizar)'}" aria-label="Sincronizar calendários">${CHAIN}</button><button class="ib sm" data-a="cnav" data-w="b" data-d="1" aria-label="Próximo mês">${ic('chev')}</button></span></div>
  <div class="cal ldc">${['S','T','Q','Q','S','S','D'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.map(c=>{if(!c)return '<div></div>';const ok=okDay(c),n=L[c]||0,h=isHol(c);return `<button class="d ${c===TODAY?'t':''}" style="background:${ok?col(n):'repeating-linear-gradient(45deg,#F1EEE8,#F1EEE8 4px,#E9E5DC 4px,#E9E5DC 8px)'}" data-a="goCal" data-d="${c}" title="${h?'Feriado: '+esc(S.feriados.find(x=>x.date===c).name):''}" aria-label="${fd(c)}: ${n} contatos">${+c.slice(8)}<span>${ok?(n||'&nbsp;'):'&nbsp;'}</span></button>`}).join('')}</div>
  <div class="row sml ldf"><span class="chip" style="--c:#CDEBDD">1–2</span><span class="chip" style="--c:#F7E7A9">3–4</span><span class="chip" style="--c:#F5C2CC">5 ou mais</span><span class="sw" title="Listrado: sem contato (fim de semana ou feriado)"></span><span class="grow"></span>${btn('rebalAll',ic('chart')+' Balancear','','soft sm')}</div></div>`}
+
+/* ================= PÁGINA INICIAL: dia a dia, ampliar, ordem ================= */
+function homeDay(){
+ const hd=U.hd||TODAY,isT=hd===TODAY;
+ const tk=S.tasks.filter(t=>!t.done&&(isT?t.date<=TODAY:t.date===hd)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ const ev=S.events.filter(e=>e.date===hd&&!e.done).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b><span class="mut sml hdesc">${esc(t.desc||'')}</span></div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
+ const erow=e=>`<div class="li"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${esc(e.time||'--')}</div><div class="grow clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind||'')}${e.place?' · '+esc(e.place):''}</span></div>${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}</div>`;
+ const arrow=(d,l)=>`<button class="ib sm" data-a="hday" data-d="${d}" aria-label="${l}">${d<0?ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"'):ic('chev')}</button>`;
+ return `<div class="card hday"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px">${arrow(-1,'Dia anterior')}<h3 style="margin:0;text-align:center;flex:1">${ic('task')} ${isT?'Para fazer hoje':'Para fazer · '+fd(hd)}</h3>${arrow(1,'Próximo dia')}</div>${isT?'':`<div class="row" style="justify-content:center;margin-bottom:6px">${btn('hdayToday','Voltar para hoje','','soft sm')}</div>`}
+ ${ev.map(erow).join('')}${tk.slice(0,isT?8:20).map(trow).join('')}${!tk.length&&!ev.length?empty(isT?'Nada pendente. Bom trabalho!':'Nada marcado para este dia.'):''}</div>`}
+function vInicio(){
+ const h=new Date().getHours(),sau=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
+ const goal=S.goal,pl=totalPledge(),pct=goal?pl/goal*100:0,rec=recvMonth(monthKey(0)),partners=allEnts().filter(isPartner).length;
+ const tk=S.tasks.filter(t=>!t.done&&t.date<=TODAY);
+ const ev=S.events.filter(e=>e.date>=TODAY&&!e.done).sort((a,b)=>((a.date+a.time)||'').localeCompare((b.date+b.time)||'')).slice(0,4);
+ const fun=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i),a:`data-a="goPhase" data-id="${p.id}"`}));
+ const rq=S.requests.filter(r=>!r.done).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,3),camp=S.campaigns[0];
+ return `<div class="stack">${backupBanner()}<div class="card hero"><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${tk.length} tarefa(s) para fazer.</div><div class="row hlrow" style="flex-wrap:nowrap;justify-content:space-between;align-items:center;margin-top:8px"><div class="hlbtns">${btn('newTask','Nova tarefa','','soft')}${btn('go','Ver contatos','data-v="contatos"','ghost')}</div>${ring(pct,{size:104,label:'da meta'})}</div></div>
+ <div class="kpis"><div class="kpi" style="--c:var(--mint)"><b>${R$(pl)}</b><span>Promessas por mês</span></div><div class="kpi" style="--c:var(--sky)"><b>${R$(rec)}</b><span>Recebido neste mês</span></div><div class="kpi" style="--c:var(--peach)"><b>${partners}</b><span>Parceiros ativos</span></div><div class="kpi" style="--c:var(--lav)"><b>${R$(Math.max(0,goal-pl))}</b><span>Falta para a meta</span></div></div>
+ <div class="hgrid">${homeDay()}
+ <div class="card hf"><h3>${ic('users')} Funil de parceiros</h3>${hbars(fun)}<div class="sml mut">Toque numa fase para ver os contatos.</div></div>
+ <div class="card"><h3>${ic('calendar')} Próximos compromissos</h3>${ev.length?ev.map(e=>`<div class="li clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${fdm(e.date)}</div><div class="grow"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.time||'')} ${esc(e.kind)}</span></div></div>`).join(''):empty('Sem compromissos.')}</div>
+ <div class="card"><h3>${ic('flag')} Pedidos das igrejas</h3>${rq.length?rq.map(r=>`<div class="li clk" data-a="goReq"><div class="grow"><b>${esc(chById(r.churchId)?.name||'')}</b><span class="mut sml">${esc(r.text)}</span></div>${chip(r.type,'var(--rose)')}</div>`).join(''):empty('Nenhum pedido pendente.')}
+ ${camp?`<div style="margin-top:12px"><div class="sml mut">${esc(camp.name)}</div><div class="prog"><i style="width:${campPct(camp)}%"></i></div></div>`:''}</div></div></div>`}
+function bigView(k,id){
+ const m=$('#modal');let body='',acts='';
+ if(k==='t'){const t=S.tasks.find(x=>x.id===id);if(!t)return;
+  body=`<h2 style="margin:0 0 8px">${esc(t.type)} · ${esc(nameOf(t.contactId))}</h2><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(t.rec||'—')}</div></div><h4 class="fsec">Descrição</h4><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(t.desc||'Sem descrição.')}</div>`;
+  acts=`<button type="button" class="btn danger" data-a="bigDel" data-k="t" data-id="${id}" aria-label="Apagar">${ic('trash')}</button><span class="sp"></span>${t.done?'':`<button type="button" class="btn soft" data-a="bigDone" data-k="t" data-id="${id}">Concluído</button>`}<button type="button" class="btn" data-a="bigEdit" data-k="t" data-id="${id}">${ic('edit')} Editar</button>`}
+ else{const e=S.events.find(x=>x.id===id);if(!e)return;
+  body=`<h2 style="margin:0 0 8px">${esc(e.title)}</h2><div class="kv"><div><small>Data</small>${fd(e.date)} ${esc(e.time||'')}</div><div><small>Tipo</small>${esc(e.kind||'—')}</div><div><small>Parceiro</small>${esc(e.contactId?nameOf(e.contactId):'—')}</div><div><small>Local ou link</small>${esc(e.place||'—')}</div></div><h4 class="fsec">Notas</h4><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.notes||'Sem notas.')}</div>`;
+  acts=`<button type="button" class="btn danger" data-a="bigDel" data-k="e" data-id="${id}" aria-label="Apagar">${ic('trash')}</button><span class="sp"></span>${e.done?'':`<button type="button" class="btn soft" data-a="bigDone" data-k="e" data-id="${id}">Concluído</button>`}<button type="button" class="btn" data-a="bigEdit" data-k="e" data-id="${id}">${ic('edit')} Editar</button>`}
+ m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet full"><div class="sh-h"><button type="button" class="btn ghost sm" data-a="closeM">${ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"')} Voltar</button></div>${body}<div class="sh-f" style="position:sticky;bottom:0;background:#fff;padding-top:10px">${acts}</div></div>`;m.classList.add('on')}
+Object.assign(A,{
+ hday(d){U.hd=addDI(U.hd||TODAY,+d.d);render()},hdayToday(){U.hd=TODAY;render()},
+ homeOpen(d){bigView(d.k,d.id)},
+ bigEdit(d){closeM();d.k==='t'?A.editTask({id:d.id}):A.editEvent({id:d.id})},
+ bigDone(d){closeM();d.k==='t'?A.toggleTask({id:d.id}):A.evDone({id:d.id})},
+ bigDel(d){closeM();d.k==='t'?A.delTask({id:d.id}):A.delEvent({id:d.id})}
+});
