@@ -301,3 +301,4 @@ body{overflow-x:clip}
 }
 .grid3>.hchart,.grid3>.card{margin-top:0!important}
 @media(max-width:699px){.grid3:has(.hchart){grid-template-columns:1fr}.hchart{height:176px}.mcard .row{flex-wrap:wrap;justify-content:center;text-align:center}}
+@media(max-width:699px){.li.drow{flex-wrap:nowrap}.li.drow>.grow{flex:1 1 0;min-width:0}.li.drow>.ib,.li.drow>button{flex:none;width:34px;height:34px;padding:0}.li.drow{gap:6px}.li.drow>:not(.grow):not(.dh){margin-left:0}}
