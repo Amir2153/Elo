@@ -254,3 +254,27 @@ input,select,textarea{font-size:16px}
 .grid2>.card{margin-top:0!important}
 .ldc{gap:2px}.ldc .d{min-height:30px;padding:1px;text-align:center;font-size:12px;border-radius:8px}.ldc .d span{display:block;font-size:10px;line-height:1;opacity:.85}
 .ldc .d{min-height:23px!important;font-size:11px!important}.ldc .d span{display:inline!important;font-size:9px!important;margin-left:1px}.ldc .dh{padding:0}.trow .chip{padding:1px 6px;font-size:11px}
+/* lote 7 */
+.mini .d.hol{color:#C0273F;background:#FDE3E7}
+.mini .d.hol.t{background:#F9C9D0}
+.ldc{gap:4px!important}
+.ldc .dh{padding:4px 0!important;font-size:11px!important}
+.ldc .d{min-height:30px!important;padding:2px!important;font-size:12px!important;border-radius:8px!important;line-height:1.1}
+.ldc .d span{display:block!important;font-size:10px!important;margin:0!important;min-height:11px}
+.ldf{flex-wrap:nowrap;align-items:center;margin:6px 0 0;gap:4px}
+.ldf .btn{margin-left:auto;white-space:nowrap}
+.ldf .mut{white-space:nowrap;font-size:11px}
+.trow>.card{margin-top:0!important;align-self:stretch}
+@media(min-width:900px){.trow>.card{height:285px}}
+/* lote 7b */
+.ldc{gap:2px!important}
+.trow .ib.sm{width:26px;height:26px;padding:0;flex:none}
+.trow .tbox>.row>b{font-size:12.5px!important;white-space:nowrap;text-align:center}
+.ldf .chip{font-size:10px;padding:1px 5px}
+.ldf .btn{padding:4px 8px;font-size:12px}
+.ldf .sw{display:inline-block;width:16px;height:16px;border-radius:5px;background:repeating-linear-gradient(45deg,#F1EEE8,#F1EEE8 3px,#D9D4C8 3px,#D9D4C8 6px);flex:none}
+/* lote 7c */
+.trow>.card{padding:8px 10px}
+.trow .ib.sm{width:22px;height:22px}
+.trow .tbox>.row>b{font-size:11.5px!important}
+.trow .tbox>.row{gap:2px}
