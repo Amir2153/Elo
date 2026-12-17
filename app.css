@@ -234,3 +234,7 @@ body.test #toast{bottom:140px}
 .mini .dots{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
 .mini .dots i{width:6px;height:6px;border-radius:50%;display:inline-block}
 .vtag{font-size:11px;font-weight:800}
+/* sem zoom por pinça (o mapa mantém o seu próprio zoom) */
+html,body{touch-action:pan-x pan-y}
+.leaflet-container{touch-action:none}
+input,select,textarea{font-size:16px}
