@@ -5,6 +5,7 @@
 /* ---------- migração de dados e campos (uma vez, sem perder nada) ---------- */
 function migrateModel(){
  if(!S.meta)S.meta={};
+ lote3Defaults();
  if(!S.fieldsIgr)S.fieldsIgr=defFields().igreja;
  if((S.meta.fv||0)<2){
   const D=defFields().contato,P=D.parceria,par=S.fields.parceria||(S.fields.parceria=[]);
@@ -344,7 +345,7 @@ function applyDeps(frm,pid){
  if(nn&&nn.trim()){ch.societies.push({id:'s'+uid(),name:nn.trim(),leaders:[pid],roles:{[pid]:(box.querySelector('[name=ndc]')||{}).value||''}})}}
 
 /* foto ao cadastrar */
-function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
+function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.72))};im.src=r.result};r.readAsDataURL(file)}
 
 function contactForm(id,preset={},onSaved){
  const c=id?cById(id):null;U.pendFoto=null;
@@ -456,3 +457,128 @@ document.addEventListener('pointerdown',e=>{
 {const _nl=A.newLeader,_nc=A.newContact;
  A.newLeader=function(d){U.leadCtx={chId:d.id,sid:d.s};return _nl.call(A,d)};
  A.newContact=function(d){U.leadCtx=null;return _nc.call(A,d)}}
+
+/* ================= LOTE 3 ================= */
+/* --- padrões novos --- */
+function lote3Defaults(){
+ if(!S.responsaveis)S.responsaveis=(S.users&&S.users.length?S.users:['Julio','Raquel']).slice();
+ if(!S.grupos)S.grupos=[];
+ if(!S.nos)S.nos=['Julio','Julio Britto','Raquel'];
+ if(!U.orig)U.orig={}}
+
+/* --- histórico em formato de conversa (só na tela; o original fica guardado) --- */
+function parseChat(txt){
+ const re=/^\s*\[?(\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[APap]\.?[Mm]\.?)?)\]?\s*(?:[-–—]\s*)?([^:\n]{1,50}?):\s?(.*)$/;
+ const ms=[];let hit=0;
+ String(txt||'').replace(/\r/g,'').split('\n').forEach(ln=>{const m=re.exec(ln);
+  if(m){hit++;ms.push({n:m[3].trim(),t:m[4]})}
+  else if(ms.length)ms[ms.length-1].t+='\n'+ln;
+  else if(ln.trim())ms.push({n:'',t:ln})});
+ return hit?ms:null}
+function isNos(n){const k=nrmG(n);if(!k)return false;return (S.nos||[]).some(x=>{x=nrmG(x);return x&&(k===x||k.startsWith(x+' '))})}
+function chatHtml(txt){
+ const ms=parseChat(txt);if(!ms)return null;const g=[];
+ ms.forEach(m=>{const L=g[g.length-1],t=m.t.trim();if(!t)return;if(L&&L.n===m.n)L.t.push(t);else g.push({n:m.n,nos:isNos(m.n),t:[t]})});
+ return `<div class="chat">${g.map(x=>`<div class="cg ${x.nos?'r':'l'}">${x.n?`<div class="cn">${esc(x.n)}</div>`:''}${x.t.map(t=>`<div class="cb">${esc(t)}</div>`).join('')}</div>`).join('')}</div>`}
+function histRow(h,showName){
+ const raw=U.orig&&U.orig[h.id],ch=raw?null:chatHtml(h.desc),can=!!parseChat(h.desc);
+ const body=ch?ch+`<button class="btn ghost sm" style="margin-top:6px" data-a="verOrig" data-id="${h.id}">Ver original</button>`
+  :`<span class="mut sml" style="white-space:pre-wrap">${esc(h.desc||'')}</span>${can?`<button class="btn ghost sm" style="margin-top:6px" data-a="verOrig" data-id="${h.id}">Ver como conversa</button>`:''}`;
+ return `<div class="li" style="align-items:flex-start"><div class="av" style="--c:var(--sky);border-radius:14px;font-size:11px;text-align:center;line-height:1.1">${fdm(h.date)}</div><div class="grow"><b style="white-space:normal">${esc(h.type)}${showName?' · '+esc(nameOf(h.contactId)):''} ${h.result?chip(h.result,'var(--mint)'):''}${h.by?chip(h.by,h.by===(S.users||[])[0]?'var(--sky)':'var(--peach)'):''}</b>${body}<div class="row" style="margin-top:4px">${h.purpose?chip(h.purpose,'var(--lav)'):''}${h.campaignId?chip(campName(h.campaignId),'var(--sun)'):''}</div></div>${ibtn('editHist','edit','data-id="'+h.id+'"','Editar registro')}</div>`}
+
+/* --- histórico: caixa Tarefa --- */
+function histForm(id,preset={}){
+ const h=id?S.history.find(x=>x.id===id):null;
+ openForm({title:h?'Editar registro':'Registrar histórico',vals:h||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset),
+  defs:[{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'presencial',label:'Visita presencial',type:'check'},{k:'qtd',label:'Nº de pessoas contactadas (opcional)',type:'number'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
+  extra:'<div class="sml mut" style="margin-top:6px">Marque “Tarefa” para abrir a tela de Nova tarefa logo depois de salvar. Sem marcar, só fecha.</div>',
+  save:v=>{const mk=v.mkTask;delete v.mkTask;if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
+   if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose}),0)},
+  del:h?()=>{S.history=S.history.filter(x=>x.id!==id);commit()}:null})}
+
+/* --- tarefa com Responsável --- */
+function taskForm(id,preset={}){
+ const t=id?S.tasks.find(x=>x.id===id):null;
+ openForm({title:t?'Editar tarefa':'Nova tarefa',vals:t||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],rec:'',resp:me()},preset),
+  defs:[{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'resp',label:'Responsável',type:'select',src:'responsaveis'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Data',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'rec',label:'Repetir',type:'select',opts:['Semanal','Mensal','Anual']},{k:'desc',label:'Descrição',type:'textarea'}],
+  save:v=>{if(t)Object.assign(t,v);else S.tasks.push(Object.assign({id:uid(),done:false},v));commit()},
+  del:t?()=>{S.tasks=S.tasks.filter(x=>x.id!==id);commit()}:null})}
+function taskRow(t,showName){
+ const late=!t.done&&t.date<TODAY;
+ return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${esc(t.desc||'')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
+
+/* --- grupos de opções --- */
+function gruposCard(){
+ const lab=new Set();[S.fields,S.fieldsIgr].forEach(F2=>Object.values(F2||{}).forEach(a=>a.forEach(f=>lab.add(nrmG(f.label)))));
+ ['Parceiro','Tipo','Propósito','Resultado','Campanha','Forma','Repetir','Responsável','Quem conversou'].forEach(x=>lab.add(nrmG(x)));
+ return `<div class="card"><h3>Grupos de opções</h3><div class="sml mut" style="margin-bottom:8px">Crie um grupo com um nome e as opções dele. Qualquer campo ou lista que tenha exatamente o mesmo nome passa a mostrar essas opções para escolher (e aparece “usa o grupo …” no campo).</div>
+ ${S.grupos.map((g,i)=>`<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${g.opts.length} opção(ões): ${esc(g.opts.slice(0,6).join(', '))}${g.opts.length>6?'…':''}</span>${lab.has(nrmG(g.name))?chip('ligado a um campo','var(--mint)'):chip('nenhum campo com este nome ainda','#EFEAE0')}</div>${ibtn('grpEdit','edit','data-i="'+i+'"','Editar grupo')}</div>`).join('')||'<div class="mut sml">Nenhum grupo ainda.</div>'}
+ <div class="row" style="margin-top:8px">${btn('grpNew','Novo grupo','','soft sm')}</div></div>`}
+function grpForm(i){
+ const g=i==null?null:S.grupos[i];
+ openForm({title:g?'Editar grupo':'Novo grupo',vals:{name:g?g.name:'',o:g?g.opts.join('\n'):''},
+  defs:[{k:'name',label:'Nome do grupo (igual ao nome do campo que vai usá-lo)',type:'text',full:1},{k:'o',label:'Opções (uma por linha, na ordem desejada)',type:'textarea',rows:8}],
+  save:v=>{const name=(v.name||'').trim();if(!name){toast('Dê um nome ao grupo.');return}
+   const opts=[...new Set((v.o||'').split('\n').map(x=>x.trim()).filter(Boolean))];
+   if(g){g.name=name;g.opts=opts}else S.grupos.push({id:'g'+uid(),name,opts});commit()},
+  del:g?()=>{S.grupos.splice(i,1);commit()}:null})}
+
+/* --- Dados: exemplo, apagar tudo, restaurar --- */
+function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
+ return `<div class="card"><h3>Dados</h3><div class="sml mut" style="margin-bottom:8px">“Carregar exemplo” abre o <b>Ambiente Teste</b>: o mesmo app com parceiros inventados e as suas configurações. Nada do teste vai para os seus dados reais. “Apagar tudo” remove contatos, igrejas, ofertas e registros só deste aparelho (a Raquel e o relé não são tocados); as configurações ficam.</div><div class="row">${btn('demo','Carregar exemplo','','ghost')}${btn('wipe','Apagar tudo','','danger')}</div></div>
+ ${pk?`<div class="card" style="margin-top:12px"><h3>Recuperar os dados neste aparelho</h3><div class="sml mut" style="margin-bottom:8px">Este aparelho foi apagado. Você pode copiar de volta tudo que está no relé (que é o que o aparelho da Raquel mantém atualizado). Também dá para restaurar de um backup .elo na aba Segurança.</div><div class="row">${btn('restoreRelay','Copiar do relé / aparelho da Raquel','','soft')}${btn('dropKeep','Não quero recuperar','','ghost sm')}</div></div>`:''}`}
+
+const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
+const SYS_KEYS=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos'];
+const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
+function testBars(on){
+ ['tbT','tbB'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove()});
+ document.body.classList.toggle('test',on);if(!on)return;
+ ['tbT','tbB'].forEach(i=>{const d=document.createElement('div');d.id=i;d.className='tbar '+(i==='tbT'?'t':'b');d.innerHTML='<span class="tsair" data-a="testExit">Sair</span><b>AMBIENTE TESTE</b><span class="tnote">dados de mentira · nada é salvo</span>';document.body.appendChild(d)})}
+function enterTest(){
+ if(U.test)return;
+ const real=S,t=JSON.parse(JSON.stringify(S)),d=demo();
+ DATA_KEYS.forEach(k=>t[k]=d[k]);t.sync=newSync();t.security={};
+ U.test={real,view:U.view,sub:JSON.parse(JSON.stringify(U.sub))};
+ stopSync();S=t;lote3Defaults();migrateModel();
+ const ok=new Set(S.phases.map(p=>p.id)),f0=(S.phases.find(p=>!p.partner)||S.phases[0]||{}).id;
+ S.contacts.forEach(c=>{if(!ok.has(c.fase))c.fase=f0;if(Array.isArray(c.tipos))c.tipos=c.tipos.filter(x=>ok.has(x))});
+ S.contacts.forEach(syncDates);
+ U.cid=null;U.chid=null;U.kid=null;U.view='inicio';closeM();closeD();testBars(true);render();toast('Ambiente Teste: nada aqui é real.')}
+function testExit(save,silent){
+ const T=U.test;if(!T)return;
+ if(save)SYS_KEYS.forEach(k=>{if(S[k]!==undefined)T.real[k]=JSON.parse(JSON.stringify(S[k]))});
+ S=T.real;U.test=null;testBars(false);U.view=T.view;U.sub=T.sub;U.cid=null;U.chid=null;U.kid=null;closeM();closeD();
+ if(silent)return;
+ startSync();if(save){commit();toast('Alterações do sistema salvas. Os dados de teste foram descartados.')}else{render();toast('Alterações descartadas.')}}
+function wipeAsk(n){
+ const m=['Apagar todos os dados DESTE aparelho (contatos, igrejas, ofertas, tarefas e histórico)? Pergunta 1 de 3.','Pergunta 2 de 3: a Raquel e o relé NÃO serão apagados, mas este aparelho ficará vazio e sem sincronia. Continuar?','Pergunta 3 de 3: última chance. Depois você ainda precisará da senha'+(S.security&&S.security.totp?' e do código do Autenticador':'')+'. Apagar mesmo?'];
+ ask(m[n],()=>{if(n<2)wipeAsk(n+1);else wipePw()})}
+function wipePw(){
+ const tot=S.security&&S.security.totp;
+ openForm({title:'Confirmar com a senha',defs:[],saveLabel:'Apagar tudo',extra:`<div class="fld" style="margin-top:10px"><label for="wpw">Senha do app</label><input id="wpw" type="password" autocomplete="off"></div>${tot?`<div class="fld" style="margin-top:10px"><label for="wtc">Código atual do Autenticador (6 dígitos)</label><input id="wtc" inputmode="numeric" maxlength="6" autocomplete="off"></div>`:''}`,
+  save:async()=>{
+   try{await Vault.unlock(($('#wpw')||{}).value||'')}catch(e){toast('Senha incorreta.');setTimeout(wipePw,150);return}
+   if(tot){const c=(($('#wtc')||{}).value||'').replace(/\D/g,'');const st=await totpCheck(tot.secret,c,tot.lastStep||0);if(st<0){toast('Código incorreto ou já usado.');setTimeout(wipePw,150);return}tot.lastStep=st}
+   doWipe()}})}
+function doWipe(){
+ if(S.sync&&S.sync.on)S.meta.pairKeep={key:S.sync.key,url:S.sync.url};
+ stopSync();S.sync=newSync();DATA_KEYS.forEach(k=>S[k]=[]);
+ U.cid=null;U.chid=null;U.kid=null;commit();toast('Este aparelho foi apagado.')}
+
+Object.assign(A,{
+ verOrig(d){U.orig[d.id]=!U.orig[d.id];render()},
+ grpNew(){grpForm(null)},grpEdit(d){grpForm(+d.i)},
+ demo(){enterTest()},
+ testExit(){const dl=$('#dlg');dl.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Sair do Ambiente Teste</b></div><p class="sml">“Salvar alterações” guarda só as mudanças de sistema que você fez aqui (campos, fases, listas, grupos, contas, meta…). Os parceiros e registros de teste nunca são salvos.</p><div class="sh-f" style="flex-wrap:wrap;gap:8px"><button class="btn" data-a="testSave">Salvar alterações</button><button class="btn danger" data-a="testDiscard">Deletar alterações</button><button class="btn ghost" data-a="closeD">Continuar no teste</button></div></div>`;dl.classList.add('on')},
+ testSave(){testExit(true)},testDiscard(){testExit(false)},
+ wipe(){wipeAsk(0)},
+ dropKeep(){delete S.meta.pairKeep;commit()},
+ async restoreRelay(){
+  const p=S.meta&&S.meta.pairKeep;if(!p){toast('Não há pareamento guardado. Use a aba Sincronia.');return}
+  toast('Conectando ao relé…');
+  try{await pingRelay(p.key,p.url)}catch(e){toast('Não consegui falar com o relé: '+(e.message||'erro'));return}
+  const sy=newSync();Object.assign(sy,{on:true,primary:false,key:p.key,url:p.url});S.sync=sy;sy.h.cfg=hashCfg();sy.cfgU=0;
+  delete S.meta.pairKeep;save();toast('Copiando os dados do relé…');await syncNow(true);startSync();render()}
+});
+BLOCK_TEST.forEach(n=>{const o=A[n];if(!o)return;A[n]=function(){if(U.test){toast('Não disponível no Ambiente Teste.');return}return o.apply(this,arguments)}});

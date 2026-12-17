@@ -132,7 +132,7 @@ function defaults(){
 let S=null;
 let saveT=null;
 function save(){if(!S||!Vault.isOpen())return;clearTimeout(saveT);saveT=setTimeout(flush,250)}
-function flush(){clearTimeout(saveT);if(!S||!Vault.isOpen())return Promise.resolve();if(S.sync&&S.sync.on&&stamp())queueSync();return Vault.save(S)}
+function flush(){clearTimeout(saveT);if(U.test||!S||!Vault.isOpen())return Promise.resolve();if(S.sync&&S.sync.on&&stamp())queueSync();return Vault.save(S)}
 function commit(){save();render()}
 
 /* ============ estado de interface ============ */
@@ -202,15 +202,18 @@ function optList(d){
  if(d.src==='accounts')return S.accounts.map(c=>({v:c.id,l:c.name}));
  if(d.src==='campaigns')return S.campaigns.map(c=>({v:c.id,l:c.name}));
  const a=d.src?S[d.src]:d.opts||[];return a.map(x=>typeof x==='string'?{v:x,l:x}:x)}
+const nrmG=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+function grpOf(d){if(!S||!S.grupos||!S.grupos.length||!d.label||!['text','select',undefined,''].includes(d.type))return null;const n=nrmG(d.label);return S.grupos.find(g=>g.name&&nrmG(g.name)===n)||null}
 function F(d,val){
  if(d.type==='section')return `<h4 class="fsec">${esc(d.label)}</h4>`;
+ const gp=grpOf(d);if(gp){const os=gp.opts.slice();if(val&&!os.includes(val))os.push(val);d=Object.assign({},d,{type:'select',src:undefined,opts:os})}
  const n='f_'+d.k,v=val??'';let i;
  if(d.type==='textarea')i=`<textarea name="${n}" rows="${d.rows||3}">${esc(v)}</textarea>`;
  else if(d.type==='select')i=`<select name="${n}"><option value=""></option>${optList(d).map(o=>`<option value="${esc(o.v)}"${o.v==v?' selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
  else if(d.type==='check')i=`<label class="chk"><input type="checkbox" name="${n}"${v?' checked':''}> Sim</label>`;
  else if(d.type==='multi'){const sel=Array.isArray(val)?val:[];const os=optList(d);i=os.length?`<div class="multi">${os.map(o=>`<label class="chk"><input type="checkbox" name="${n}" value="${esc(o.v)}"${sel.includes(o.v)?' checked':''}> ${esc(o.l)}</label>`).join('')}</div>`:'<span class="mut sml">Nenhum tipo cadastrado em Configurações.</span>'}
  else i=`<input type="${d.type||'text'}" name="${n}" value="${esc(v)}"${d.type==='number'?' step="any"':''}>`;
- return `<div class="fld${d.full||d.type==='textarea'||d.type==='multi'?' full':''}"><label>${esc(d.label)}</label>${i}</div>`}
+ return `<div class="fld${d.full||d.type==='textarea'||d.type==='multi'?' full':''}"><label>${esc(d.label)}${gp?` <span class="grpb">usa o grupo ${esc(gp.name)}</span>`:''}</label>${i}</div>`}
 function readForm(frm,defs){const o={};defs.forEach(d=>{if(d.type==='section')return;if(d.type==='multi'){o[d.k]=[...frm.querySelectorAll('input[name="f_'+d.k+'"]:checked')].map(x=>x.value);return}const el=frm.elements['f_'+d.k];if(!el)return;o[d.k]=d.type==='check'?el.checked:(d.type==='number'?(el.value===''?'':+el.value):el.value)});return o}
 function openForm({title,defs,vals={},save:sv,del,extra='',saveLabel='Salvar'}){
  const m=$('#modal');
@@ -469,7 +472,7 @@ let idleT=null,lastAct=Date.now();
 function idleReset(){lastAct=Date.now()}
 function startIdle(){startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},500);idleReset();clearInterval(idleT);idleT=setInterval(()=>{if(U.auth&&Date.now()-lastAct>(S?.settings?.lockMin||5)*60000)lockNow(true)},10000)}
 async function lockNow(auto){
- stopSync();clearInterval(idleT);U.tmpSecret=null;U.fails=0;await flush();Vault.lock();S=null;await refreshFlags();U.auth=false;U.mode='lock';U.cid=null;U.chid=null;U.kid=null;U.csv=null;U.route=null;U.mapSel=null;U.q='';
+ if(U.test)testExit(false,true);stopSync();clearInterval(idleT);U.tmpSecret=null;U.fails=0;await flush();Vault.lock();S=null;await refreshFlags();U.auth=false;U.mode='lock';U.cid=null;U.chid=null;U.kid=null;U.csv=null;U.route=null;U.mapSel=null;U.q='';
  closeM();closeD();render();if(auto)toast('Bloqueado por inatividade.')}
 ['click','keydown','touchstart','scroll','input'].forEach(ev=>document.addEventListener(ev,idleReset,{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else if(U.auth&&S&&Date.now()-lastAct>(S.settings.lockMin||5)*60000)lockNow(true)});
@@ -757,7 +760,8 @@ function vConfigGeral(){
  return `<div class="stack"><div class="note">Tudo que aparece no app pode ser mudado aqui: fases, tipos, propósitos e os campos de cada aba do contato.</div>
  <div class="card"><h3>Meta de sustento mensal</h3><div class="row"><input type="number" id="goal" value="${S.goal}" style="max-width:200px">${btn('saveGoal','Salvar meta','','soft')}</div></div>
  <div class="card"><h3>${ic('calendar')} Dias para contato</h3><div class="row">${WD.map((n,i)=>`<label class="chip" style="--c:${S.contactDays.includes(i)?'var(--mint)':'#EFEAE0'};cursor:pointer"><input type="checkbox" data-c="cday" data-i="${i}" ${S.contactDays.includes(i)?'checked':''}> ${n}</label>`).join('')}</div><div class="sml mut" style="margin-top:8px">Contatos regulares e agradecimentos só caem nesses dias (padrão: segunda a sexta). Aniversários e eventos podem cair em qualquer dia. Depois de mudar, use “Balancear todos” em Agenda › Tarefas para reorganizar as datas.</div></div>
- <div class="grid2" style="align-items:start">${listEd('Fases e tipos de parceria','phases','Fases (ex.: Nunca contatado, Contato estabelecido): o parceiro está em só uma. Tipos de parceria (Financeiro, Oração…): marque “tipo de parceria” e o parceiro pode ter vários ao mesmo tempo. Vale para pessoas e igrejas.')}${listEd('Status do usuário','userStatuses')}${listEd('Tipos de tarefa e histórico','taskTypes')}${listEd('Propósitos','purposes')}${listEd('Tipos de pedido das igrejas','requestTypes')}</div>
+ <div class="grid2" style="align-items:start">${listEd('Fases e tipos de parceria','phases','Fases (ex.: Nunca contatado, Contato estabelecido): o parceiro está em só uma. Tipos de parceria (Financeiro, Oração…): marque “tipo de parceria” e o parceiro pode ter vários ao mesmo tempo. Vale para pessoas e igrejas.')}${listEd('Status do usuário','userStatuses')}${listEd('Tipos de tarefa e histórico','taskTypes')}${listEd('Propósitos','purposes')}${listEd('Tipos de pedido das igrejas','requestTypes')}${listEd('Responsáveis das tarefas','responsaveis','Quem pode ficar responsável por uma tarefa.')}${listEd('Nomes que são “nós” nas conversas coladas','nos','No histórico em formato de conversa, estes nomes ficam do lado direito (nós). Os demais ficam à esquerda.')}</div>
+ ${gruposCard()}
  ${fieldsCard()}
  ${dadosCard()}</div>`}
 function securityTab(){
@@ -777,7 +781,7 @@ function securityTab(){
   <div class="row"><b>Código de recuperação</b>${chip(U.rec?'ativo':'não criado',U.rec?'var(--mint)':'#EFEAE0')}${btn('makeRec',U.rec?'Gerar novo código':'Criar código','','soft sm')}${U.rec?btn('revokeRec','Revogar','','danger sm'):''}</div>
   <div class="sml mut">${S.meta.recoveryEmail?'E-mail cadastrado: '+esc(S.meta.recoveryEmail)+'. ':''}A biometria só abre o cofre neste aparelho. O autenticador é uma segunda barreira para entrar no app (ele não substitui a senha, que é o que criptografa os dados). Se trocar a senha, ative de novo a biometria e gere outro código.</div></div></div>
 </div>`}
-function dadosCard(){return `<div class="card"><h3>Dados</h3><div class="sml mut" style="margin-bottom:8px">“Exemplo” carrega nomes inventados para você testar (só com o app vazio). “Apagar tudo” remove contatos, igrejas, ofertas e registros; as configurações ficam.</div><div class="row">${btn('demo','Carregar exemplo','','ghost')}${btn('wipe','Apagar tudo','','danger')}</div></div>`}
+function dadosCard(){return dadosCard2()}
 
 
 /* ============ ações ============ */
@@ -797,7 +801,7 @@ const A={
   if(!pwOk(p)){toast('A senha precisa de 20+ caracteres, com letras, números e símbolos.');return}
   if(p!==p2){toast('As duas senhas não são iguais.');return}
   toast('Criando o cofre…');
-  S=defaults();await Vault.create(p,S);U.auth=true;U.mode='lock';U.view='inicio';startIdle();render();toast('Cofre criado. Faça um backup assim que cadastrar os primeiros dados.')},
+  S=defaults();lote3Defaults();await Vault.create(p,S);U.auth=true;U.mode='lock';U.view='inicio';startIdle();render();toast('Cofre criado. Faça um backup assim que cadastrar os primeiros dados.')},
  async login(){
   if(U.until>Date.now())return;
   const i=$('#pw'),p=i.value;if(!p){toast('Digite a senha.');return}
@@ -935,7 +939,7 @@ const A={
  ladd(d){const i=$('#add_'+d.k),v=i.value.trim();if(!v)return;S[d.k].push(d.k==='phases'?{id:'f'+uid(),name:v,partner:false}:d.k==='accounts'?{id:'a'+uid(),name:v}:v);commit()},
  lmv(d){const a=S[d.k],i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit()},
  lren(d){const a=S[d.k],i=+d.i,old=typeof a[i]==='string'?a[i]:a[i].name;
-  openForm({title:'Renomear',defs:[{k:'n',label:'Novo nome',type:'text',full:1}],vals:{n:old},save:v=>{const n=v.n.trim();if(!n)return;if(typeof a[i]==='string'){a[i]=n;const ren=(arr,f)=>arr.forEach(x=>{if(x[f]===old)x[f]=n});if(d.k==='taskTypes'){ren(S.tasks,'type');ren(S.history,'type')}if(d.k==='purposes'){ren(S.tasks,'purpose');ren(S.history,'purpose')}if(d.k==='userStatuses')ren(S.contacts,'userStatus');if(d.k==='requestTypes')ren(S.requests,'type')}else a[i].name=n;commit()}})},
+  openForm({title:'Renomear',defs:[{k:'n',label:'Novo nome',type:'text',full:1}],vals:{n:old},save:v=>{const n=v.n.trim();if(!n)return;if(typeof a[i]==='string'){a[i]=n;const ren=(arr,f)=>arr.forEach(x=>{if(x[f]===old)x[f]=n});if(d.k==='taskTypes'){ren(S.tasks,'type');ren(S.history,'type')}if(d.k==='purposes'){ren(S.tasks,'purpose');ren(S.history,'purpose')}if(d.k==='userStatuses')ren(S.contacts,'userStatus');if(d.k==='requestTypes')ren(S.requests,'type');if(d.k==='responsaveis')ren(S.tasks,'resp')}else a[i].name=n;commit()}})},
  ldel(d){const a=S[d.k];ask('Remover este item da lista? Registros que já usam esse nome continuam como estão.',()=>{a.splice(+d.i,1);commit()})},
  fvis(d){const f=S.fields[U.cfgTab][+d.i];f.vis=!f.vis;commit()},
  fmv(d){const a=S.fields[U.cfgTab],i=+d.i,j=i+ +d.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];commit()},
