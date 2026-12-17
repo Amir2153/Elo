@@ -936,7 +936,7 @@ function vTarefas(){
  const chart=`<div class="card tbox"><b style="font-size:14px">Pendentes por tipo</b>${byType.length?`<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap;margin-top:4px"><div style="flex:none;transform:scale(.7);transform-origin:top left;width:105px;height:105px">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+''})}</div><div style="flex:1;min-width:0">${hbars(byType)}</div></div>`:empty('Tudo em dia.')}</div>`;
  const list=`<div class="card list-pane tcl" style="max-height:none;position:static">${base.map(t=>`<div class="li clk ${U.tsel===t.id?'sel':''}" data-a="taskOpen" data-id="${t.id}"><div class="av" style="--c:${pc(Math.max(0,S.taskTypes.indexOf(t.type)))};border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(t.date)}</div><div class="grow"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b><span class="mut sml">${t.resp?esc(t.resp)+' · ':''}${esc(t.purpose||'')}${t.time?' · '+esc(t.time):''}</span></div>${t.done?chip('feita','var(--mint)'):(t.date<T?chip('atrasada','var(--rose)'):'')}</div>`).join('')||empty('Nenhuma tarefa neste filtro.')}</div>`;
  return `<div class="kpis">${kp('atrasadas','rose','Atrasadas')}${kp('hoje','sun','Hoje')}${kp('prox7','sky','Próximos 7 dias')}${kp('feitas','mint','Concluídas')}</div>
- <div class="trow">${filt}${chart}${miniCal2('a')}${miniCal2('b')}</div>
+ <div class="trow">${filt}${chart}${miniCal2('a')}${loadCard2()}</div>
  <div class="md wide ${sel?'has-sel':''}" style="margin-top:12px">${list}<div class="detail-pane">${sel?taskPanel(sel):`<div class="card empty">${ic('check')}<br>Toque numa tarefa para abrir aqui.</div>`}</div></div>`}
 Object.assign(A,{
  taskOpen(d){U.tsel=d.id;render();if(innerWidth<900)scrollTo(0,0)},
@@ -1038,3 +1038,14 @@ Object.assign(C,{
  holname(el){const h=S.feriados.find(x=>x.id===el.dataset.id);if(h){h.name=el.value;commit()}},
  hscc(el){U.hs.cc=el.value},hsyear(el){U.hs.year=+el.value},
  hsall(el){document.querySelectorAll('.hsx:not(:disabled)').forEach(i=>i.checked=el.checked)}});
+
+
+/* Calendário de carga (segunda a domingo, feriados listrados, balancear) – coluna "Concluídas" */
+function loadCard2(){
+ const d=calMonth('b'),y=d.getFullYear(),m=d.getMonth(),L=loadMap(),days=new Date(y,m+1,0).getDate(),lead=(new Date(y,m,1).getDay()+6)%7,cells=[];
+ for(let i=0;i<lead;i++)cells.push(null);for(let i=1;i<=days;i++)cells.push(y+'-'+z(m+1)+'-'+z(i));
+ const col=n=>n===0?'#F4F0E7':n<=2?'#CDEBDD':n<=4?'#F7E7A9':'#F5C2CC';
+ return `<div class="card tbox"><div class="row" style="justify-content:space-between;margin-bottom:4px;flex-wrap:nowrap"><button class="ib sm" data-a="cnav" data-w="b" data-d="-1" aria-label="Mês anterior">${ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"')}</button><b style="font-size:14px">Carga · ${MESL[m]} ${y}</b><span class="row" style="gap:2px;flex-wrap:nowrap"><button class="ib sm ${U.calLink?'lnkon':''}" data-a="clink" title="${U.calLink?'Calendários sincronizados (toque para desligar)':'Calendários independentes (toque para sincronizar)'}" aria-label="Sincronizar calendários">${CHAIN}</button><button class="ib sm" data-a="cnav" data-w="b" data-d="1" aria-label="Próximo mês">${ic('chev')}</button></span></div>
+ <div class="cal ldc">${['S','T','Q','Q','S','S','D'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.map(c=>{if(!c)return '<div></div>';const ok=okDay(c),n=L[c]||0,h=isHol(c);return `<button class="d ${c===TODAY?'t':''}" style="background:${ok?col(n):'repeating-linear-gradient(45deg,#F1EEE8,#F1EEE8 4px,#E9E5DC 4px,#E9E5DC 8px)'}" data-a="goCal" data-d="${c}" title="${h?'Feriado: '+esc(S.feriados.find(x=>x.date===c).name):''}" aria-label="${fd(c)}: ${n} contatos">${+c.slice(8)}<span>${ok?(n||''):''}</span></button>`}).join('')}</div>
+ <div class="row sml" style="margin:4px 0;gap:4px;flex-wrap:nowrap"><span class="chip" style="--c:#CDEBDD">1–2</span><span class="chip" style="--c:#F7E7A9">3–4</span><span class="chip" style="--c:#F5C2CC">5+</span><span class="mut" title="Listrados: sem contato (fim de semana/feriado)">▨ sem contato</span></div>
+ ${btn('rebalAll',ic('chart')+' Balancear contatos','','soft sm')}</div>`}
