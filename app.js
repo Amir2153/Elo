@@ -655,7 +655,7 @@ function vCal(){
  <div class="cal">${['D','S','T','Q','Q','S','S'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.map(c=>c?`<button class="d ${c===TODAY?'t':''} ${c===U.calDay?'s':''}" data-a="calDay" data-d="${c}">${+c.slice(8)}${dot(c)}</button>`:'<div></div>').join('')}</div>
  <div class="row sml mut" style="margin-top:8px"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pri)"></i> Eventos</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--peach)"></i> Tarefas</span></div></div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${fd(U.calDay)}</h3>${btn('newEvent','+ Evento','','soft sm')}</div>
- ${dayE.map(e=>`<div class="li"><div class="av" style="--c:var(--sky);border-radius:14px;font-size:12px">${esc(e.time||'--')}</div><div class="grow"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind)} ${e.place?'· '+esc(e.place):''}</span></div>${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}</div>`).join('')}
+ ${dayE.map(e=>`<div class="li"><div class="av" style="--c:var(--sky);border-radius:14px;font-size:12px">${esc(e.time||'--')}</div><div class="grow"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind)} ${e.place?'· '+esc(e.place):''}</span></div>${e.done?chip('feito '+fdm(e.date),'var(--mint)'):btn('evDone','Concluído','data-id="'+e.id+'"','soft sm')}${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}${ibtn('delEvent','trash','data-id="'+e.id+'"','Apagar evento')}</div>`).join('')}
  ${dayT.map(t=>taskRow(t,true)).join('')}${!dayE.length&&!dayT.length?empty('Nada neste dia.'):''}</div></div>`}
 function vHist(){
  const lim=U.hp==='tudo'?'':U.hp==='7'?addD(-7):U.hp==='31'?addD(-31):addD(-365);
@@ -758,12 +758,11 @@ function vConfig(){const cur=U.sub.config||'geral';return `<div class="stack">${
 function vConfigGeral(){
  const T=[['basico','Dados básicos'],['endereco','Endereço'],['parceria','Parceria'],['familia','Família']];
  return `<div class="stack"><div class="note">Tudo que aparece no app pode ser mudado aqui: fases, tipos, propósitos e os campos de cada aba do contato.</div>
+ <div class="row">${btn('grpNew','+ Lista de opções','','soft')}<span class="sml mut">Crie uma lista com nome e opções. Se um campo tiver exatamente o mesmo nome, ele passa a usar essas opções.</span></div>
  <div class="card"><h3>Meta de sustento mensal</h3><div class="row"><input type="number" id="goal" value="${S.goal}" style="max-width:200px">${btn('saveGoal','Salvar meta','','soft')}</div></div>
  <div class="card"><h3>${ic('calendar')} Dias para contato</h3><div class="row">${WD.map((n,i)=>`<label class="chip" style="--c:${S.contactDays.includes(i)?'var(--mint)':'#EFEAE0'};cursor:pointer"><input type="checkbox" data-c="cday" data-i="${i}" ${S.contactDays.includes(i)?'checked':''}> ${n}</label>`).join('')}</div><div class="sml mut" style="margin-top:8px">Contatos regulares e agradecimentos só caem nesses dias (padrão: segunda a sexta). Aniversários e eventos podem cair em qualquer dia. Depois de mudar, use “Balancear todos” em Agenda › Tarefas para reorganizar as datas.</div></div>
- <div class="grid2" style="align-items:start">${listEd('Fases e tipos de parceria','phases','Fases (ex.: Nunca contatado, Contato estabelecido): o parceiro está em só uma. Tipos de parceria (Financeiro, Oração…): marque “tipo de parceria” e o parceiro pode ter vários ao mesmo tempo. Vale para pessoas e igrejas.')}${listEd('Status do usuário','userStatuses')}${listEd('Tipos de tarefa e histórico','taskTypes')}${listEd('Propósitos','purposes')}${listEd('Tipos de pedido das igrejas','requestTypes')}${listEd('Responsáveis das tarefas','responsaveis','Quem pode ficar responsável por uma tarefa.')}${listEd('Nomes que são “nós” nas conversas coladas','nos','No histórico em formato de conversa, estes nomes ficam do lado direito (nós). Os demais ficam à esquerda.')}</div>
- ${gruposCard()}
- ${fieldsCard()}
- ${dadosCard()}</div>`}
+ <div class="grid2" style="align-items:start">${listEd('Fases e tipos de parceria','phases','Fases (ex.: Nunca contatado, Contato estabelecido): o parceiro está em só uma. Tipos de parceria (Financeiro, Oração…): marque “tipo de parceria” e o parceiro pode ter vários ao mesmo tempo. Vale para pessoas e igrejas.')}${listEd('Status do usuário','userStatuses')}${listEd('Tipos de tarefa e histórico','taskTypes')}${listEd('Propósitos','purposes')}${listEd('Tipos de pedido das igrejas','requestTypes')}${listEd('Responsáveis das tarefas','responsaveis','Quem pode ficar responsável por uma tarefa.')}${listEd('Cargos das sociedades','cargos','Usados ao colocar uma pessoa numa sociedade da igreja.')}${gruposCards()}</div>
+ ${fieldsCard()}</div>`}
 function securityTab(){
  const lb=S.meta.lastBackup,days=lb?Math.round((new Date(TODAY+'T12:00')-new Date(lb+'T12:00'))/864e5):null;
  const canShare=!!(navigator.canShare&&navigator.share);
@@ -780,7 +779,7 @@ function securityTab(){
   ${S.security.totp?`<label class="chk"><input type="checkbox" data-c="totpBio" ${S.security.totp.withBio?'checked':''}> Pedir o código também depois da biometria</label>`:''}
   <div class="row"><b>Código de recuperação</b>${chip(U.rec?'ativo':'não criado',U.rec?'var(--mint)':'#EFEAE0')}${btn('makeRec',U.rec?'Gerar novo código':'Criar código','','soft sm')}${U.rec?btn('revokeRec','Revogar','','danger sm'):''}</div>
   <div class="sml mut">${S.meta.recoveryEmail?'E-mail cadastrado: '+esc(S.meta.recoveryEmail)+'. ':''}A biometria só abre o cofre neste aparelho. O autenticador é uma segunda barreira para entrar no app (ele não substitui a senha, que é o que criptografa os dados). Se trocar a senha, ative de novo a biometria e gere outro código.</div></div></div>
-</div>`}
+${dadosCard()}</div>`}
 function dadosCard(){return dadosCard2()}
 
 
@@ -879,7 +878,7 @@ const A={
    try{await Vault.changePassword(o,n,S);toast('Senha trocada. Faça um novo backup.')}catch(e){toast(e.name==='OperationError'?'Senha atual incorreta.':'Não consegui trocar a senha.')}}})},
  async geoChurch(){
   const g=n=>{const e=$('#frm [name=f_'+n+']');return e?e.value.trim():''};
-  const st=g('state'),cl=[[g('address'),g('city'),st,st.length===2?'Brasil':''],[g('city'),st,st.length===2?'Brasil':'']];
+  const st=g('state')||g('estado'),cy=g('city')||g('cidade'),cl=[[g('address')||g('rua'),cy,st,st.length===2?'Brasil':''],[cy,st,st.length===2?'Brasil':'']];
   toast('Procurando no OpenStreetMap…');
   try{for(const parts of cl){const q=parts.filter(Boolean).join(', ');if(!q)continue;
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=pt-BR&q='+encodeURIComponent(q));const j=await r.json();

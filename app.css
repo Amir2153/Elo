@@ -202,3 +202,11 @@ body.test .nav{bottom:34px}
 body.test .sheet{bottom:34px;max-height:calc(92vh - 68px)}
 body.test #toast{bottom:140px}
 @media(min-width:900px){body.test .nav{top:34px;bottom:34px}}
+/* lote 4 */
+.hc{border:1px solid var(--line);border-radius:14px;margin:6px 0;background:#fff;overflow:hidden}
+.hc.open{background:#FBF8F3}
+.hl{display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.hlt{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.hb{padding:2px 12px 12px}
+.pinb.pp{background:#F9D2B4;width:28px;height:28px;font-size:12px}
+.tn span[data-a]{cursor:pointer}
