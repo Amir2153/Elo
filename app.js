@@ -124,7 +124,7 @@ function defFields(){
  igreja:{
   basico:[f('name','Nome da igreja','text'),f('pastor','Pastor','text'),f('phone','Telefone','tel'),f('whatsapp','WhatsApp','tel'),f('email','E-mail','email'),f('userStatus','Status','select',{src:'userStatuses'}),f('fase','Fase da parceria','select',{src:'phases'}),f('notes','Notas','textarea')],
   endereco:[f('address','Endereço','text'),f('city','Cidade','text'),f('state','Estado','text'),f('cep','CEP','text'),f('pais','País','text'),f('site','Site ou rede social','text'),f('lat','Latitude','number'),f('lng','Longitude','number')],
-  parceria:parc()}}}
+  parceria:parc().filter(x=>x.k!=='falecido')}}}
 function defaults(){
  const d=demo();
  Object.assign(d,{goal:0,churches:[],contacts:[],gifts:[],tasks:[],history:[],events:[],campaigns:[],requests:[],groupsCustom:[]});
@@ -434,13 +434,14 @@ const TITLES={inicio:'Início',contatos:'Contatos',agenda:'Agenda',campanhas:'Ca
 function render(){
  if(!U.auth||!S)return renderLogin();
  const keep=document.activeElement&&document.activeElement.id==='q'?document.activeElement.selectionStart:null;
+ const lv=U.view+'|'+JSON.stringify(U.sub||{}),sy=(U._lv===lv)?window.scrollY:0;U._lv=lv;
  const V={inicio:vInicio,contatos:vContatos,agenda:vAgenda,campanhas:vCampanhas,painel:vPainel,config:vConfig}[U.view]();
  $('#app').innerHTML=`<header class="top"><button class="logo" data-a="go" data-v="inicio" aria-label="Início"><i>${ic('heart')}</i><span>Elo</span></button><span class="ttl">${TITLES[U.view]}</span><span class="sp"></span><button class="ib" data-a="go" data-v="config" title="Configurações" aria-label="Configurações">${ic('sliders')}</button><button class="ib" data-a="lock" title="Bloquear" aria-label="Bloquear">${ic('lock')}</button></header>
  <main class="main">${V}</main>
  <nav class="nav"><div class="brand"><div class="av" style="--c:var(--sage);width:36px;height:36px">${ic('heart')}</div>Elo</div>${NAV.map(n=>n?`<button class="nb ${U.view===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></button>`:`<div class="fabw"><button class="fab" data-a="plus" aria-label="Adicionar">${ic('plus')}<b class="fl">Adicionar</b></button><span>Adicionar</span></div>`).join('')}</nav>`;
- const q=$('#q');if(q){q.oninput=()=>{U[q.dataset.k||'q']=q.value;render()};if(keep!==null){q.focus();q.setSelectionRange(keep,keep)}}
+ const q=$('#q');if(q){q.oninput=()=>{clearTimeout(U._qt);U._qt=setTimeout(()=>{U[q.dataset.k||'q']=q.value;render()},140)};if(keep!==null){q.focus();q.setSelectionRange(keep,keep)}}
  document.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>C[el.dataset.c](el));
- afterRender()}
+ afterRender();if(sy)window.scrollTo(0,sy)}
 const seg=(items,cur,act='sub')=>`<div class="seg" role="tablist">${items.map(i=>`<button class="${cur===i[0]?'on':''}" data-a="${act}" data-s="${i[0]}">${i[1]}</button>`).join('')}</div>`;
 
 /* ============ autenticador (TOTP, RFC 6238) ============ */
@@ -474,6 +475,7 @@ function startIdle(){startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},50
 async function lockNow(auto){
  if(U.test)testExit(false,true);stopSync();clearInterval(idleT);U.tmpSecret=null;U.fails=0;await flush();Vault.lock();S=null;await refreshFlags();U.auth=false;U.mode='lock';U.cid=null;U.chid=null;U.kid=null;U.csv=null;U.route=null;U.mapSel=null;U.q='';
  closeM();closeD();render();if(auto)toast('Bloqueado por inatividade.')}
+window.__lt=0;['touchstart','touchmove','touchend'].forEach(ev=>document.addEventListener(ev,()=>{window.__lt=Date.now()},{passive:true,capture:true}));
 ['click','keydown','touchstart','scroll','input'].forEach(ev=>document.addEventListener(ev,idleReset,{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else if(U.auth&&S&&Date.now()-lastAct>(S.settings.lockMin||5)*60000)lockNow(true)});
 addEventListener('pagehide',()=>{flush()});
@@ -545,7 +547,7 @@ function tParceria(c){
 function giftRow(g,showName){return `<div class="li"><div class="av" style="--c:var(--mint);border-radius:14px;font-size:11px;text-align:center;line-height:1.1">${fdm(g.date)}</div><div class="grow"><b>${R$(g.amount)}${showName?' · '+esc(nameOf(g.contactId)):''}</b><span class="mut sml">${esc(g.desc||'')} ${g.method?'· '+esc(g.method):''} ${g.campaignId?'· '+esc(campName(g.campaignId)):''}</span>${advTag(g)}</div>${ibtn('editGift','edit','data-id="'+g.id+'"','Editar oferta')}</div>`}
 function taskRow(t,showName){
  const late=!t.done&&t.date<TODAY;
- return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${esc(t.desc||'')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
+ return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
 function tTarefas(c){const ts=S.tasks.filter(t=>t.contactId===c.id).sort((a,b)=>a.date.localeCompare(b.date));return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Tarefas deste parceiro</h3>${btn('newTask','Agendar tarefa','data-cid="'+c.id+'"','soft sm')}</div>${ts.map(t=>taskRow(t,false)).join('')||empty('Nenhuma tarefa agendada.')}`}
 function histRow(h,showName){return `<div class="li" style="align-items:flex-start"><div class="av" style="--c:var(--sky);border-radius:14px;font-size:11px;text-align:center;line-height:1.1">${fdm(h.date)}</div><div class="grow"><b style="white-space:normal">${esc(h.type)}${showName?' · '+esc(nameOf(h.contactId)):''} ${h.result?chip(h.result,'var(--mint)'):''}${h.by?chip(h.by,h.by===(S.users||[])[0]?'var(--sky)':'var(--peach)'):''}</b><span class="mut sml" style="white-space:pre-wrap">${esc(h.desc||'')}</span><div class="row" style="margin-top:4px">${h.purpose?chip(h.purpose,'var(--lav)'):''}${h.campaignId?chip(campName(h.campaignId),'var(--sun)'):''}</div></div>${ibtn('editHist','edit','data-id="'+h.id+'"','Editar registro')}</div>`}
 function tHistorico(c){const hs=S.history.filter(h=>h.contactId===c.id).sort((a,b)=>b.date.localeCompare(a.date));return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><h3>Histórico com este parceiro</h3>${btn('newHist','Registrar','data-cid="'+c.id+'"','soft sm')}</div>${hs.map(h=>histRow(h,false)).join('')||empty('Nada registrado ainda. Registre encontros, ligações e o que foi conversado.')}`}
@@ -692,7 +694,7 @@ function pVisao(){
  const pl=totalPledge(),ser=monthsSeries(6),partners=allEnts().filter(isPartner);
  const ph=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i)}));
  const ch=S.churches.map((c,i)=>{const v=S.contacts.filter(p=>p.igrejaId===c.id).reduce((a,p)=>a+pm(p),0)+pm(c);return{l:c.name,v,c:pc(i+2),t:R$(v)}});
- return `<div class="grid2"><div class="card hl"><h3>Meta de sustento</h3><div class="row" style="gap:20px">${ring(S.goal?pl/S.goal*100:0,{size:140,label:'prometido'})}<div><div class="h2">${R$(pl)}</div><div class="mut">de ${R$(S.goal)} por mês</div><div class="sml" style="margin-top:6px">${partners.length} parceiros ativos</div></div></div></div>
+ return `<div class="grid2"><div class="card mcard"><h3>Meta de sustento</h3><div class="row" style="gap:20px">${ring(S.goal?pl/S.goal*100:0,{size:140,label:'prometido'})}<div><div class="h2">${R$(pl)}</div><div class="mut">de ${R$(S.goal)} por mês</div><div class="sml" style="margin-top:6px">${partners.length} parceiros ativos</div></div></div></div>
  <div class="card"><h3>Recebido nos últimos 6 meses</h3>${bars(ser.map(s=>({l:s.l,v:s.v,c:'#A8D5BA'})),{fmt:v=>v?Math.round(v):''})}</div>
  <div class="card"><h3>Contatos por fase</h3><div class="row" style="gap:18px">${donut(ph,{center:S.contacts.length+' contatos'})}${legend(ph)}</div></div>
  <div class="card"><h3>Promessa mensal por igreja</h3>${donut(ch,{center:R$(pl)})}${legend(ch)}</div></div>`}

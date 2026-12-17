@@ -94,7 +94,7 @@ async function syncNow(manual){
    sy.seq=j.seq}
   sy.last=Date.now();sy.err=skipped?skipped+' registro(s) grande(s) demais (fotos?) não foram enviados.':'';
   await Vault.save(S);
-  if(changed){renew2();if(U.auth&&!$('#modal').innerHTML)render()}
+  if(changed){renew2();const rr=()=>{if(!U.auth||$('#modal').innerHTML)return;if(Date.now()-(window.__lt||0)<1500)return setTimeout(rr,900);render()};rr()}
   else if(manual&&U.view==='config')render();
   if(manual)toast(changed||sent?'Sincronizado.':'Já estava tudo igual.');
  }catch(e){sy.err=(e&&e.name==='AbortError')?'Sem resposta do relé.':(e.message||'Falha ao sincronizar.');if(manual)toast(sy.err);if(U.view==='config'&&U.sub.config==='sincronia'&&!$('#modal').innerHTML)render()}

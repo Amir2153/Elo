@@ -30,6 +30,7 @@ function migrateModel(){
   const drop=a=>(a||[]).filter(f=>f.builtin||!['sociedade','sociedades','cargo','cargos'].includes(nrmG(f.label)));
   Object.keys(S.fields).forEach(t=>S.fields[t]=drop(S.fields[t]));Object.keys(S.fieldsIgr).forEach(t=>S.fieldsIgr[t]=drop(S.fieldsIgr[t]));
   const en=S.fields.endereco;['lat','lng'].forEach((k,i)=>{if(!en.some(f=>f.k===k))en.push({k,label:i?'Longitude':'Latitude',type:'number',vis:true,builtin:true})});S.meta.fv=4}
+ if((S.meta.fv||0)<5){if(S.fieldsIgr&&S.fieldsIgr.parceria)S.fieldsIgr.parceria=S.fieldsIgr.parceria.filter(f=>f.k!=='falecido');S.churches.forEach(ch=>{delete ch.falecido});S.meta.fv=5}
  S.churches.forEach(ch=>(ch.societies||[]).forEach(x=>{if(!x.roles)x.roles={}}));
  const fase1=(S.phases.filter(p=>!p.partner).pop()||{}).id;
  S.contacts.concat(S.churches).forEach(c=>{
@@ -98,7 +99,7 @@ function tParceria(c){
  <div style="margin-top:14px">${fieldsView('parceria',c)}</div>
  ${freqCard(c)}
  ${viaCh(c)?`<div class="note blue" style="margin-top:16px">Os valores, o recebimento e as ofertas deste parceiro aparecem na página da igreja <b>${esc(viaCh(c).name)}</b>. ${btn('openChurch','Abrir a igreja','data-id="'+viaCh(c).id+'"','soft sm')}</div>`:giftPanel(c)}
- ${isCh(c)?viaMembers(c):''}`}
+ `}
 function viaBlock(c){const v=viaCh(c);if(isCh(c)||!tiposOf(c).some(isFinPh))return '';
  return `<div class="note" style="margin-top:12px">${v?`Parceiro financeiro <b>via igreja</b>: <span class="tag" data-a="openChurch" data-id="${v.id}">${esc(v.name)}</span>`:'Parceiro financeiro <b>direto</b>'} ${btn('editVia','Mudar','','ghost sm')}</div>`}
 function viaMembers(ch){const m=S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===ch.id);
@@ -407,7 +408,7 @@ function pVisao(){
  const ph=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i)}));
  const via=S.churches.map((c,i)=>{const v=pm(c)+S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c.id).reduce((a,p)=>a+pm(p),0);return{l:c.name,v,c:pc(i+2),t:R$(v)}}).filter(x=>x.v>0);
  const dir=S.churches.map((c,i)=>{const v=S.contacts.filter(p=>p.igrejaId===c.id&&!viaCh(p)).reduce((a,p)=>a+pm(p),0);return{l:c.name,v,c:pc(i+4),t:R$(v)}}).filter(x=>x.v>0);
- return `<div class="grid2"><div class="card hl"><h3>Meta de sustento</h3><div class="row" style="gap:20px">${ring(S.goal?pl/S.goal*100:0,{size:140,label:'prometido'})}<div><div class="h2">${R$(pl)}</div><div class="mut">de ${R$(S.goal)} por mês</div><div class="sml" style="margin-top:6px">${partners.length} parceiros ativos</div></div></div></div>
+ return `<div class="grid2"><div class="card mcard"><h3>Meta de sustento</h3><div class="row" style="gap:20px">${ring(S.goal?pl/S.goal*100:0,{size:140,label:'prometido'})}<div><div class="h2">${R$(pl)}</div><div class="mut">de ${R$(S.goal)} por mês</div><div class="sml" style="margin-top:6px">${partners.length} parceiros ativos</div></div></div></div>
  <div class="card"><h3>Recebido nos últimos 6 meses</h3>${bars(ser.map(s=>({l:s.l,v:s.v,c:'#A8D5BA'})),{fmt:v=>v?Math.round(v):''})}</div>
  <div class="card"><h3>Contatos por fase</h3><div class="row" style="gap:18px">${donut(ph,{center:S.contacts.length+' contatos'})}${legend(ph)}</div></div>
  <div class="card"><h3>Promessa mensal via igreja</h3>${via.length?`<div class="sml mut" style="margin-bottom:6px">Parceiros que contribuem por meio da igreja.</div>${donut(via,{center:R$(via.reduce((a,x)=>a+x.v,0))})}${legend(via)}`:empty('Nenhum parceiro “via igreja” ainda.')}</div>
@@ -521,7 +522,7 @@ function taskForm(id,preset={}){
   del:t?()=>{S.tasks=S.tasks.filter(x=>x.id!==id);commit()}:null})}
 function taskRow(t,showName){
  const late=!t.done&&t.date<TODAY;
- return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${esc(t.desc||'')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
+ return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
 
 /* --- grupos de opções --- */
 function gruposCards(){
@@ -681,9 +682,9 @@ function initMap(){
 /* --- Concluído (data obrigatória, hora opcional) e Apagar --- */
 function taskRow(t,showName){
  const late=!t.done&&t.date<TODAY;
- return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluído">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${esc(t.desc||'')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${t.done&&t.doneDate?'Feito '+fdm(t.doneDate)+' '+esc(t.doneTime||''):(late?'Atrasada ':'')+fdm(t.date)+' '+esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}${ibtn('delTask','trash','data-id="'+t.id+'"','Apagar tarefa')}</div>`}
+ return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluído">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${t.done&&t.doneDate?'Feito '+fdm(t.doneDate)+' '+esc(t.doneTime||''):(late?'Atrasada ':'')+fdm(t.date)+' '+esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}${ibtn('delTask','trash','data-id="'+t.id+'"','Apagar tarefa')}</div>`}
 function doneForm(title,def,ok){
- openForm({title,vals:{date:def<=TODAY?def:TODAY,time:''},saveLabel:'Concluído',defs:[{k:'date',label:'Data em que foi feito (obrigatória)',type:'date'},{k:'time',label:'Hora (opcional)',type:'time'}],
+ openForm({title,vals:{date:def<=TODAY?def:TODAY,time:'',narr:''},saveLabel:'Concluído',defs:[{k:'date',label:'Data em que foi feito (obrigatória)',type:'date'},{k:'time',label:'Hora (opcional)',type:'time'},{k:'narr',label:'Texto do encontro (opcional, sem limite: cole aqui a conversa ou o relato)',type:'textarea',full:1,rows:12}],
   save:v=>{if(!v.date){toast('A data é obrigatória.');setTimeout(()=>doneForm(title,def,ok),150);return}ok(v)}})}
 Object.assign(A,{
  hv(d){HS().v=d.v;render()},hOpen(d){const o=HS().open;o[d.id]=!o[d.id];render()},
@@ -696,14 +697,14 @@ Object.assign(A,{
  toggleTask(d){const t=S.tasks.find(x=>x.id===d.id);if(!t)return;
   if(t.done){t.done=false;delete t.doneDate;delete t.doneTime;S.history=S.history.filter(h=>h.fromTask!==t.id);commit();toast('Desmarcada.');return}
   doneForm('Concluir tarefa',t.date,v=>{t.done=true;t.doneDate=v.date;t.doneTime=v.time||'';
-   if(t.contactId)S.history.push({id:uid(),contactId:t.contactId,date:v.date,time:v.time||'',type:t.type,purpose:t.purpose||'',by:t.resp||me(),desc:t.desc||'',result:'Concluído',fromTask:t.id,presencial:PRESENCIAL.test(t.type||'')});
+   if(t.contactId)S.history.push({id:uid(),contactId:t.contactId,date:v.date,time:v.time||'',type:t.type,purpose:t.purpose||'',by:t.resp||me(),desc:(v.narr&&v.narr.trim())?v.narr:(t.desc||''),result:'Concluído',fromTask:t.id,presencial:PRESENCIAL.test(t.type||'')});
    if(t.rec){const n=new Date(t.date+'T12:00');t.rec==='Semanal'?n.setDate(n.getDate()+7):t.rec==='Mensal'?n.setMonth(n.getMonth()+1):n.setFullYear(n.getFullYear()+1);S.tasks.push({...t,id:uid(),done:false,doneDate:undefined,doneTime:undefined,date:iso(n)});toast('Próxima repetição agendada.')}
    commit();if(!t.rec)toast(t.contactId?'Concluída e registrada no histórico.':'Concluída.')})},
  delTask(d){ask('Apagar esta tarefa?',()=>{S.tasks=S.tasks.filter(x=>x.id!==d.id);commit()})},
  evDone(d){const e=S.events.find(x=>x.id===d.id);if(!e)return;
   doneForm('Concluir '+(e.kind||'evento').toLowerCase(),e.date,v=>{e.done=true;e.date=v.date;if(v.time)e.time=v.time;
    const who=e.contactId||e.churchId;
-   if(who)S.history.push({id:uid(),contactId:who,date:v.date,time:v.time||'',type:e.kind||'Visita',purpose:'',by:me(),desc:e.title+(e.notes?'\n'+e.notes:''),result:'Concluído',fromEvent:e.id,presencial:/visita|culto|reuni/i.test(e.kind||'')});
+   if(who)S.history.push({id:uid(),contactId:who,date:v.date,time:v.time||'',type:e.kind||'Visita',purpose:'',by:me(),desc:(v.narr&&v.narr.trim())?v.narr:e.title+(e.notes?'\n'+e.notes:''),result:'Concluído',fromEvent:e.id,presencial:/visita|culto|reuni/i.test(e.kind||'')});
    commit();toast(who?'Concluído e registrado no histórico.':'Concluído.')})},
  delEvent(d){ask('Apagar este evento?',()=>{S.events=S.events.filter(x=>x.id!==d.id);commit()})}
 });
@@ -713,7 +714,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 10',APP_DATE='17/12/2026';
+const APP_VER='Atualização 11',APP_DATE='17/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -1054,7 +1055,7 @@ function homeDay(){
  const hd=U.hd||TODAY,isT=hd===TODAY;
  const tk=S.tasks.filter(t=>!t.done&&(isT?t.date<=TODAY:t.date===hd)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  const ev=S.events.filter(e=>e.date===hd&&!e.done).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b><span class="mut sml hdesc">${esc(t.desc||'')}</span></div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
+ const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b></div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
  const erow=e=>`<div class="li"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${esc(e.time||'--')}</div><div class="grow clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind||'')}${e.place?' · '+esc(e.place):''}</span></div>${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}</div>`;
  const arrow=(d,l)=>`<button class="ib sm" data-a="hday" data-d="${d}" aria-label="${l}">${d<0?ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"'):ic('chev')}</button>`;
  return `<div class="card hday"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px">${arrow(-1,'Dia anterior')}<h3 style="margin:0;text-align:center;flex:1">${ic('task')} ${isT?'Para fazer hoje':'Para fazer · '+fd(hd)}</h3>${arrow(1,'Próximo dia')}</div>${isT?'':`<div class="row" style="justify-content:center;margin-bottom:6px">${btn('hdayToday','Voltar para hoje','','soft sm')}</div>`}

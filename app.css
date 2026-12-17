@@ -235,7 +235,6 @@ body.test #toast{bottom:140px}
 .mini .dots i{width:6px;height:6px;border-radius:50%;display:inline-block}
 .vtag{font-size:11px;font-weight:800}
 /* sem zoom por pinça (o mapa mantém o seu próprio zoom) */
-html,body{touch-action:pan-x pan-y}
 .leaflet-container{touch-action:none}
 input,select,textarea{font-size:16px}
 /* tarefas em colunas */
@@ -280,7 +279,8 @@ input,select,textarea{font-size:16px}
 .trow .tbox>.row{gap:2px}
 
 /* lote 8: início, sem estouro lateral */
-html,body{overflow-x:hidden;max-width:100%}
+html,body{max-width:100%}
+body{overflow-x:clip}
 .card,.stack>*,.grid2>*,.hgrid>*,.li>.grow{min-width:0;max-width:100%}
 .li .grow b,.li .grow span{overflow-wrap:anywhere}
 .hdesc{display:block;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -289,3 +289,15 @@ html,body{overflow-x:hidden;max-width:100%}
 @media(max-width:699px){.hgrid>.hf{order:4}}
 .hday .clk{cursor:pointer}
 .hlbtns{display:flex;flex-direction:column;gap:8px;flex:1;max-width:220px}.hlbtns .btn{width:100%;justify-content:center}
+
+/* lote 11: celular — títulos não cortados, direita desce para a 2ª linha */
+@media(max-width:699px){
+.li{flex-wrap:wrap;row-gap:4px}
+.li>.grow{flex:1 1 150px;min-width:0}
+.li>.grow>b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.li>.grow>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li>:not(.grow):not(.av):not(.chkbox):not(.ib){margin-left:auto}
+.tcl .li>.grow>span{white-space:normal}
+}
+.grid3>.hchart,.grid3>.card{margin-top:0!important}
+@media(max-width:699px){.grid3:has(.hchart){grid-template-columns:1fr}.hchart{height:176px}.mcard .row{flex-wrap:wrap;justify-content:center;text-align:center}}
