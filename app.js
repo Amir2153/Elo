@@ -295,7 +295,7 @@ function groupForm(id){
 
 
 /* ============ contato regular, balanceamento e tarefas automáticas ============ */
-const okDay=ds=>S.contactDays.includes(wdOf(ds));
+const okDay=ds=>S.contactDays.includes(wdOf(ds))&&!isHol(ds);
 function nextOk(ds){let d=ds,i=0;while(!okDay(d)&&i<8){d=addDI(d,1);i++}return d}
 const addAuto=t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push(t)};
 function loadMap(){const m={};S.tasks.forEach(t=>{if(!t.done&&t.contactId)m[t.date]=(m[t.date]||0)+1});return m}
@@ -542,7 +542,7 @@ function tParceria(c){
  ${freqCard(c)}
  <h3 style="margin:18px 0 6px">${ic('coin')} Ofertas deste parceiro ${btn('newGift','+ Oferta','data-cid="'+c.id+'"','soft sm')}</h3>
  <div class="grid2"><div>${bars(series,{h:110,fmt:v=>v?Math.round(v):''})}</div><div>${gs.length?gs.slice(0,6).map(g=>giftRow(g,false)).join(''):empty('Nenhuma oferta registrada.')}</div></div>`}
-function giftRow(g,showName){return `<div class="li"><div class="av" style="--c:var(--mint);border-radius:14px;font-size:11px;text-align:center;line-height:1.1">${fdm(g.date)}</div><div class="grow"><b>${R$(g.amount)}${showName?' · '+esc(nameOf(g.contactId)):''}</b><span class="mut sml">${esc(g.desc||'')} ${g.method?'· '+esc(g.method):''} ${g.campaignId?'· '+esc(campName(g.campaignId)):''}</span></div>${ibtn('editGift','edit','data-id="'+g.id+'"','Editar oferta')}</div>`}
+function giftRow(g,showName){return `<div class="li"><div class="av" style="--c:var(--mint);border-radius:14px;font-size:11px;text-align:center;line-height:1.1">${fdm(g.date)}</div><div class="grow"><b>${R$(g.amount)}${showName?' · '+esc(nameOf(g.contactId)):''}</b><span class="mut sml">${esc(g.desc||'')} ${g.method?'· '+esc(g.method):''} ${g.campaignId?'· '+esc(campName(g.campaignId)):''}</span>${advTag(g)}</div>${ibtn('editGift','edit','data-id="'+g.id+'"','Editar oferta')}</div>`}
 function taskRow(t,showName){
  const late=!t.done&&t.date<TODAY;
  return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''}"><b>${esc(t.type)}${showName||!t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${esc(t.desc||'')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`}
@@ -760,7 +760,7 @@ function vConfigGeral(){
  return `<div class="stack"><div class="note">Tudo que aparece no app pode ser mudado aqui: fases, tipos, propósitos e os campos de cada aba do contato.</div>
  <div class="row">${btn('grpNew','+ Lista de opções','','soft')}<span class="sml mut">Crie uma lista com nome e opções. Se um campo tiver exatamente o mesmo nome, ele passa a usar essas opções.</span></div>
  <div class="card"><h3>Meta de sustento mensal</h3><div class="row"><input type="number" id="goal" value="${S.goal}" style="max-width:200px">${btn('saveGoal','Salvar meta','','soft')}</div></div>
- <div class="card"><h3>${ic('calendar')} Dias para contato</h3><div class="row">${WD.map((n,i)=>`<label class="chip" style="--c:${S.contactDays.includes(i)?'var(--mint)':'#EFEAE0'};cursor:pointer"><input type="checkbox" data-c="cday" data-i="${i}" ${S.contactDays.includes(i)?'checked':''}> ${n}</label>`).join('')}</div><div class="sml mut" style="margin-top:8px">Contatos regulares e agradecimentos só caem nesses dias (padrão: segunda a sexta). Aniversários e eventos podem cair em qualquer dia. Depois de mudar, use “Balancear todos” em Agenda › Tarefas para reorganizar as datas.</div></div>
+ <div class="grid2" style="align-items:stretch"><div class="card"><h3>${ic('calendar')} Dias para contato</h3><div class="row">${WD.map((n,i)=>`<label class="chip" style="--c:${S.contactDays.includes(i)?'var(--mint)':'#EFEAE0'};cursor:pointer"><input type="checkbox" data-c="cday" data-i="${i}" ${S.contactDays.includes(i)?'checked':''}> ${n}</label>`).join('')}</div><div class="sml mut" style="margin-top:8px">Contatos regulares e agradecimentos só caem nesses dias (padrão: segunda a sexta). Aniversários e eventos podem cair em qualquer dia. Depois de mudar, use “Balancear todos” em Agenda › Tarefas para reorganizar as datas.</div></div>${feriadosCard()}</div>
  <div class="grid2" style="align-items:start">${listEd('Fases e tipos de parceria','phases','Fases (ex.: Nunca contatado, Contato estabelecido): o parceiro está em só uma. Tipos de parceria (Financeiro, Oração…): marque “tipo de parceria” e o parceiro pode ter vários ao mesmo tempo. Vale para pessoas e igrejas.')}${listEd('Status do usuário','userStatuses')}${listEd('Tipos de tarefa e histórico','taskTypes')}${listEd('Propósitos','purposes')}${listEd('Tipos de pedido das igrejas','requestTypes')}${listEd('Responsáveis das tarefas','responsaveis','Quem pode ficar responsável por uma tarefa.')}${listEd('Cargos das sociedades','cargos','Usados ao colocar uma pessoa numa sociedade da igreja.')}${gruposCards()}</div>
  ${fieldsCard()}</div>`}
 function securityTab(){

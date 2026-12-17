@@ -1,5 +1,5 @@
 /* Elo · service worker. Suba o número de VERSION a cada atualização do app. */
-const VERSION='elo-v14';
+const VERSION='elo-v15';
 const TILES='elo-tiles-v1';
 const SHELL=['./','index.html','css/app.css','js/vault.js','vendor/qrcode/qrcode.js','js/app.js','js/ext.js','js/sync.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css','fonts/nunito-400.woff2','fonts/nunito-600.woff2','fonts/nunito-700.woff2','fonts/nunito-800.woff2','manifest.webmanifest','icons/icon.svg','icons/icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});

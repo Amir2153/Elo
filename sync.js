@@ -4,7 +4,7 @@
    - Tudo é criptografado aqui (AES-GCM) antes de sair. O relé só vê blocos ilegíveis.
    - A chave de pareamento só existe nos dois aparelhos (e dentro do cofre de cada um). */
 const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
-const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos'];
+const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos','feriados'];
 let SK=null,syncing=false,syncT=null,pollT=null,qT=null;
 
 function newSync(){return{on:false,primary:false,key:'',url:'',h:{},tomb:{},pushed:{},seq:0,cfgU:0,last:0,err:''}}

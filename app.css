@@ -238,3 +238,17 @@ body.test #toast{bottom:140px}
 html,body{touch-action:pan-x pan-y}
 .leaflet-container{touch-action:none}
 input,select,textarea{font-size:16px}
+/* tarefas em colunas */
+.trow{display:grid;gap:10px;grid-template-columns:1fr;margin-top:10px}
+@media(min-width:700px){.trow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:900px){.trow{grid-template-columns:repeat(4,minmax(0,1fr))}.trow>.card{height:265px;overflow:auto}}
+.trow>.card{padding:10px 12px}
+.mini .d{min-height:30px}
+.lnkon{background:var(--sun);border-radius:10px}
+.tcl .li.sel{background:#FAF5EC;outline:2px solid var(--pri);border-radius:12px}
+/* lote 6 */
+.hchart{height:200px;position:relative;overflow:hidden;box-shadow:none;border:1px solid var(--line);padding:10px 12px}
+.hchart .hcb{max-height:128px;overflow:hidden}
+.hchart .hview{position:absolute;right:10px;bottom:8px}
+#modal .sheet.full{position:fixed;inset:0;width:auto;max-width:none;height:auto;max-height:none;border-radius:0;margin:0;transform:none;overflow:auto}
+.grid2>.card{margin-top:0!important}

@@ -132,7 +132,7 @@ function giftPanel(c){
  ${st.r==='custom'?`<div class="fgrid" style="margin-bottom:8px"><div class="fld"><label>De</label><input type="date" data-c="grfrom" data-id="${c.id}" value="${st.from||''}"></div><div class="fld"><label>Até</label><input type="date" data-c="grto" data-id="${c.id}" value="${st.to||''}"></div></div>`:''}
  <div class="note blue" style="margin-bottom:8px">${per.length?`${per.length} oferta(s) ${title}: <b>${R$(sumG(per))}</b>`:`Nenhuma oferta ${title}.`}</div>
  ${chart?`<div style="margin-bottom:8px">${chart}</div>`:''}
- <div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,ids.size>1)).join('')}</div>`}
+ ${advStrip(ids)}<div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,ids.size>1)).join('')}</div>`}
 
 /* ---------- cabeçalho do contato ---------- */
 /* (banner "Parceiro desde" já vem de app.js) */
@@ -474,6 +474,7 @@ document.addEventListener('pointerdown',e=>{
 /* ================= LOTE 3 ================= */
 /* --- padrões novos --- */
 function lote3Defaults(){
+ if(!S.feriados)S.feriados=[];
  if(!S.responsaveis)S.responsaveis=(S.users&&S.users.length?S.users:['Julio','Raquel']).slice();
  if(!S.grupos)S.grupos=[];
  if(!S.nos)S.nos=[];
@@ -544,7 +545,7 @@ function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
  ${pk?`<div class="card" style="margin-top:12px"><h3>Recuperar os dados neste aparelho</h3><div class="sml mut" style="margin-bottom:8px">Este aparelho foi apagado. Você pode copiar de volta tudo que está no relé (que é o que o aparelho da Raquel mantém atualizado). Também dá para restaurar de um backup .elo na aba Segurança.</div><div class="row">${btn('restoreRelay','Copiar do relé / aparelho da Raquel','','soft')}${btn('dropKeep','Não quero recuperar','','ghost sm')}</div></div>`:''}`}
 
 const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
-const SYS_KEYS=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos'];
+const SYS_KEYS=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
 const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
 function testBars(on){
  ['tbT','tbB'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove()});
@@ -712,7 +713,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 8',APP_DATE='17/12/2026';
+const APP_VER='Atualização 9',APP_DATE='17/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -831,7 +832,8 @@ function vTarefas(){
 
 /* --- Agenda › Histórico --- */
 const CHD=[['tipo','Interações por tipo'],['mes','Interações por mês'],['quem','Quem conversou'],['sem60','Sem contato há mais de 60 dias'],['resultado','Resultado dos contatos'],['proposito','Interações por propósito'],['dow','Dia da semana'],['mais','Parceiros mais contatados'],['igreja','Contatos por igreja'],['pres','Visitas presenciais por mês'],['tarefas','Tarefas'],['campanha','Interações por campanha']];
-const cntBy=(L,fn,fk,lab)=>{const m=new Map();L.forEach(h=>{const k=fn(h);if(k==null||k==='')return;m.set(k,(m.get(k)||0)+1)});return [...m].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v],i)=>({l:lab?lab(k):k,v,c:pc(i),a:`data-a="hflt" data-k="${fk}" data-v="${esc(k)}"`}))};
+let CHL=8;
+const cntBy=(L,fn,fk,lab)=>{const m=new Map();L.forEach(h=>{const k=fn(h);if(k==null||k==='')return;m.set(k,(m.get(k)||0)+1)});return [...m].sort((a,b)=>b[1]-a[1]).slice(0,CHL).map(([k,v],i)=>({l:lab?lab(k):k,v,c:pc(i),a:`data-a="hflt" data-k="${fk}" data-v="${esc(k)}"`}))};
 function chartItems(k,L){
  if(k==='tipo')return cntBy(L,h=>h.type,'tipo');
  if(k==='mes')return cntBy(L,h=>ymOf(h.date),'mes',ymLab).sort((a,b)=>a.a.localeCompare(b.a)).slice(-8);
@@ -858,7 +860,7 @@ function vHist(){
  const list=U.hfk?L.filter(h=>hMatch(h,U.hfk,U.hfv)):L;
  const chs=(S.settings.hcharts||['tipo','mes','quem']).filter(k=>CHD.some(c=>c[0]===k)).slice(0,3);
  const sel=U.hsel&&S.history.find(x=>x.id===U.hsel);
- const charts=chs.length?`<div class="grid3">${chs.map(k=>{const it=chartItems(k,L);return `<div class="card" style="box-shadow:none;border:1px solid var(--line)"><b style="font-size:13px">${CHD.find(c=>c[0]===k)[1]}</b>${it.length?hbars(it):empty('Sem dados.')}</div>`}).join('')}</div>`:'<div class="mut sml">Nenhum gráfico escolhido. Toque em Editar gráficos.</div>';
+ const charts=chs.length?`<div class="grid3">${chs.map(k=>{const it=chartItems(k,L);return `<div class="card hchart"><b style="font-size:13px">${CHD.find(c=>c[0]===k)[1]}</b><div class="hcb">${it.length?hbars(it.slice(0,5)):empty('Sem dados.')}</div><button class="btn soft sm hview" data-a="hview" data-k="${k}">Visualizar</button></div>`}).join('')}</div>`:'<div class="mut sml">Nenhum gráfico escolhido. Toque em Editar gráficos.</div>';
  return `<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Interações</h3>${btn('hcharts',ic('edit')+' Editar gráficos','','soft sm')}</div>${charts}<div class="sml mut" style="margin-top:6px">Toque numa barra para filtrar a lista abaixo.</div></div>
  <div class="md wide ${sel?'has-sel':''}"><div class="card list-pane" style="position:static;max-height:none"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:140px"><input id="q" data-k="hq" placeholder="Buscar no histórico" value="${esc(U.hq)}"></div><select data-c="hp" style="width:auto"><option value="7"${U.hp==='7'?' selected':''}>7 dias</option><option value="31"${U.hp==='31'?' selected':''}>31 dias</option><option value="365"${U.hp==='365'?' selected':''}>12 meses</option><option value="tudo"${U.hp==='tudo'?' selected':''}>Tudo</option></select><select data-c="ht" style="width:auto"><option value="">Todos os tipos</option>${S.taskTypes.map(t=>`<option${U.ht===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
  <div class="row">${btn('newHist',ic('plus')+' Registrar histórico','','soft sm')}${U.hfk?`<span class="chip" style="--c:var(--sun)">Filtro: ${esc(U.hfk)} ${btn('hfclear','✕','','ghost sm')}</span>`:''}</div><div class="sml mut" style="margin:6px 0">${list.length} registro(s)</div>
@@ -905,3 +907,134 @@ Object.assign(A,{
 Object.assign(C,{
  xcchk(el){const X=U.xce;if(el.checked)X.on.add(el.dataset.k);else X.on.delete(el.dataset.k)},
  hcsel(el){const s=U.hcsel;if(el.checked){if(s.size>=3){el.checked=false;toast('No máximo 3 gráficos.');return}s.add(el.dataset.k)}else s.delete(el.dataset.k)}});
+
+/* ===== Agenda › Tarefas: layout em colunas alinhadas aos quadros ===== */
+const CHAIN='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>';
+function calMonth(w){const k=w==='a'?'calA':'calB';if(!U[k])U[k]=new Date(TODAY.slice(0,4),+TODAY.slice(5,7)-1,1);return U[k]}
+function miniCal2(w){
+ const d=calMonth(w),y=d.getFullYear(),m=d.getMonth(),start=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),cells=[];
+ if(U.calLink===undefined)U.calLink=true;
+ for(let i=0;i<start;i++)cells.push(null);for(let i=1;i<=days;i++)cells.push(y+'-'+z(m+1)+'-'+z(i));
+ const dots=ds=>{const ts=S.tasks.filter(t=>t.date===ds&&!t.done),es=S.events.filter(x=>x.date===ds&&!x.done);const tp=[...new Set(ts.map(t=>t.type))].slice(0,4).map(t=>`<i style="background:${pc(Math.max(0,S.taskTypes.indexOf(t)))}"></i>`).join('');return `<div class="dots">${tp}${es.length?'<i style="background:var(--pri)"></i>':''}</div>`};
+ return `<div class="card tbox"><div class="row" style="justify-content:space-between;margin-bottom:4px;flex-wrap:nowrap"><button class="ib sm" data-a="cnav" data-w="${w}" data-d="-1" aria-label="Mês anterior">${ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"')}</button><b style="font-size:14px">${MESL[m]} ${y}</b><span class="row" style="gap:2px;flex-wrap:nowrap"><button class="ib sm ${U.calLink?'lnkon':''}" data-a="clink" title="${U.calLink?'Calendários sincronizados (toque para desligar)':'Calendários independentes (toque para sincronizar)'}" aria-label="Sincronizar calendários">${CHAIN}</button><button class="ib sm" data-a="cnav" data-w="${w}" data-d="1" aria-label="Próximo mês">${ic('chev')}</button></span></div>
+ <div class="mini">${['D','S','T','Q','Q','S','S'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.map(c=>c?`<button class="d ${c===TODAY?'t':''} ${c===U.tdate?'s':''}" data-a="tday" data-d="${c}">${+c.slice(8)}${dots(c)}</button>`:'<div></div>').join('')}</div></div>`}
+function taskPanel(t){
+ return `<div class="card"><button class="btn ghost sm back" data-a="tback" style="margin-bottom:8px">${ic('chev')} Voltar</button><h3 style="margin:0 0 8px">${esc(t.type)} · ${esc(nameOf(t.contactId))}</h3>
+ <div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(t.rec||'—')}</div></div>
+ <div class="fld full" style="margin-top:10px"><label>Descrição e anotações</label><textarea id="tdesc" rows="7">${esc(t.desc||'')}</textarea></div>
+ <div class="row" style="margin-top:10px"><button class="btn danger" data-a="delTask" data-id="${t.id}" aria-label="Apagar">${ic('trash')}</button><span class="grow"></span><button class="btn soft" data-a="editTask" data-id="${t.id}">Editar tudo</button>${t.done?'':`<button class="btn soft" data-a="taskDone" data-id="${t.id}">Concluído</button>`}<button class="btn" data-a="taskSave" data-id="${t.id}">Salvar</button></div></div>`}
+function vTarefas(){
+ const T=TODAY,w=addD(7);
+ const F={atrasadas:t=>!t.done&&t.date<T,hoje:t=>!t.done&&t.date===T,prox7:t=>!t.done&&t.date>T&&t.date<=w,todas:t=>!t.done,feitas:t=>t.done};
+ if(!F[U.tf])U.tf='hoje';
+ const base=S.tasks.filter(F[U.tf]).filter(t=>(!U.tt||t.type===U.tt)&&(!U.tp||t.purpose===U.tp)&&(!U.tdate||t.date===U.tdate)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ const cnt={atrasadas:S.tasks.filter(F.atrasadas).length,hoje:S.tasks.filter(F.hoje).length,prox7:S.tasks.filter(F.prox7).length,feitas:S.tasks.filter(F.feitas).length};
+ const kp=(k,c,l)=>`<div class="kpi lnk ${U.tf===k?'on':''}" style="--c:var(--${c})" data-a="tf" data-s="${k}"><b>${cnt[k]}</b><span>${l}</span></div>`;
+ const byType=S.taskTypes.map((t,i)=>({l:t,v:S.tasks.filter(x=>!x.done&&x.type===t).length,c:pc(i),a:`data-a="ttype" data-t="${esc(t)}"`})).filter(x=>x.v);
+ const sel=U.tsel&&S.tasks.find(x=>x.id===U.tsel);
+ const filt=`<div class="card tfilt"><select data-c="tt" style="width:100%;margin-bottom:6px"><option value="">Todos os tipos</option>${S.taskTypes.map(t=>`<option${U.tt===t?' selected':''}>${esc(t)}</option>`).join('')}</select><select data-c="tp" style="width:100%;margin-bottom:6px"><option value="">Todos os propósitos</option>${S.purposes.map(t=>`<option${U.tp===t?' selected':''}>${esc(t)}</option>`).join('')}</select><div class="row" style="flex-wrap:nowrap">${btn('newTask',ic('plus')+' Nova tarefa','','soft sm')}${btn('tf','Todas pendentes','data-s="todas"','ghost sm')}</div>${U.tdate?`<div class="row" style="margin-top:6px"><span class="chip" style="--c:var(--sun)">Dia ${fdm(U.tdate)} ${btn('tday','✕','data-d="'+U.tdate+'"','ghost sm')}</span></div>`:''}</div>`;
+ const chart=`<div class="card tbox"><b style="font-size:14px">Pendentes por tipo</b>${byType.length?`<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap;margin-top:4px"><div style="flex:none;transform:scale(.7);transform-origin:top left;width:105px;height:105px">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+''})}</div><div style="flex:1;min-width:0">${hbars(byType)}</div></div>`:empty('Tudo em dia.')}</div>`;
+ const list=`<div class="card list-pane tcl" style="max-height:none;position:static">${base.map(t=>`<div class="li clk ${U.tsel===t.id?'sel':''}" data-a="taskOpen" data-id="${t.id}"><div class="av" style="--c:${pc(Math.max(0,S.taskTypes.indexOf(t.type)))};border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(t.date)}</div><div class="grow"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b><span class="mut sml">${t.resp?esc(t.resp)+' · ':''}${esc(t.purpose||'')}${t.time?' · '+esc(t.time):''}</span></div>${t.done?chip('feita','var(--mint)'):(t.date<T?chip('atrasada','var(--rose)'):'')}</div>`).join('')||empty('Nenhuma tarefa neste filtro.')}</div>`;
+ return `<div class="kpis">${kp('atrasadas','rose','Atrasadas')}${kp('hoje','sun','Hoje')}${kp('prox7','sky','Próximos 7 dias')}${kp('feitas','mint','Concluídas')}</div>
+ <div class="trow">${filt}${chart}${miniCal2('a')}${miniCal2('b')}</div>
+ <div class="md wide ${sel?'has-sel':''}" style="margin-top:12px">${list}<div class="detail-pane">${sel?taskPanel(sel):`<div class="card empty">${ic('check')}<br>Toque numa tarefa para abrir aqui.</div>`}</div></div>`}
+Object.assign(A,{
+ taskOpen(d){U.tsel=d.id;render();if(innerWidth<900)scrollTo(0,0)},
+ tback(){U.tsel=null;render()},
+ taskSave(d){const t=S.tasks.find(x=>x.id===d.id),el=$('#tdesc');if(t&&el){t.desc=el.value;commit();toast('Salvo')}},
+ delTask(d){ask('Apagar esta tarefa?',()=>{U.tsel=null;S.tasks=S.tasks.filter(x=>x.id!==d.id);commit()})},
+ cnav(d){const k=d.w==='a'?'calA':'calB',o=d.w==='a'?'calB':'calA';calMonth('a');calMonth('b');const f=x=>new Date(x.getFullYear(),x.getMonth()+ +d.d,1);U[k]=f(U[k]);if(U.calLink!==false)U[o]=f(U[o]);render()},
+ clink(){U.calLink=!(U.calLink!==false);if(U.calLink){U.calB=new Date(U.calA.getFullYear(),U.calA.getMonth(),1)}render()}
+});
+
+
+/* ================= ADIANTAMENTO ================= */
+const mlab=ym=>MES[+ym.slice(5)-1].toLowerCase()+'/'+ym.slice(2,4);
+const monthOpts=(from,n)=>Array.from({length:n},(_,i)=>mlab(ymAdd(from,i)));
+const labToYm=(lab,from,n)=>{for(let i=0;i<n;i++){const ym=ymAdd(from,i);if(mlab(ym)===lab)return ym}return ''};
+const mDiff=(a,b)=>(+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5)-+a.slice(5));
+function advCalc(v,contactId){
+ const c=allEnts().find(x=>x.id===contactId),mv=c?pm(c):0,date=v.date||TODAY,base=ymAdd(date.slice(0,7),-1);
+ let amount=+v.amount||0,n=+v.advN||0;
+ const start=labToYm(v.advStart,base,26)||ymAdd(date.slice(0,7),1);
+ const back=labToYm(v.advBack,start,40);
+ if(back&&mDiff(start,back)>0)n=mDiff(start,back);
+ else if(!n&&mv>0&&amount)n=Math.floor(amount/mv+1e-9);
+ if(!amount&&n&&mv>0)amount=Math.round(n*mv*100)/100;
+ return {mv,amount,n,start,back:ymAdd(start,n)}}
+function advPreview(frm){
+ const box=frm.querySelector('#advPrev');if(!box)return;
+ const on=frm.elements['f_tipo'].value==='Adiantamento';
+ ['advN','advStart','advBack'].forEach(k=>{const el=frm.elements['f_'+k];const w=el&&el.closest('.fld');if(w)w.style.display=on?'':'none'});
+ if(!on){box.style.display='none';return}
+ const v={date:frm.elements['f_date'].value,amount:frm.elements['f_amount'].value,advN:frm.elements['f_advN'].value,advStart:frm.elements['f_advStart'].value,advBack:frm.elements['f_advBack'].value};
+ const r=advCalc(v,frm.elements['f_contactId'].value);box.style.display='';
+ box.innerHTML=r.n?`Cobre <b>${r.n}</b> mês(es): <b>${mlab(r.start)}</b> a <b>${mlab(ymAdd(r.start,r.n-1))}</b>. Volta a cobrar em <b>${mlab(r.back)}</b>.${r.mv?` (promessa de ${R$(r.mv)}/mês${r.amount?`, total ${R$(r.amount)}`:''})`:''}`:'Informe o valor ou o número de parcelas. Se o parceiro tem promessa, o app calcula os meses.'}
+function giftForm(id,preset={}){
+ const g=id?S.gifts.find(x=>x.id===id):null,d0=(g&&g.date)||TODAY,base=ymAdd(d0.slice(0,7),-1);
+ const vals=Object.assign({date:TODAY,method:'Pix',tipo:'Oferta normal'},g||preset);
+ if(g&&g.adv){vals.tipo='Adiantamento';vals.advN=g.adv.n;vals.advStart=mlab(g.adv.start);vals.advBack=mlab(g.adv.back)}
+ const opts=monthOpts(base,26);
+ openForm({title:g?'Editar oferta':'Nova oferta',vals,
+  defs:[{k:'contactId',label:'Quem deu',type:'select',src:'contacts'},{k:'date',label:'Data',type:'date'},{k:'tipo',label:'Tipo da oferta',type:'select',opts:['Oferta normal','Adiantamento']},{k:'amount',label:'Valor (R$)',type:'number'},{k:'advN',label:'Parcelas adiantadas (opcional)',type:'number'},{k:'advStart',label:'Primeiro mês coberto',type:'select',opts:[''].concat(opts)},{k:'advBack',label:'Mês em que volta a cobrar',type:'select',opts:[''].concat(monthOpts(ymAdd(base,1),40))},{k:'method',label:'Forma',type:'select',opts:['Pix','Transferência','Boleto','Dinheiro','Cartão']},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'Descrição',type:'text'}],
+  extra:'<div class="note blue" id="advPrev" style="margin-top:8px;display:none"></div>',
+  save:v=>{const o=Object.assign({},v);
+   if(v.tipo==='Adiantamento'){const r=advCalc(v,v.contactId);o.amount=r.amount;o.adv=r.n?{n:r.n,start:r.start,back:r.back}:null}else o.adv=null;
+   delete o.tipo;delete o.advN;delete o.advStart;delete o.advBack;
+   if(g)Object.assign(g,o);else{const n=Object.assign({id:uid()},o);S.gifts.push(n);if(n.contactId){giftTask(n);toast('Tarefa “Agradecer” criada.')}}commit()},
+  del:g?()=>{S.gifts=S.gifts.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>!(t.auto==='gift:'+id&&!t.done));commit()}:null});
+ const frm=$('#frm');['input','change'].forEach(t=>frm.addEventListener(t,()=>advPreview(frm)));advPreview(frm)}
+function advTag(g){return g.adv?`<span class="vtag" style="color:#8a5a00">⏩ Adiantamento de ${g.adv.n} mês(es): ${mlab(g.adv.start)} a ${mlab(ymAdd(g.adv.start,g.adv.n-1))} · volta em ${mlab(g.adv.back)}</span>`:''}
+function advStrip(ids){
+ const L=S.gifts.filter(g=>g.adv&&ids.has(g.contactId));if(!L.length)return '';
+ const cov=new Map(),back=new Map();
+ L.forEach(g=>{for(let i=0;i<g.adv.n;i++)cov.set(ymAdd(g.adv.start,i),g);back.set(g.adv.back,g)});
+ const ks=[...new Set([...cov.keys(),...back.keys()])].sort().slice(-18);
+ return `<div class="note" style="margin-bottom:8px;background:#FFF3D6"><b>Meses adiantados</b><div class="row" style="gap:5px;margin-top:6px">${ks.map(k=>cov.has(k)?`<span class="chip" style="--c:var(--sun)">${mlab(k)} · adiantado</span>`:`<span class="chip" style="--c:var(--rose)">${mlab(k)} · volta a cobrar</span>`).join('')}</div></div>`}
+
+/* ================= FERIADOS ================= */
+const isHol=ds=>!!(S&&S.feriados&&S.feriados.some(h=>h.date===ds));
+const COUNTRIES=[['BR','Brasil'],['MY','Malásia'],['IN','Índia'],['PT','Portugal'],['US','Estados Unidos'],['AR','Argentina'],['TH','Tailândia'],['SG','Singapura']];
+function feriadosCard(){
+ const fs=(S.feriados||[]).slice().sort((a,b)=>a.date.localeCompare(b.date)),next=fs.filter(h=>h.date>=TODAY).slice(0,3);
+ return `<div class="card"><h3>${ic('calendar')} Feriados do ano</h3>${next.length?next.map(h=>`<div class="sml"><b>${fdm(h.date)}</b> · ${esc(h.name)}</div>`).join(''):'<div class="sml mut">Nenhum feriado cadastrado.</div>'}<div class="sml mut" style="margin:6px 0">${fs.length} feriado(s). Contatos e agradecimentos não caem nesses dias.</div><div class="row">${btn('holEdit','Editar','','soft sm')}${btn('holSearch','Pesquisar','','soft sm')}</div></div>`}
+function holEditDlg(){
+ const y=U.hy||+TODAY.slice(0,4),m=$('#modal'),fs=(S.feriados||[]).filter(h=>h.date.startsWith(y+'')||U.hy==='todos').sort((a,b)=>a.date.localeCompare(b.date));
+ const yrs=[...new Set((S.feriados||[]).map(h=>h.date.slice(0,4)).concat([TODAY.slice(0,4),String(+TODAY.slice(0,4)+1)]))].sort();
+ m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet"><div class="sh-h"><b>Feriados</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
+ <div class="row" style="margin-bottom:8px"><select data-c="holyear" style="width:auto">${yrs.map(a=>`<option${String(y)===a?' selected':''}>${a}</option>`).join('')}<option value="todos"${U.hy==='todos'?' selected':''}>Todos</option></select>${btn('holSearch','Pesquisar na internet','','soft sm')}</div>
+ <div style="max-height:46vh;overflow:auto">${fs.map(h=>`<div class="li" data-hid="${h.id}"><input type="date" data-c="holdate" data-id="${h.id}" value="${h.date}" style="width:150px;flex:none"><input data-c="holname" data-id="${h.id}" value="${esc(h.name)}" style="flex:1;min-width:0">${ibtn('holDel','trash','data-id="'+h.id+'"','Apagar feriado')}</div>`).join('')||empty('Nenhum feriado neste período.')}</div>
+ <h4 class="fsec">Adicionar manualmente</h4><div class="row" style="flex-wrap:nowrap"><input type="date" id="hnd" style="width:150px;flex:none"><input id="hnn" placeholder="Nome (ex.: Emenda de sexta)" style="flex:1;min-width:0">${btn('holAdd','Adicionar','','soft sm')}</div>
+ <div class="sh-f"><span class="sp"></span><button type="button" class="btn" data-a="closeM">Fechar</button></div></div>`;m.classList.add('on')}
+function holSearchDlg(){
+ const m=$('#modal'),H=U.hs||(U.hs={cc:'BR',year:+TODAY.slice(0,4),list:null,msg:''});
+ const have=h=>(S.feriados||[]).some(x=>x.date===h.date&&nrmG(x.name)===nrmG(h.name));
+ m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet"><div class="sh-h"><b>Pesquisar feriados</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
+ <div class="row" style="flex-wrap:nowrap"><select data-c="hscc" style="flex:1">${COUNTRIES.map(c=>`<option value="${c[0]}"${H.cc===c[0]?' selected':''}>${c[1]}</option>`).join('')}</select><select data-c="hsyear" style="width:auto">${[0,1,2].map(i=>+TODAY.slice(0,4)+i).map(a=>`<option${H.year===a?' selected':''}>${a}</option>`).join('')}</select>${btn('holGo','Pesquisar','','soft')}</div>
+ <div class="sml mut" style="margin:6px 0">Só o país e o ano vão para a internet. Nenhum dado de parceiro sai do aparelho.</div>
+ ${H.msg?`<div class="note">${esc(H.msg)}</div>`:''}
+ ${H.list?`<label class="chk" style="display:block;padding:6px 0"><input type="checkbox" id="hsall" data-c="hsall" checked> <b>Marcar todos</b></label><div style="max-height:40vh;overflow:auto">${H.list.map((h,i)=>`<label class="chk" style="display:block;padding:4px 0"><input type="checkbox" class="hsx" value="${i}" ${have(h)?'disabled':'checked'}> ${fdm(h.date)} · ${esc(h.name)}${have(h)?' <span class="mut sml">(já está na lista)</span>':''}</label>`).join('')}</div><div class="sh-f"><span class="sp"></span><button type="button" class="btn" data-a="holApply">Aplicar marcados</button></div>`:''}</div>`;m.classList.add('on')}
+Object.assign(A,{
+ holEdit(){holEditDlg()},holSearch(){holSearchDlg()},
+ holDel(d){S.feriados=S.feriados.filter(h=>h.id!==d.id);commit();holEditDlg()},
+ holAdd(){const dt=$('#hnd').value,nm=$('#hnn').value.trim();if(!dt||!nm){toast('Informe a data e o nome.');return}S.feriados.push({id:uid(),date:dt,name:nm,cc:''});U.hy=+dt.slice(0,4);commit();holEditDlg()},
+ async holGo(){const H=U.hs;H.msg='Pesquisando…';H.list=null;holSearchDlg();
+  try{const r=await fetch('https://date.nager.at/api/v3/PublicHolidays/'+H.year+'/'+H.cc);if(!r.ok)throw 0;const j=await r.json();
+   H.list=j.map(x=>({date:x.date,name:(x.localName&&x.localName!==x.name?x.localName+' ('+x.name+')':x.name)})).sort((a,b)=>a.date.localeCompare(b.date));H.msg=H.list.length?H.list.length+' feriado(s) encontrado(s).':'Nada encontrado.'}
+  catch(e){H.msg='Não consegui pesquisar agora (sem internet ou serviço fora do ar). Use “Adicionar manualmente”.'}
+  holSearchDlg()},
+ holApply(){const H=U.hs,sel=[...document.querySelectorAll('.hsx:checked')].map(i=>H.list[+i.value]);let n=0;
+  sel.forEach(h=>{if(!S.feriados.some(x=>x.date===h.date&&nrmG(x.name)===nrmG(h.name))){S.feriados.push({id:uid(),date:h.date,name:h.name,cc:H.cc});n++}});
+  commit();closeM();toast(n+' feriado(s) adicionado(s).')},
+ hview(d){const k=d.k;CHL=40;const lim=U.hp==='tudo'?'':U.hp==='7'?addD(-7):U.hp==='31'?addD(-31):addD(-365);
+  const q=nrmG(U.hq),L=S.history.filter(h=>(!lim||h.date>=lim)&&(!U.ht||h.type===U.ht)&&(!q||nrmG(nameOf(h.contactId)+' '+(h.desc||'')).includes(q)));
+  const it=chartItems(k,L);CHL=8;
+  const m=$('#modal');m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet full"><div class="sh-h"><b>${CHD.find(c=>c[0]===k)[1]}</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div><div class="sml mut" style="margin-bottom:8px">Toque numa barra para filtrar o histórico.</div>${it.length?hbars(it):empty('Sem dados.')}</div>`;m.classList.add('on')}
+});
+const _hflt=A.hflt;A.hflt=function(d){closeM();_hflt(d)};
+Object.assign(C,{
+ holyear(el){U.hy=el.value==='todos'?'todos':+el.value;holEditDlg()},
+ holdate(el){const h=S.feriados.find(x=>x.id===el.dataset.id);if(h&&el.value){h.date=el.value;commit()}},
+ holname(el){const h=S.feriados.find(x=>x.id===el.dataset.id);if(h){h.name=el.value;commit()}},
+ hscc(el){U.hs.cc=el.value},hsyear(el){U.hs.year=+el.value},
+ hsall(el){document.querySelectorAll('.hsx:not(:disabled)').forEach(i=>i.checked=el.checked)}});
