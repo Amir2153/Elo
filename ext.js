@@ -722,7 +722,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 13.1',APP_DATE='18/12/2026';
+const APP_VER='Atualização 13.2',APP_DATE='19/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -1838,27 +1838,105 @@ async function pushUpload(){
  Object.keys(st.snz).forEach(k=>{if(st.snz[k]>now&&st.snz[k]<now+864e5)set.add(Math.floor(st.snz[k]/1000))});
  const times=[...set].filter(t=>t*1000>now-60000).sort((a,b)=>a-b).slice(0,2000);
  await relayCall('/push/times',{dev:devId(),times})}
-async function pushEnable(){
- if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Este navegador não aceita avisos. Abra o Elo como app instalado no Chrome.');
- const perm=await Notification.requestPermission();if(perm!=='granted')throw new Error('Permissão de notificações negada. Libere em Configurações do Android › Apps › Elo › Notificações.');
- const reg=await navigator.serviceWorker.ready,k=await relayCall('/push/key');
- let sub=await reg.pushManager.getSubscription();
- if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToU8(k.key)});
- await relayCall('/push/sub',{dev:devId(),sub:sub.toJSON()});devSet('pushOn',true);await pushUpload()}
 async function pushDisable(){
  try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}
  devSet('pushOn',false);try{await relayCall('/push/times',{dev:devId(),times:[]})}catch(e){}}
+/* --- 13.2: avisos com erro visível, tempo-limite em cada passo e Diagnóstico --- */
+const pTO=(p,ms,what)=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error((what||'passo')+' não respondeu em '+Math.round(ms/1000)+' s')),ms))]);
+const pErr=e=>(e&&e.name&&e.name!=='Error'?e.name+': ':'')+((e&&e.message)||String(e));
+const sameKey=(sub,u8k)=>{try{const k=sub.options&&sub.options.applicationServerKey;if(!k)return true;const a=new Uint8Array(k);if(a.length!==u8k.length)return false;return a.every((v,i)=>v===u8k[i])}catch(e){return true}};
+async function pushEnable(){
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)throw new Error('Este navegador não aceita avisos. Abra o Elo como app instalado no Chrome.');
+ const perm=await pTO(Notification.requestPermission(),30000,'Pedido de permissão');if(perm!=='granted')throw new Error('Permissão de notificações negada. Libere em Configurações do Android › Apps › Elo › Notificações.');
+ let reg=await navigator.serviceWorker.getRegistration();
+ if(!reg){try{reg=await navigator.serviceWorker.register('sw.js')}catch(e){throw new Error('Service worker não registrou: '+pErr(e))}}
+ reg=await pTO(navigator.serviceWorker.ready,10000,'Service worker');
+ const k=await pTO(relayCall('/push/key'),20000,'Relé (chave)'),ku=b64uToU8(k.key);
+ let sub=await reg.pushManager.getSubscription();
+ if(sub&&!sameKey(sub,ku)){try{await sub.unsubscribe()}catch(e){}sub=null}
+ if(!sub){try{sub=await pTO(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ku}),25000,'Inscrição no serviço de push do Chrome')}catch(e){throw new Error('Inscrição no push falhou — '+pErr(e))}}
+ await pTO(relayCall('/push/sub',{dev:devId(),sub:sub.toJSON()}),20000,'Relé (inscrição)');devSet('pushOn',true);await pTO(pushUpload(),20000,'Relé (horários)')}
+async function pushDiag(log){
+ const er=pErr,host=u=>{try{return new URL(u).host}catch(e){return '?'}};
+ let falhou=0;const st=(n,t)=>log('\n['+n+'] '+t);
+ const ok=s=>log('  OK '+s),bad=(s)=>{falhou=falhou||1;log('  FALHOU '+s)};
+ const sy=S&&S.sync;
+ log('ELO · DIAGNÓSTICO DE AVISOS · '+APP_VER+' · '+new Date().toLocaleString('pt-BR'));
+ log('Navegador: '+navigator.userAgent);
+ log('App instalado (standalone): '+(window.matchMedia&&matchMedia('(display-mode: standalone)').matches?'sim':'não')+' · Online: '+navigator.onLine+' · Página: '+location.origin);
+ log('Sincronia ligada: '+(sy&&sy.on?'sim':'NÃO')+' · Relé: '+(sy&&sy.url?host(sy.url):'(sem endereço)')+' · Aparelho: '+devId().slice(0,6)+'…');
+ log('Suporte: serviceWorker='+('serviceWorker' in navigator)+' PushManager='+('PushManager' in window)+' Notification='+!!window.Notification);
+ const rc=async(path,body)=>{
+  if(!sy||!sy.on||!sy.url)throw new Error('Sincronia desligada');
+  SK=SK||await syncKeys(sy.key);
+  log('  → '+(body?'POST ':'GET ')+path);
+  const r=await pTO(fetch(sy.url.replace(/\/+$/,'')+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','x-elo-room':SK.room,'x-elo-auth':SK.auth},body:body?JSON.stringify(body):undefined}),20000,'Relé');
+  const t=await r.text();log('  ← HTTP '+r.status+' '+t.slice(0,300));
+  let j=null;try{j=JSON.parse(t)}catch(e){}return {status:r.status,ok:r.ok,text:t,json:j}};
+ /* 1 */st(1,'Permissão de notificação');
+ let perm=window.Notification?Notification.permission:'indisponível';log('  Estado atual: '+perm);
+ if(perm==='default'){try{perm=await pTO(Notification.requestPermission(),30000,'Pedido');log('  Resposta ao pedido: '+perm)}catch(e){bad(er(e))}}
+ perm==='granted'?ok('permissão concedida'):bad('permissão = '+perm+' (libere em Android › Apps › Elo › Notificações)');
+ /* 2 */st(2,'Service worker ativo');
+ let reg=null;
+ try{reg=await navigator.serviceWorker.getRegistration();
+  if(!reg){log('  Nenhum registro; tentando registrar sw.js…');reg=await navigator.serviceWorker.register('sw.js')}
+  log('  Escopo: '+reg.scope);log('  Estados: ativo='+(reg.active?reg.active.state:'não')+' · esperando='+(reg.waiting?'sim':'não')+' · instalando='+(reg.installing?'sim':'não'));
+  log('  Controla esta página: '+(navigator.serviceWorker.controller?'sim':'não'));
+  reg=await pTO(navigator.serviceWorker.ready,10000,'serviceWorker.ready');ok('service worker pronto')}catch(e){bad(er(e));reg=null}
+ /* 3 */st(3,'Chave do relé');
+ let ku=null,kr=null;
+ try{kr=await rc('/push/key',null);
+  if(kr.ok&&kr.json&&kr.json.key){ku=b64uToU8(kr.json.key);ok('chave recebida: '+ku.length+' bytes, primeiro byte '+ku[0]+(ku.length===65&&ku[0]===4?' (formato correto)':' (FORA DO FORMATO ESPERADO: 65 bytes começando em 4)'));if(!(ku.length===65&&ku[0]===4)){bad('chave inválida');ku=null}}
+  else bad('relé não devolveu a chave (HTTP '+kr.status+')')}catch(e){bad(er(e))}
+ /* 4 */st(4,'Inscrição no serviço de push do Chrome');
+ let sub=null;
+ if(!reg||!ku)log('  Pulado: depende dos passos 2 e 3.');
+ else try{
+  sub=await reg.pushManager.getSubscription();
+  if(sub){log('  Já existe inscrição (serviço: '+host(sub.endpoint)+')');if(!sameKey(sub,ku)){log('  A chave da inscrição é diferente da do relé; cancelando e refazendo.');await sub.unsubscribe();sub=null}}
+  if(!sub){log('  Inscrevendo (até 25 s)…');sub=await pTO(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ku}),25000,'subscribe');log('  Serviço: '+host(sub.endpoint))}
+  ok('inscrição pronta')}catch(e){bad('nome='+(e&&e.name)+' · mensagem='+(e&&e.message));sub=null;
+   log('  Dica: AbortError/“push service error” = o Chrome não conseguiu falar com o serviço de push do Google (Play Services, rede ou modo economia de dados).')}
+ /* 5 */st(5,'Envio da inscrição ao relé');
+ let r5=null;
+ if(!sub)log('  Pulado: sem inscrição.');
+ else try{r5=await rc('/push/sub',{dev:devId(),sub:sub.toJSON()});r5.ok?ok('relé guardou a inscrição'):bad('HTTP '+r5.status)}catch(e){bad(er(e))}
+ /* 6 */st(6,'Envio dos horários dos alarmes');
+ if(!r5||!r5.ok)log('  Pulado: a inscrição não chegou ao relé.');
+ else try{devSet('pushOn',true);const stt=alSt(),now=Date.now(),set=new Set();
+  alarmAll(now-60000,now+30*864e5).forEach(a=>{const eff=stt.snz[a.key]||a.at;if(!stt.dis[a.key])set.add(Math.floor(eff/1000))});
+  const times=[...set].filter(t=>t*1000>now-60000).sort((a,b)=>a-b).slice(0,2000);log('  Horários a enviar: '+times.length);
+  const r6=await rc('/push/times',{dev:devId(),times});
+  if(r6.ok&&r6.json&&r6.json.ok){ok('relé guardou '+r6.json.n+' horário(s)')}else bad('HTTP '+r6.status)}catch(e){bad(er(e))}
+ /* 7 */st(7,'Notificação local (sem relé)');
+ if(!reg||perm!=='granted')log('  Pulado.');
+ else try{await reg.showNotification('Elo (teste do diagnóstico)',{body:'Se você viu isto na barra de notificações, o Android mostra os avisos do Elo.',tag:'elo-diag',icon:'icon-192.png'});
+  const l=await reg.getNotifications({tag:'elo-diag'});ok('showNotification aceito; ativas agora: '+l.length+' (olhe a barra de notificações do Android)')}catch(e){bad(er(e))}
+ log('\n'+(falhou?'RESULTADO: falhou. Envie este texto inteiro (botão Copiar).':'RESULTADO: todos os passos passaram. Avisos ligados neste aparelho. Agora o relé deve entregar os alarmes no horário.'));
+ return !falhou}
+function diagModal(){
+ const m=$('#modal');m.innerHTML=`<div class="ov" data-a="pushDiagClose"></div><div class="sheet"><div class="sh-h"><b>Diagnóstico de avisos</b><button type="button" class="ib sm" data-a="pushDiagClose" aria-label="Fechar">${ic('x')}</button></div><textarea id="diagOut" readonly rows="18" style="width:100%;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap"></textarea><div class="sh-f"><span class="sp"></span>${btn('pushDiagCopy','Copiar texto','','soft')}${btn('pushDiagClose','Fechar','','ghost')}</div></div>`;m.classList.add('on')}
 function pushCard(){
  const on=devGet('pushOn',false),perm=window.Notification?Notification.permission:'indisponível',inst=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
  return `<div class="card"><h3>${ic('bell')} Avisos no celular</h3>
  <div class="kv"><div><small>Neste aparelho</small>${on?'ligados':'desligados'}</div><div><small>Permissão</small>${esc(perm==='granted'?'concedida':perm==='denied'?'negada':perm==='default'?'ainda não pedida':perm)}</div><div><small>Instalado como app</small>${inst?'sim':'não (abra pelo ícone do app)'}</div></div>
+ ${U.pushErr?`<div class="card" style="margin:8px 0;border:1px solid #c0392b"><b style="color:#c0392b">Não ligou:</b><div class="sml" style="user-select:text;word-break:break-word">${esc(U.pushErr)}</div><div class="sml mut">Toque em Diagnóstico para ver o passo exato e copiar o resultado.</div></div>`:''}
  <div class="sml mut" style="margin:8px 0">O relé só recebe os horários dos avisos, nunca o que está escrito neles. O aviso na tela diz só “Elo: você tem N lembretes”; os detalhes aparecem ao abrir. Cada celular segue as próprias configurações de som e silêncio.</div>
- <div class="row">${on?btn('pushOff','Desligar neste aparelho','','ghost sm'):btn('pushOn','Ativar avisos neste aparelho','','soft sm')}${btn('pushTest','Testar aviso','','ghost sm')}</div>
+ <div class="row">${on?btn('pushOff','Desligar neste aparelho','','ghost sm'):btn('pushOn','Ativar avisos neste aparelho','','soft sm')}${btn('pushTest','Testar aviso','','ghost sm')}${btn('pushDiag','Diagnóstico','','soft sm')}</div>
  <div class="sml mut" style="margin-top:8px">No Redmi: Configurações › Aplicativos › Elo › Notificações (permitir) e Economia de bateria › <b>Sem restrições</b>. Faça isso em cada celular.</div></div>`}
 Object.assign(A,{
- async pushOn(){try{await pushEnable();toast('Avisos ligados neste aparelho.');render()}catch(e){toast(e.message||'Não foi possível ligar.')}},
- async pushOff(){await pushDisable();toast('Avisos desligados neste aparelho.');render()},
- pushTest(){if(window.Notification&&Notification.permission==='granted'){showGeneric(1);toast('Aviso de teste enviado.')}else toast('Ative as notificações primeiro.')}
+ async pushOn(){U.pushErr='';try{toast('Ligando avisos…');await pushEnable();toast('Avisos ligados neste aparelho.');render()}catch(e){U.pushErr=pErr(e);toast('Não ligou: '+U.pushErr);render()}},
+ async pushOff(){U.pushErr='';await pushDisable();toast('Avisos desligados neste aparelho.');render()},
+ async pushTest(){
+  if(!(window.Notification&&Notification.permission==='granted')){toast('Ative as notificações primeiro.');return}
+  try{const reg=await pTO(navigator.serviceWorker.ready,8000,'Service worker');await reg.showNotification('Elo',{body:'Teste de aviso neste aparelho',tag:'elo-test',renotify:true,icon:'icon-192.png',badge:'icon-192.png'});
+   const l=await reg.getNotifications({tag:'elo-test'});toast(l.length?'Aviso criado. Veja a barra de notificações (puxe a tela de cima).':'O Android aceitou mas não mostrou. Rode o Diagnóstico.')}catch(e){toast('Falhou: '+pErr(e))}},
+ async pushDiag(){diagModal();const o=$('#diagOut'),log=t=>{if(o){o.value+=t+'\n';o.scrollTop=o.scrollHeight}};
+  try{const r=await pushDiag(log);if(r)U.pushErr=''}catch(e){log('\nErro inesperado: '+pErr(e))}},
+ pushDiagCopy(){const o=$('#diagOut');if(!o)return;const t=o.value;
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>toast('Texto copiado.'),()=>{o.focus();o.select();toast('Selecione e copie.')});else{o.focus();o.select();toast('Selecione e copie.')}},
+ pushDiagClose(){closeM();render()}
 });
 if(!window._alTimer){window._alTimer=setInterval(()=>{try{alCheck()}catch(e){}},30000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){try{alCheck();pushSoon()}catch(e){}}});
