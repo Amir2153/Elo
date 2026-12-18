@@ -33,7 +33,7 @@ function migrateModel(){
  S.tasks=S.tasks.filter(t=>!(String(t.auto||'').startsWith('gift:')&&!t.done&&isUnk(t.contactId)));
  if((S.meta.fv||0)<5){if(S.fieldsIgr&&S.fieldsIgr.parceria)S.fieldsIgr.parceria=S.fieldsIgr.parceria.filter(f=>f.k!=='falecido');S.churches.forEach(ch=>{delete ch.falecido});S.meta.fv=5}
  S.churches.forEach(ch=>(ch.societies||[]).forEach(x=>{if(!x.roles)x.roles={}}));
- migrateA13();
+ migrateA13();if(typeof loginsEnsure==='function')loginsEnsure();
  const fase1=(S.phases.filter(p=>!p.partner).pop()||{}).id;
  S.contacts.concat(S.churches).forEach(c=>{
   if(!Array.isArray(c.tipos)){const t=tiposOf(c);c.tipos=t;if(t.length&&fase1)c.fase=fase1}
@@ -403,7 +403,7 @@ function readSoc(frm){const leaders=[],roles={};frm.querySelectorAll('#sfRows .d
 
 /* ---------- contas de recebimento + nova aba em Configurações ---------- */
 function contasTab(){return `<div class="stack"><div class="note">Cadastre as contas onde as ofertas chegam. Elas aparecem no campo “Recebimento” da aba Parceria. Arraste ⠿ para mudar a ordem.</div>${listEd('Contas de recebimento','accounts','Ex.: Nubank, Bradesco, Itaú, APMT.')}</div>`}
-function vConfig(){const cur=U.sub.config||'geral';return `<div class="stack">${seg([['geral','Geral'],['frentes','Frentes'],['paginas','Páginas'],['contas','Contas'],['seguranca','Segurança'],['sincronia','Sincronia']],cur)}${cur==='paginas'?paginasTab():cur==='contas'?contasTab():cur==='seguranca'?securityTab():cur==='frentes'?frentesTab():cur==='sincronia'?syncTab()+pushCard()+versionCard():vConfigGeral()}</div>`}
+function vConfig(){const cur=U.sub.config||'geral';return `<div class="stack">${seg([['geral','Geral'],['frentes','Frentes'],['paginas','Páginas'],['contas','Contas'],['acessos','Acessos'],['seguranca','Segurança'],['sincronia','Sincronia']],cur)}${cur==='paginas'?paginasTab():cur==='contas'?contasTab():cur==='acessos'?acessosTab():cur==='seguranca'?securityTab():cur==='frentes'?frentesTab():cur==='sincronia'?syncTab()+pushCard()+versionCard():vConfigGeral()}</div>`}
 
 /* ---------- Painel: via igreja x diretos ---------- */
 function pVisao(){
@@ -722,7 +722,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 13',APP_DATE='18/12/2026';
+const APP_VER='Atualização 13.1',APP_DATE='18/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -1867,5 +1867,155 @@ function afterRender(){
  if(U.view==='contatos'&&U.sub.contatos==='mapa')initMap();else if(LM){LM.remove();LM=null}xSync();pgApplyCards();
  const sp=document.querySelector('header.top .sp');if(sp&&!document.getElementById('bell'))sp.insertAdjacentHTML('afterend',bellHtml(alarmPending().length));
  if(U.view==='agenda'&&(U.sub.agenda||'tarefas')==='calendario')calBind();
- bellUpdate();
+ bellUpdate();presBeat();loginPrompt();
  if(!U._alUrl){U._alUrl=1;if(/[?&]alarms=1/.test(location.search))setTimeout(()=>alPanel(),400)}}
+
+/* ============================================================
+   ATUALIZAÇÃO 13.1 · acessos, resgate pelo administrador, destravar
+   A senha fica só em cada aparelho (ela cifra o cofre). Por isso não há "troca remota":
+   o administrador gera um pacote de resgate (cifrado) + um código, e o aparelho travado
+   cria uma senha nova e puxa tudo pela sincronia.
+   ============================================================ */
+const LOGIN_PROT=['Julio','Raquel'];
+function loginsEnsure(){
+ if(!S)return;
+ if(!Array.isArray(S.logins))S.logins=[];
+ (S.users||['Julio','Raquel']).forEach(n=>{if(!S.logins.some(l=>l.name===n))S.logins.push({id:'lg_'+n.toLowerCase().replace(/[^a-z0-9]/g,''),name:n,email:'',admin:LOGIN_PROT.includes(n)})});
+ S.logins.forEach(l=>{if(LOGIN_PROT.includes(l.name))l.admin=true});
+ if(!Array.isArray(S.presL))S.presL=[]}
+const lgOf=n=>(S.logins||[]).find(l=>l.name===n);
+const lgMe=()=>{loginsEnsure();return lgOf(me())};
+function needAdmin(){const l=lgMe();if(!me()){toast('Escolha antes quem usa este aparelho (Configurações › Sincronia).');return false}if(!l||!l.admin){toast('Só administradores podem fazer isso.');return false}return true}
+const mailOk=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e||'').trim());
+const rzRnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const rzB=u=>{u=new Uint8Array(u);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const rzU=s=>{s=String(s).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
+const RZ_A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function rzCode(){const b=rzRnd(20);let t='';for(let i=0;i<20;i++){t+=RZ_A[b[i]&31];if(i%5===4&&i<19)t+='-'}return t}
+const rzNorm=c=>String(c).toUpperCase().replace(/[^A-Z0-9]/g,'');
+async function rzKey(code,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(rzNorm(code)),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:300000},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function rzMake(who,hours){
+ if(!(S.sync&&S.sync.on&&S.sync.key))throw new Error('Ligue a sincronia neste aparelho antes (Configurações › Sincronia).');
+ const code=rzCode(),salt=rzRnd(16),iv=rzRnd(12),k=await rzKey(code,salt);
+ const pt=JSON.stringify({p:pairCode(S.sync),who:who||'',exp:hours?Date.now()+hours*36e5:0});
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(pt));
+ return{code,pkg:'ELOR1.'+rzB(salt)+'.'+rzB(iv)+'.'+rzB(ct)}}
+async function rzOpen(pkg,code){
+ const p=String(pkg||'').replace(/\s+/g,'').split('.');
+ if(p.length!==4||p[0]!=='ELOR1')throw new Error('Pacote inválido. Cole o pacote inteiro, começando com ELOR1.');
+ let o;try{const k=await rzKey(code,rzU(p[1]));o=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:rzU(p[2])},k,rzU(p[3]))))}catch(e){throw new Error('Código incorreto, ou o pacote está incompleto.')}
+ if(o.exp&&o.exp<Date.now())throw new Error('Este pacote venceu. Peça um novo ao administrador.');
+ const pr=parsePair(o.p);if(!pr)throw new Error('Pacote com dados inválidos.');
+ return{pair:pr,who:o.who||''}}
+/* código de destravamento: ambos os aparelhos derivam o mesmo número da chave de sincronia (janela de 10 min) */
+async function unlockCodeFor(user,off){
+ const sy=S&&S.sync;if(!(sy&&sy.on&&sy.key))return '';
+ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode('elo-unlock|'+sy.key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const w=Math.floor(Date.now()/600000)+(off||0),h=new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(user+'|'+w)));
+ return String((((h[0]<<24)|(h[1]<<16)|(h[2]<<8)|h[3])>>>0)%100000000).padStart(8,'0')}
+const fmt8=c=>c.slice(0,4)+' '+c.slice(4);
+function devName(){const u=navigator.userAgent||'';return /Android/i.test(u)?'Celular Android':/iPhone|iPad/i.test(u)?'iPhone/iPad':/Windows/i.test(u)?'Windows':/Mac/i.test(u)?'Mac':'Navegador'}
+function setHint(){try{if(!S)return;const ad=(S.logins||[]).filter(l=>l.admin&&mailOk(l.email)).map(l=>({n:l.name,e:l.email}));localStorage.setItem('elo.hint',JSON.stringify({me:me(),admins:ad}))}catch(e){}}
+function getHint(){try{return JSON.parse(localStorage.getItem('elo.hint')||'{}')}catch(e){return{}}}
+const presOf=n=>(S.presL||[]).find(x=>x.name===n);
+function presBeat(){
+ if(!(U.auth&&S&&me()))return;loginsEnsure();
+ let p=presOf(me());
+ if(!p){p={id:'pr_'+me().toLowerCase().replace(/[^a-z0-9]/g,''),name:me(),t:0,d:''};S.presL.push(p)}
+ if(Date.now()-p.t>600000){p.t=Date.now();p.d=devName();save()}
+ setHint()}
+function loginPrompt(){
+ if(!(U.auth&&S&&me()))return;
+ const l=lgMe();if(!l||l.email||U._mailAsked)return;
+ if($('#modal').innerHTML||$('#dlg').innerHTML)return;
+ U._mailAsked=1;setTimeout(()=>{if(U.auth&&!$('#modal').innerHTML)mailForm(l.id,true)},700)}
+function mailForm(id,first){
+ const l=(S.logins||[]).find(x=>x.id===id);if(!l)return;
+ openForm({title:first?'Cadastre seu e-mail de recuperação':'E-mail de '+l.name,defs:[{k:'email',label:'E-mail',type:'text'}],vals:{email:l.email||''},saveLabel:'Salvar e-mail',
+  extra:`<div class="note" style="margin-top:10px">${first?'Esta conta ainda não tem e-mail. ':''}O e-mail é usado para <b>receber o pacote de resgate</b> se você ficar sem acesso. Ele fica só no cofre e nos seus aparelhos. Toque em Cancelar para fazer depois.</div>`,
+  save:v=>{const e=(v.email||'').trim();if(!mailOk(e)){toast('E-mail inválido.');setTimeout(()=>mailForm(id,first),150);return}
+   l.email=e;if(l.name===me())S.meta.recoveryEmail=e;save();setHint();toast('E-mail salvo.');render()}})}
+const agoTxt=t=>{if(!t)return 'nunca visto';const m=Math.round((Date.now()-t)/60000);return m<2?'agora':m<60?'há '+m+' min':m<1440?'há '+Math.round(m/60)+' h':'há '+Math.round(m/1440)+' dia(s)'};
+function acessosTab(){
+ loginsEnsure();const mine=lgMe(),adm=!!(mine&&mine.admin),sy=S.sync&&S.sync.on;
+ const rows=S.logins.map(l=>{const p=presOf(l.name),here=l.name===me(),prot=LOGIN_PROT.includes(l.name);
+  return `<div class="card" style="margin:0"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>${esc(l.name)}</b> ${l.admin?chip('Administrador','var(--sun)'):chip('Conta comum','#EFEAE0')} ${here?chip('este aparelho','var(--mint)'):''}</div><div class="sml mut">${p?esc(p.d||'')+' · '+agoTxt(p.t):'nunca visto'}</div></div>
+  <div class="sml" style="margin:6px 0">${mailOk(l.email)?'✉ '+esc(l.email):chip('sem e-mail','var(--rose)')}</div>
+  <div class="row" style="flex-wrap:wrap;gap:6px">${btn('lgMail','E-mail','data-id="'+l.id+'"','ghost sm')}${adm?btn('lgUnlock','Destravar','data-id="'+l.id+'"','soft sm')+btn('lgRescue','Resgate','data-id="'+l.id+'"','soft sm'):''}${adm&&!prot?btn('lgAdmin',l.admin?'Tirar administrador':'Tornar administrador','data-id="'+l.id+'"','ghost sm')+btn('lgDel','Remover','data-id="'+l.id+'"','danger sm'):''}</div></div>`}).join('');
+ return `<div class="stack">
+ <div class="card"><h3>${ic('users')} Contas deste Elo</h3><div class="stack">
+  <div class="sml mut">${me()?'Este aparelho é de <b>'+esc(me())+'</b>.':'Escolha quem usa este aparelho em Configurações › Sincronia.'} Julio e Raquel são administradores fixos. Quem é administrador pode conceder isso a contas novas, destravar e gerar resgate.</div>
+  ${rows}
+  ${adm?`<div class="row">${btn('lgAdd',ic('plus')+' Nova conta','','soft')}</div>`:''}
+ </div></div>
+ <div class="card"><h3>${ic('lock')} Como funciona a recuperação</h3><div class="stack sml">
+  <div><b>Senha trocada ou esquecida.</b> A senha fica só dentro de cada aparelho e é ela que cifra os dados, por isso ninguém consegue trocá-la “à distância”. O administrador toca em <b>Resgate</b>: o app gera um pacote cifrado (pode ir por e-mail) e um código (mande por outro canal). No aparelho travado: tela de entrada › <b>Esqueci a senha</b> › cola os dois › cria uma senha nova. Os dados voltam pela sincronia.</div>
+  <div><b>Travado no Authenticator.</b> O administrador toca em <b>Destravar</b> e passa o número de 8 dígitos (vale uns 10 minutos). No aparelho travado: <b>Não consigo o código</b>. A senha continua sendo exigida.</div>
+  ${sy?'':`<div class="note">A sincronia está desligada neste aparelho: resgate e destravar dependem dela.</div>`}
+ </div></div>
+ ${adm?`<div class="card"><h3>${ic('flag')} Kit de emergência (se os dois ficarem travados)</h3><div class="stack">
+  <div class="sml mut">Faça uma vez, agora. O <b>pacote</b> (cifrado) vai por e-mail para os administradores. O <b>código</b> você guarda no Bitwarden. Com os dois, qualquer um recria o acesso, mesmo com os dois celulares bloqueados. Não vence, mas deixa de valer se a sincronia for refeita do zero.</div>
+  <div class="row">${btn('kitGen','Gerar kit de emergência','','soft')}</div></div></div>`:''}
+ </div>`}
+function codeShow(title,intro,pkg,code,toEmail,extra){
+ const m=`<div class="note" style="margin-top:10px">${intro}</div>
+ ${pkg?`<div class="fld" style="margin-top:10px"><label>Pacote (cifrado, pode ir por e-mail)</label><textarea rows="4" readonly style="font-size:12px;word-break:break-all">${esc(pkg)}</textarea><div class="row" style="margin-top:6px">${btn('copyTxt','Copiar pacote','data-t="'+esc(pkg)+'"','soft sm')}${toEmail?'<a class="btn ghost sm" href="'+esc(toEmail)+'">Abrir rascunho de e-mail</a>':''}</div></div>`:''}
+ <div class="card" style="margin-top:10px;text-align:center"><div class="sml mut">${pkg?'Código (mande por outro canal)':'Número'}</div><div style="font-size:${pkg?'18':'34'}px;font-weight:800;letter-spacing:2px;word-break:break-all">${esc(code)}</div>${btn('copyTxt','Copiar','data-t="'+esc(code)+'"','ghost sm')}</div>${extra||''}`;
+ openForm({title,defs:[],saveLabel:'Fechar',extra:m,save:()=>{}})}
+Object.assign(A,{
+ copyTxt(d){navigator.clipboard&&navigator.clipboard.writeText(d.t).then(()=>toast('Copiado.'),()=>toast('Não consegui copiar. Selecione e copie.'))},
+ lgMail(d){const l=(S.logins||[]).find(x=>x.id===d.id);if(!l)return;if(l.name!==me()&&!needAdmin())return;mailForm(d.id,false)},
+ lgAdd(){if(!needAdmin())return;
+  openForm({title:'Nova conta',defs:[{k:'name',label:'Nome',type:'text'},{k:'email',label:'E-mail',type:'text'},{k:'admin',label:'Administrador',type:'check'}],vals:{admin:false},saveLabel:'Criar conta',
+   extra:'<div class="note" style="margin-top:10px">A nova conta entra nas listas de “quem conversou” e responsáveis. Atenção: todo aparelho que abre o cofre vê os mesmos dados; ser administrador só libera as ações desta página.</div>',
+   save:v=>{const n=(v.name||'').trim();if(!n){toast('Escreva o nome.');return}if((S.logins||[]).some(l=>l.name.toLowerCase()===n.toLowerCase())){toast('Já existe uma conta com esse nome.');return}
+    const e=(v.email||'').trim();if(e&&!mailOk(e)){toast('E-mail inválido.');return}
+    S.logins.push({id:'lg_'+uid(),name:n,email:e,admin:!!v.admin});if(!S.users.includes(n))S.users.push(n);
+    if(Array.isArray(S.responsaveis)&&!S.responsaveis.includes(n)){const i=S.responsaveis.indexOf('Os Dois');if(i<0)S.responsaveis.push(n);else S.responsaveis.splice(i,0,n)}
+    save();setHint();toast('Conta criada.');render()}})},
+ lgAdmin(d){if(!needAdmin())return;const l=S.logins.find(x=>x.id===d.id);if(!l||LOGIN_PROT.includes(l.name))return;l.admin=!l.admin;commit();setHint();toast(l.admin?l.name+' agora é administrador.':l.name+' não é mais administrador.')},
+ lgDel(d){if(!needAdmin())return;const l=S.logins.find(x=>x.id===d.id);if(!l||LOGIN_PROT.includes(l.name))return;ask('Remover a conta '+l.name+'? Os registros que ela fez no histórico continuam.',()=>{S.logins=S.logins.filter(x=>x.id!==d.id);commit();setHint()})},
+ async lgUnlock(d){if(!needAdmin())return;const l=S.logins.find(x=>x.id===d.id);if(!l)return;
+  const c=await unlockCodeFor(l.name,0);if(!c){toast('Ligue a sincronia neste aparelho: o código depende dela.');return}
+  codeShow('Destravar '+l.name,'Na tela do Authenticator de <b>'+esc(l.name)+'</b>, toque em <b>Não consigo o código</b> e digite este número. Vale por uns 10 minutos (o número muda). A senha dela continua sendo pedida.',null,fmt8(c))},
+ async lgRescue(d){if(!needAdmin())return;const l=S.logins.find(x=>x.id===d.id);if(!l)return;
+  try{const r=await rzMake(l.name,48);
+   const mail=mailOk(l.email)?'mailto:'+encodeURIComponent(l.email)+'?subject='+encodeURIComponent('Elo: pacote de resgate')+'&body='+encodeURIComponent('Pacote de resgate do Elo (vale 48 horas). Cole na tela de entrada › Esqueci a senha. O código vai por outro canal.\n\n'+r.pkg):'';
+   codeShow('Resgate para '+l.name,'Vale 48 horas. No aparelho de <b>'+esc(l.name)+'</b>: tela de entrada › <b>Esqueci a senha</b> › Resgate de administrador. Os dados <b>daquele aparelho</b> serão apagados e voltam pela sincronia, com uma senha nova.'+(mail?'':' (Cadastre o e-mail desta conta para enviar o pacote por e-mail.)'),r.pkg,r.code,mail)}
+  catch(e){toast(e.message||'Não consegui gerar.')}},
+ async kitGen(){if(!needAdmin())return;
+  try{const r=await rzMake('',0);const to=S.logins.filter(l=>l.admin&&mailOk(l.email)).map(l=>l.email);
+   const mail=to.length?'mailto:'+to.map(encodeURIComponent).join(',')+'?subject='+encodeURIComponent('Elo: kit de emergência (pacote)')+'&body='+encodeURIComponent('Pacote do kit de emergência do Elo. NÃO guarde o código junto deste e-mail: ele fica no Bitwarden.\n\n'+r.pkg):'';
+   codeShow('Kit de emergência','1) Envie o pacote por e-mail para os administradores. 2) Guarde o <b>código</b> no Bitwarden (nunca no mesmo e-mail). 3) Se os dois ficarem travados: tela de entrada › Esqueci a senha › cole pacote + código.'+(mail?'':' (Cadastre os e-mails dos administradores para o rascunho sair preenchido.)'),r.pkg,r.code,mail)}
+  catch(e){toast(e.message||'Não consegui gerar.')}},
+ rmode(d){U.rmode=d.s;render()},
+ showUnlock(){const b=document.querySelector('[data-a="showUnlock"]');if(!b)return;const row=b.parentElement;
+  row.insertAdjacentHTML('beforebegin','<div class="fld" style="margin-top:12px"><label for="uc">Código de destravamento do administrador (8 dígitos)</label><input id="uc" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="0000 0000" style="font-size:22px;letter-spacing:4px;text-align:center"></div><div class="row" style="margin-top:10px"><button class="btn" data-a="unlockAdm" style="flex:1;justify-content:center">Destravar</button></div><div class="sml mut" style="margin-top:6px">No outro aparelho (administrador): Configurações › Acessos › Destravar.</div>');
+  b.remove();const i=$('#uc');i.onkeydown=e=>{if(e.key==='Enter')A.unlockAdm()};i.focus()},
+ async unlockAdm(){
+  const v=($('#uc').value||'').replace(/\D/g,'');if(v.length!==8){toast('Digite os 8 dígitos.');return}
+  if(!(S&&S.sync&&S.sync.on)){toast('Este aparelho não está sincronizado. Use o pacote de resgate (Esqueci a senha).');return}
+  let ok=false;for(const u of (S.users||[]))for(const off of [0,-1])if(await unlockCodeFor(u,off)===v)ok=true;
+  if(!ok){U.fails++;$('#uc').value='';toast('Código incorreto ou vencido.');if(U.fails>=5){await lockNow();toast('Muitas tentativas. Entre de novo.')}return}
+  const t=S.security&&S.security.totp;if(t){t.lastStep=0;delete t.trust}
+  U.fails=0;U.auth=true;U.mode='lock';U.view='inicio';migrate();startIdle();render();save();
+  toast('Destravado. Configure o Authenticator de novo.');setTimeout(()=>{if(U.auth&&!$('#modal').innerHTML)A.totpSetup()},900)},
+ async doRescue(){
+  const pkg=($('#rzp').value||'').trim(),code=($('#rzc').value||'').trim(),p=$('#rzpw').value,p2=$('#rzpw2').value;
+  if(!pkg||!code){toast('Cole o pacote e digite o código.');return}
+  if(!pwOk(p)){toast('A nova senha precisa de 20+ caracteres, com letras, números e símbolos.');return}
+  if(p!==p2){toast('As duas senhas não são iguais.');return}
+  if(!confirm_('Este aparelho será apagado e recriado com a nova senha. Os dados voltam pela sincronia. Continuar?'))return;
+  let r;try{toast('Verificando o pacote…');r=await rzOpen(pkg,code)}catch(e){toast(e.message||'Pacote inválido.');return}
+  try{await pingRelay(r.pair.key,r.pair.url)}catch(e){toast('Não consegui falar com o relé: '+(e.message||'erro')+'. Confira a internet.');return}
+  try{toast('Recriando o cofre…');
+   stopSync();await Vault.wipe();try{localStorage.removeItem(TRUST_KEY)}catch(e){}
+   S=defaults();lote3Defaults();if(r.who&&(S.users||[]).includes(r.who))S.settings.me=r.who;
+   const sy=newSync();Object.assign(sy,{on:true,primary:false,key:r.pair.key,url:r.pair.url});S.sync=sy;sy.h.cfg=hashCfg();sy.cfgU=0;
+   await Vault.create(p,S);await refreshFlags();U.auth=true;U.mode='lock';U.view='inicio';U.fails=0;startIdle();render();
+   toast('Acesso recriado. Buscando seus dados…');syncNow(true)}
+  catch(e){S=null;toast('Não consegui recriar: '+(e.message||'erro'))}},
+ rescueMail(){const h=getHint(),to=(h.admins||[]).filter(a=>a.n!==h.me).map(a=>a.e);
+  if(!to.length){toast('Este aparelho não guardou o e-mail do outro administrador. Peça por mensagem.');return}
+  location.href='mailto:'+to.map(encodeURIComponent).join(',')+'?subject='+encodeURIComponent('Elo: preciso de resgate')+'&body='+encodeURIComponent('Estou sem acesso ao Elo'+(h.me?' ('+h.me+')':'')+'. Abra Elo › Configurações › Acessos › Resgate e me mande o pacote por e-mail e o código por mensagem.')}
+});
