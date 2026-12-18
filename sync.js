@@ -3,8 +3,8 @@
    - Registros apagados viram "lápides" para o apagamento chegar ao outro aparelho.
    - Tudo é criptografado aqui (AES-GCM) antes de sair. O relé só vê blocos ilegíveis.
    - A chave de pareamento só existe nos dois aparelhos (e dentro do cofre de cada um). */
-const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
-const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos','feriados'];
+const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','series'];
+const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos','feriados','frentes','autos','respRules','respSel','taskDur'];
 let SK=null,syncing=false,syncT=null,pollT=null,qT=null;
 
 function newSync(){return{on:false,primary:false,key:'',url:'',h:{},tomb:{},pushed:{},seq:0,cfgU:0,last:0,err:''}}

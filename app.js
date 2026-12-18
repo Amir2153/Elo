@@ -436,6 +436,7 @@ const NAV=[['contatos','Contatos','users'],['agenda','Agenda','calendar'],null,[
 const TITLES={inicio:'Início',contatos:'Contatos',agenda:'Agenda',campanhas:'Campanhas',painel:'Painel',config:'Configurações'};
 function render(){
  if(!U.auth||!S)return renderLogin();
+ if(!S.frentes&&typeof migrateA13==='function'){if(!S.meta)S.meta={};if(!S.responsaveis)S.responsaveis=['Julio','Raquel'];migrateA13()}
  const keep=document.activeElement&&document.activeElement.id==='q'?document.activeElement.selectionStart:null;
  const lv=U.view+'|'+JSON.stringify(U.sub||{}),sy=(U._lv===lv)?window.scrollY:0;U._lv=lv;
  const V={inicio:vInicio,contatos:vContatos,agenda:vAgenda,campanhas:vCampanhas,painel:vPainel,config:vConfig}[U.view]();
@@ -968,7 +969,7 @@ const C={
  partnerf(el){S.phases[+el.dataset.i].partner=el.checked;save()},
  csvc(el){U.csv[+el.dataset.i].contactId=el.value;render()},
  csvfile(el){const f=el.files[0];if(!f)return;f.arrayBuffer().then(b=>{let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('windows-1252').decode(b)}U.csv=parseCsv(t);if(!U.csv.length)toast('Não encontrei linhas de entrada no arquivo.');render()})},
- photo(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cById(el.dataset.id).fotos.push(cv.toDataURL('image/jpeg',.72));commit()};im.src=r.result};r.readAsDataURL(f)}
+ photo(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);cById(el.dataset.id).fotos.push(cv.toDataURL('image/jpeg',.72));commit()};im.src=r.result};r.readAsDataURL(f)}
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.tagName==='A')return;const a=t.dataset.a;if(a==='plus'&&A.plus){A.plus();return}if(A[a]){e.preventDefault();A[a](t.dataset,e)}});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.c&&C[el.dataset.c]&&!el.onchange)C[el.dataset.c](el)});
