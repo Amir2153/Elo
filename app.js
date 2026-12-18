@@ -207,6 +207,7 @@ function grpOf(d){if(!S||!S.grupos||!S.grupos.length||!d.label||!['text','select
 function F(d,val){
  if(d.type==='section')return `<h4 class="fsec">${esc(d.label)}</h4>`;
  const gp=grpOf(d);if(gp){const os=gp.opts.slice();if(val&&!os.includes(val))os.push(val);d=Object.assign({},d,{type:'select',src:undefined,opts:os})}
+ if(d.type==='modo'){const pr=val==='presencial';return `<div class="fld full"><label>${esc(d.label)}</label><div class="row" style="gap:22px"><label class="chk"><input type="checkbox" name="f_mOnline"${pr?'':' checked'}> Online</label><label class="chk"><input type="checkbox" name="f_mPres"${pr?' checked':''}> Presencial</label></div></div>`}
  const n='f_'+d.k,v=val??'';let i;
  if(d.type==='textarea')i=`<textarea name="${n}" rows="${d.rows||3}">${esc(v)}</textarea>`;
  else if(d.type==='select')i=`<select name="${n}"><option value=""></option>${optList(d).map(o=>`<option value="${esc(o.v)}"${o.v==v?' selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
@@ -250,7 +251,7 @@ function giftForm(id,preset={}){
  const g=id?S.gifts.find(x=>x.id===id):null;
  openForm({title:g?'Editar oferta':'Nova oferta',vals:g||Object.assign({date:TODAY,method:'Pix'},preset),
   defs:[{k:'contactId',label:'Quem deu',type:'select',src:'contacts'},{k:'date',label:'Data',type:'date'},{k:'amount',label:'Valor (R$)',type:'number'},{k:'method',label:'Forma',type:'select',opts:['Pix','Transferência','Boleto','Dinheiro','Cartão']},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'Descrição',type:'text'}],
-  save:v=>{if(g)Object.assign(g,v);else{const n=Object.assign({id:uid()},v);S.gifts.push(n);if(n.contactId){giftTask(n);toast('Tarefa “Agradecer” criada.')}}commit()},
+  save:v=>{if(g)Object.assign(g,v);else{const n=Object.assign({id:uid()},v);S.gifts.push(n);if(n.contactId){if(giftTask(n)!==false)toast('Tarefa “Agradecer” criada.');else toast('Status Desconhecido: não criei tarefa de agradecimento.')}}commit()},
   del:g?()=>{S.gifts=S.gifts.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>!(t.auto==='gift:'+id&&!t.done));commit()}:null})}
 function eventForm(id,preset={}){
  const e=id?S.events.find(x=>x.id===id):null;
@@ -300,7 +301,8 @@ function nextOk(ds){let d=ds,i=0;while(!okDay(d)&&i<8){d=addDI(d,1);i++}return d
 const addAuto=t=>{if(!S.tasks.some(x=>x.id===t.id))S.tasks.push(t)};
 function loadMap(){const m={};S.tasks.forEach(t=>{if(!t.done&&t.contactId)m[t.date]=(m[t.date]||0)+1});return m}
 function planDates(c,balanced,L,opt={}){
- const f=c.freq,n=Math.max(1,+f.n||1),stepD=f.unit==='dias'?n:f.unit==='semanas'?7*n:Math.round(30.4*n);
+ const f=c.freq;if(f&&f.start)balanced=false;/* data definida em Personalizar: nunca é movida pelo Balancear */
+ const n=Math.max(1,+f.n||1),stepD=f.unit==='dias'?n:f.unit==='semanas'?7*n:Math.round(30.4*n);
  if(!S.contactDays.length)return[];
  const tomorrow=addD(1),limit=addD(180),out=[],base=opt.base||0;
  const diff=(a,b)=>Math.abs((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
@@ -343,7 +345,8 @@ function syncDates(c){
  [['aniv','aniversário de '+nm],['anivConjuge','aniversário de '+(c.conjuge||'cônjuge')],['anivCasamento','aniversário de casamento ('+nm+(c.conjuge?' e '+c.conjuge:'')+')']].forEach(([k,label])=>{
   const v=c[k];if(!v)return;const md=v.slice(5),y=new Date().getFullYear();let d=y+'-'+md;if(d<TODAY)d=(y+1)+'-'+md;
   addAuto({id:'bd:'+c.id+':'+k+':'+d,contactId:c.id,date:d,time:'',type:'Ligar',purpose:'Parabenizar',desc:'Ligar para dar parabéns: '+label+'.',done:false,rec:'Anual',auto:'bday:'+k})})}
-function giftTask(g){if(!g.contactId)return;addAuto({id:'gf:'+g.id,contactId:g.contactId,date:nextOk(TODAY),time:'',type:'Agradecer',purpose:'Agradecer',desc:'Agradecer a oferta de '+R$(g.amount)+'.',done:false,rec:'',auto:'gift:'+g.id})}
+const isUnk=id=>{const c=allEnts().find(x=>x.id===id);return !!c&&nrmG(c.userStatus)==='desconhecido'};
+function giftTask(g){if(!g.contactId)return false;if(isUnk(g.contactId))return false;addAuto({id:'gf:'+g.id,contactId:g.contactId,date:nextOk(TODAY),time:'',type:'Agradecer',purpose:'Agradecer',desc:'Agradecer a oferta de '+R$(g.amount)+'.',done:false,rec:'',auto:'gift:'+g.id})}
 function migrate(){
  if(!S.contactDays)S.contactDays=[1,2,3,4,5];
  if(!S.meta)S.meta={created:TODAY,lastBackup:''};
@@ -438,11 +441,11 @@ function render(){
  const V={inicio:vInicio,contatos:vContatos,agenda:vAgenda,campanhas:vCampanhas,painel:vPainel,config:vConfig}[U.view]();
  $('#app').innerHTML=`<header class="top"><button class="logo" data-a="go" data-v="inicio" aria-label="Início"><i>${ic('heart')}</i><span>Elo</span></button><span class="ttl">${TITLES[U.view]}</span><span class="sp"></span><button class="ib" data-a="go" data-v="config" title="Configurações" aria-label="Configurações">${ic('sliders')}</button><button class="ib" data-a="lock" title="Bloquear" aria-label="Bloquear">${ic('lock')}</button></header>
  <main class="main">${V}</main>
- <nav class="nav"><div class="brand"><div class="av" style="--c:var(--sage);width:36px;height:36px">${ic('heart')}</div>Elo</div>${NAV.map(n=>n?`<button class="nb ${U.view===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></button>`:`<div class="fabw"><button class="fab" data-a="plus" aria-label="Adicionar">${ic('plus')}<b class="fl">Adicionar</b></button><span>Adicionar</span></div>`).join('')}</nav>`;
+ <nav class="nav"><div class="brand"><div class="av" style="--c:var(--sage);width:36px;height:36px">${ic('heart')}</div>Elo</div>${navList().map(n=>n?`<button class="nb ${U.view===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></button>`:`<div class="fabw"><button class="fab" data-a="plus" aria-label="Adicionar">${ic('plus')}<b class="fl">Adicionar</b></button><span>Adicionar</span></div>`).join('')}</nav>`;
  const q=$('#q');if(q){q.oninput=()=>{clearTimeout(U._qt);U._qt=setTimeout(()=>{U[q.dataset.k||'q']=q.value;render()},140)};if(keep!==null){q.focus();q.setSelectionRange(keep,keep)}}
  document.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>C[el.dataset.c](el));
  afterRender();if(sy)window.scrollTo(0,sy)}
-const seg=(items,cur,act='sub')=>`<div class="seg" role="tablist">${items.map(i=>`<button class="${cur===i[0]?'on':''}" data-a="${act}" data-s="${i[0]}">${i[1]}</button>`).join('')}</div>`;
+const seg=(items,cur,act='sub')=>`<div class="seg" role="tablist">${(act==='sub'&&typeof pgItems==='function'?pgItems(items):items).map(i=>`<button class="${cur===i[0]?'on':''}" data-a="${act}" data-s="${i[0]}">${i[1]}</button>`).join('')}</div>`;
 
 /* ============ autenticador (TOTP, RFC 6238) ============ */
 const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -791,7 +794,7 @@ const A={
  freqCustom(){const c=cById(U.cid);const f=c.freq||{n:1,unit:'semanas',type:S.taskTypes.includes('WhatsApp')?'WhatsApp':S.taskTypes[0],desc:'Oi, como você está?',ends:'nunca'};
   openForm({title:'Contato regular personalizado',vals:f,defs:[{k:'n',label:'Repetir a cada',type:'number'},{k:'unit',label:'Unidade',type:'select',opts:[{v:'dias',l:'dias'},{v:'semanas',l:'semanas'},{v:'meses',l:'meses'}]},{k:'type',label:'Tipo de contato',type:'select',src:'taskTypes'},{k:'desc',label:'O que dizer ou fazer',type:'text',full:1},{k:'start',label:'Primeiro contato (vazio = o app escolhe)',type:'date'},{k:'ends',label:'Termina',type:'select',opts:[{v:'nunca',l:'Nunca'},{v:'on',l:'Em uma data'},{v:'after',l:'Depois de N contatos'}]},{k:'endDate',label:'Data final',type:'date'},{k:'endCount',label:'Número de contatos',type:'number'}],
   save:v=>{c.freq=Object.assign({},c.freq||{},v,{n:Math.max(1,+v.n||1),unit:v.unit||'semanas',ends:v.ends||'nunca'});commit();toast('Intervalo salvo. Toque em Balancear.')}})},
- freqBal(){const c=cById(U.cid);if(!c.freq){toast('Escolha o intervalo primeiro.');return}const ds=schedule(c,true);const L=loadMap();commit();toast(ds.length?ds.length+' contatos balanceados, no máximo '+Math.max(...ds.map(d=>L[d]||0))+' por dia.':'Nenhum dia de contato disponível.')},
+ freqBal(){const c=cById(U.cid);if(!c.freq){toast('Escolha o intervalo primeiro.');return}if(c.freq.start){schedule(c,false);commit();toast('Este contato tem data definida em Personalizar: as datas foram mantidas.');return}const ds=schedule(c,true);const L=loadMap();commit();toast(ds.length?ds.length+' contatos balanceados, no máximo '+Math.max(...ds.map(d=>L[d]||0))+' por dia.':'Nenhum dia de contato disponível.')},
  freqExact(){const c=cById(U.cid);const ds=schedule(c,false);commit();toast(ds.length+' contatos agendados nas datas exatas.')},
  freqStop(){const c=cById(U.cid);S.tasks=S.tasks.filter(t=>!(t.contactId===c.id&&t.auto==='freq'&&!t.done));delete c.freq;commit();toast('Contato regular encerrado.')},
  rebalAll(){ask('Reorganizar as datas de todos os contatos regulares? Tarefas já feitas não mudam.',()=>{const n=rebalAll();commit();toast(n+' contatos reorganizados.')})},

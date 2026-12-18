@@ -302,3 +302,9 @@ body{overflow-x:clip}
 .grid3>.hchart,.grid3>.card{margin-top:0!important}
 @media(max-width:699px){.grid3:has(.hchart){grid-template-columns:1fr}.hchart{height:176px}.mcard .row{flex-wrap:wrap;justify-content:center;text-align:center}}
 @media(max-width:699px){.li.drow{flex-wrap:nowrap}.li.drow>.grow{flex:1 1 0;min-width:0}.li.drow>.ib,.li.drow>button{flex:none;width:34px;height:34px;padding:0}.li.drow{gap:6px}.li.drow>:not(.grow):not(.dh){margin-left:0}}
+
+/* lote 12 */
+.btn.hoje{padding:2px 8px;font-size:11px;min-height:28px;height:28px}
+.ldc .d.s{outline:2px solid var(--pri);outline-offset:-2px}
+
+@media(max-width:699px){.li.drow .ib,.li.drow>button.ib{width:30px;height:30px;min-width:30px;padding:0}.li.drow .ib svg{width:15px;height:15px}.li.drow{gap:4px}.li.drow>.grow>b{overflow-wrap:normal;word-break:normal;-webkit-line-clamp:3}.li.drow>.grow>span{white-space:normal}.li.drow .chk{font-size:13px}}
