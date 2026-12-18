@@ -1,8 +1,8 @@
 /* Elo · service worker. Suba o número de VERSION a cada atualização do app. */
-const VERSION='elo-v23';
+const VERSION='elo-v24';
 const TILES='elo-tiles-v1';
-const SHELL=['./','index.html','css/app.css','js/vault.js','vendor/qrcode/qrcode.js','js/app.js','js/ext.js','js/sync.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css','fonts/nunito-400.woff2','fonts/nunito-600.woff2','fonts/nunito-700.woff2','fonts/nunito-800.woff2','manifest.webmanifest','icons/icon.svg','icon-192.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
+const SHELL=['./','index.html','app.css','vault.js','qrcode.js','app.js','ext.js','sync.js','leaflet.js','leaflet.css','nunito-400.woff2','nunito-600.woff2','nunito-700.woff2','nunito-800.woff2','manifest.webmanifest','icon.svg','icon-192.png'];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION&&k!==TILES&&k!=='elo-badge').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 async function trim(cache,max){const ks=await cache.keys();if(ks.length>max)await Promise.all(ks.slice(0,ks.length-max).map(k=>cache.delete(k)))}
 self.addEventListener('fetch',e=>{
