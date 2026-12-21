@@ -33,7 +33,7 @@ function migrateModel(){
  S.tasks=S.tasks.filter(t=>!(String(t.auto||'').startsWith('gift:')&&!t.done&&isUnk(t.contactId)));
  if((S.meta.fv||0)<5){if(S.fieldsIgr&&S.fieldsIgr.parceria)S.fieldsIgr.parceria=S.fieldsIgr.parceria.filter(f=>f.k!=='falecido');S.churches.forEach(ch=>{delete ch.falecido});S.meta.fv=5}
  S.churches.forEach(ch=>(ch.societies||[]).forEach(x=>{if(!x.roles)x.roles={}}));
- migrateA13();if(typeof loginsEnsure==='function')loginsEnsure();
+ migrateA13();migrateA14();if(typeof loginsEnsure==='function')loginsEnsure();
  const fase1=(S.phases.filter(p=>!p.partner).pop()||{}).id;
  S.contacts.concat(S.churches).forEach(c=>{
   if(!Array.isArray(c.tipos)){const t=tiposOf(c);c.tipos=t;if(t.length&&fase1)c.fase=fase1}
@@ -73,6 +73,7 @@ function fieldsCard(){
 /* ---------- valores e telas de campos ---------- */
 function ftxt(d,c){
  const v=c[d.k];
+ if(d.type==='fam')return (c.fam||[]).map(m=>m.nome).join(', ');
  if(d.type==='multi')return tipoNames(c).join(', ');
  if(d.type==='check')return v?'Sim':'Não';
  if(v===''||v==null)return '';
@@ -81,6 +82,7 @@ function ftxt(d,c){
  if(d.type==='select'){const o=optList(d).find(x=>x.v==v);return o?o.l:(d.src?'':String(v))}
  return String(v)}
 function fval(d,c){
+ if(d.type==='fam'){const a=c.fam||[];return a.length?`<div class="famL">${a.map(m=>`<div>${esc(m.nome||'')}${m.rel?' · <span class="mut">'+esc(m.rel)+'</span>':''}${m.aniv?' · '+ic('heart')+' '+fdm(m.aniv):''}</div>`).join('')}</div>`:'<span class="mut">—</span>'}
  if(d.type==='multi'){const t=tiposOf(c);return t.length?t.map(id=>{const i=S.phases.findIndex(p=>p.id===id);return chip(S.phases[i].name,pc(i))}).join(' '):'<span class="mut">—</span>'}
  const v=c[d.k];
  if(d.type==='check')return v?'Sim':'Não';
@@ -89,7 +91,7 @@ function fval(d,c){
 function fieldsView(tab,c){
  const ch=isCh(c),fs=(ch?S.fieldsIgr:S.fields)[tab]||[],partner=isPartner(c);
  const vc=viaCh(c);const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner)&&!(vc&&!['via','viaIgrejaId','informe'].includes(f.k))&&!(f.k==='viaIgrejaId'&&!vc));
- return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div>${blkHtml(tab,list,d=>`<div><small>${esc(d.label)}</small>${fval(d,c)}</div>`)}${tab==='familia'?famExtra(c):''}`}
+ return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div>${blkHtml(tab,list,d=>`<div class="fcell"${d.type==='fam'?' style="grid-column:1/-1"':''} data-fk="${esc(d.k)}" data-ft="${tab}" data-fe="${ch?'ig':'ct'}"><small><span class="fdh" title="Arraste para mudar a ordem do campo">⋮⋮</span>${esc(d.label)}</small>${fval(d,c)}</div>`)}${tab==='familia'?famExtra(c):''}`}
 
 /* ---------- parceria: fases exclusivas + vários tipos ---------- */
 function tParceria(c){
@@ -151,7 +153,7 @@ function churchDetail(ch){
  <div class="stack">${(ch.societies||[]).map(s=>socCard(ch,s)).join('')||empty('Nenhuma sociedade cadastrada. Ex.: SAF, UMP, Conselho.')}</div></div>
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${ic('flag')} Pedidos desta igreja</h3>${btn('newReq','+ Pedido','data-id="'+ch.id+'"','soft sm')}</div>${reqs.map(r=>reqRow(r,false)).join('')||empty('Nenhum pedido.')}</div>
  <div class="card"><h3>Campanhas</h3>${S.campaigns.map(k=>`<div class="li"><div class="grow"><b>${esc(k.name)}</b><span class="mut sml">${k.sent[ch.id]?'Enviada em '+fd(k.sent[ch.id]):'Ainda não enviada'}</span></div>${btn('toggleSent',k.sent[ch.id]?'Desmarcar':'Marcar enviada','data-k="'+k.id+'" data-id="'+ch.id+'"','soft sm')}</div>`).join('')}</div>
- <div class="card"><h3>${ic('users')} Contatos desta igreja</h3>${people.map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChip(p)}</div>`).join('')||empty('Nenhum contato ligado a esta igreja.')}<div style="margin-top:8px">${btn('newContact','+ Novo contato nesta igreja','data-ch="'+ch.id+'"','soft sm')}</div></div></div>`;
+ <div class="card"><h3>${ic('users')} Contatos desta igreja</h3>${people.map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChipS(p)}</div>`).join('')||empty('Nenhum contato ligado a esta igreja.')}<div style="margin-top:8px">${btn('newContact','+ Novo contato nesta igreja','data-ch="'+ch.id+'"','soft sm')}</div></div></div>`;
  const body={resumo,dados:()=>`<div class="card">${fieldsView('basico',ch)}<div style="margin-top:12px">${fieldsView('endereco',ch)}</div></div>`,parceria:()=>`<div class="card">${tParceria(ch)}</div>`,tarefas:()=>`<div class="card">${tTarefas(ch)}</div>`,historico:()=>churchHist(ch)}[U.ctab]();
  return `<div class="stack"><div class="card"><button class="btn ghost sm back" data-a="back" style="margin-bottom:10px">${ic('chev')} Voltar</button>
  <div class="row" style="gap:14px"><div class="av lg" style="--c:var(--lav)">${ic('church')}</div><div style="flex:1"><div class="h2">${esc(ch.name)}</div><div class="mut">${esc([ch.city,ch.state].filter(Boolean).join('/'))}${ch.pastor?' · Pastor '+esc(ch.pastor):''}</div><div class="row" style="margin-top:4px">${phChip(ch)}</div></div>${btn('editChurch',ic('edit')+' Editar','data-id="'+ch.id+'"','soft')}</div>
@@ -170,7 +172,7 @@ function churchForm(id){
 function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:h||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset),
-  defs:[{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'qtd',label:'Nº de pessoas contactadas (opcional)',type:'number'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias',type:'textarea',rows:6}],
+  defs:[{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias',type:'textarea',rows:6}],
   save:v=>{if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit()},
   del:h?()=>{S.history=S.history.filter(x=>x.id!==id);commit()}:null})}
 
@@ -231,7 +233,7 @@ function vMapa(){
  const pts=geoChurches(),all=S.churches.length,sel=U.mapSel&&chById(U.mapSel);
  return `<div class="stack">${sw}${pts.length<all?`<div class="note">${all-pts.length} igreja(s) sem localização. Abra a igreja, toque em Editar e use “Localizar pelo endereço”.</div>`:''}
  <div class="grid2" style="align-items:start"><div class="card"><div id="lmap" role="application" aria-label="Mapa dos parceiros"></div><div class="sml mut" style="margin-top:6px">© colaboradores do OpenStreetMap. Os pedaços de mapa já vistos ficam guardados no aparelho para gastar menos dados.</div></div><div class="stack">
- <div class="card">${sel?`<h3>${ic('church')} ${esc(sel.name)}</h3><div class="mut sml">${esc(sel.address||'')} · ${esc(sel.city)}/${esc(sel.state)}</div><div class="row" style="margin:10px 0">${btn('openChurch','Ver igreja','data-id="'+sel.id+'"','soft sm')}</div>${S.contacts.filter(p=>p.igrejaId===sel.id).map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChip(p)}</div>`).join('')}`:`<div class="empty">Toque num ponto do mapa para ver os parceiros daquela igreja.</div>`}</div>
+ <div class="card">${sel?`<h3>${ic('church')} ${esc(sel.name)}</h3><div class="mut sml">${esc(sel.address||'')} · ${esc(sel.city)}/${esc(sel.state)}</div><div class="row" style="margin:10px 0">${btn('openChurch','Ver igreja','data-id="'+sel.id+'"','soft sm')}</div>${S.contacts.filter(p=>p.igrejaId===sel.id).map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChipS(p)}</div>`).join('')}`:`<div class="empty">Toque num ponto do mapa para ver os parceiros daquela igreja.</div>`}</div>
  ${routeCard(pts)}</div></div></div>`}
 
 function routeCard(pts){
@@ -252,7 +254,7 @@ function routeCard(pts){
 /* ---------- tabela (igrejas ou pessoas, colunas à escolha, ordenável) ---------- */
 function tbCols(ent){
  const fs=(ent==='igrejas'?S.fieldsIgr:S.fields),seen=new Set(),out=[];
- Object.values(fs).forEach(a=>a.forEach(f=>{if(!seen.has(f.k)){seen.add(f.k);out.push(f)}}));
+ Object.values(fs).forEach(a=>a.forEach(f=>{if(f.type!=='fam'&&!seen.has(f.k)){seen.add(f.k);out.push(f)}}));
  out.push({k:'_reg',label:'Região',type:'text'},{k:'_prom',label:'Compromisso mensal (R$)',type:'number',money:1});
  if(ent==='igrejas')out.push({k:'_n',label:'Nº de contatos',type:'number'});
  return out}
@@ -371,8 +373,8 @@ function contactForm(id,preset={},onSaved){
    if(!tiposOf(tg).some(isFinPh)){tg.via='';tg.viaIgrejaId=''}else if(tg.via!=='Parceria via igreja')tg.viaIgrejaId='';
    if(tiposOf(tg).length&&!tg.parceiroDesde)tg.parceiroDesde=TODAY;
    if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
-   applyDeps(frm,tg.id);syncDates(tg);commit()},
-  del:c?()=>{S.contacts=S.contacts.filter(x=>x.id!==id);S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);S.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id]}));U.cid=null;commit()}:null});
+   applyDeps(frm,tg.id);spouseSync(tg);syncDates(tg);commit()},
+  del:c?()=>{S.contacts=S.contacts.filter(x=>x.id!==id);S.contacts.forEach(x=>{if(x.conjugeId===id)x.conjugeId=''});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);S.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id]}));U.cid=null;commit()}:null});
  const frm=$('#frm');if(!c)frm.dataset.sug=U.leadCtx?'lider':'contato';frm.dataset.cid=id||'';depBox(frm,id||'');viaToggle(frm)}
 
 function churchForm(id){
@@ -488,8 +490,8 @@ function lote3Defaults(){
 
 /* --- histórico em formato de conversa (só na tela; o original fica guardado) --- */
 function parseChat(txt){
- const A1=/^\s*\[?(\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[APap]\.?[Mm]\.?)?)\]?\s*(?:[-–—]\s*)?([^:\n]{1,60}?):\s?(.*)$/;
- const A2=/^\s*\[?(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[APap]\.?[Mm]\.?)?),?\s+(\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?)\]?\s*(?:[-–—]\s*)?([^:\n]{1,60}?):\s?(.*)$/;
+ const A1=/^\s*\[?(\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[APap]\.?[Mm]\.?)?)\]?\s*(?:[-–—]\s*)?([^:\n]{1,120}?):\s?(.*)$/;
+ const A2=/^\s*\[?(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[APap]\.?[Mm]\.?)?),?\s+(\d{1,4}[\/.\-]\d{1,2}(?:[\/.\-]\d{1,4})?)\]?\s*(?:[-–—]\s*)?([^:\n]{1,120}?):\s?(.*)$/;
  const ms=[];let hit=0;
  String(txt||'').replace(/\r/g,'').split('\n').forEach(ln=>{const m=A1.exec(ln)||A2.exec(ln);
   if(m){hit++;ms.push({n:m[3].trim(),t:m[4]})}
@@ -512,7 +514,7 @@ function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  const base=h?Object.assign({},h):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset);const md=h?modoOf(base):(preset.modo||'online');base.modo=md;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:base,
-  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'qtd',label:'Nº de pessoas contactadas (opcional)',type:'number'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
+  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
   extra:'<div class="sml mut" style="margin-top:6px">Marque “Tarefa” para abrir a tela de Nova tarefa logo depois de salvar. Sem marcar, só fecha.</div>',
   save:v=>{const mk=v.mkTask;delete v.mkTask;const _f=$('#frm'),_p=!!(_f&&_f.elements['f_mPres']&&_f.elements['f_mPres'].checked);v.modo=_p?'presencial':'online';v.presencial=_p;if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
    if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose}),0)},
@@ -552,7 +554,7 @@ function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
  ${pk?`<div class="card" style="margin-top:12px"><h3>Recuperar os dados neste aparelho</h3><div class="sml mut" style="margin-bottom:8px">Este aparelho foi apagado. Você pode copiar de volta tudo que está no relé (que é o que o aparelho da Raquel mantém atualizado). Também dá para restaurar de um backup .elo na aba Segurança.</div><div class="row">${btn('restoreRelay','Copiar do relé / aparelho da Raquel','','soft')}${btn('dropKeep','Não quero recuperar','','ghost sm')}</div></div>`:''}`}
 
 const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
-const SYS_KEYS=['frentes','autos','respRules','respSel','taskDur','goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
+const SYS_KEYS=['relacoes','frentes','autos','respRules','respSel','taskDur','goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
 const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
 function testBars(on){
  ['tbT','tbB'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove()});
@@ -666,7 +668,7 @@ function vMapa(){
  return `<div class="stack"><div class="row">${sw}${f}</div>${pts.length<all?`<div class="note">${all-pts.length} igreja(s) sem localização. Abra a igreja, toque em Editar e use “Localizar pelo endereço”.</div>`:''}${U.mshow!=='igrejas'&&semGeoP?`<div class="note blue">${semGeoP} pessoa(s) sem localização: entram como número dentro da igreja delas. Para colocar a pessoa na casa dela, edite o contato e use “Localizar pelo endereço”.</div>`:''}
  <div class="grid2" style="align-items:start"><div class="card"><div id="lmap" role="application" aria-label="Mapa dos parceiros"></div><div class="sml mut" style="margin-top:6px">© colaboradores do OpenStreetMap. Os pedaços de mapa já vistos ficam guardados no aparelho para gastar menos dados.</div></div><div class="stack">
  <div class="card">${selP?`<h3>${esc(selP.nome)}</h3><div class="mut sml">${esc([selP.rua,selP.cidade,selP.estado].filter(Boolean).join(', '))}</div><div class="row" style="margin:10px 0">${btn('selP','Abrir contato','data-id="'+selP.id+'"','soft sm')}</div>`
- :sel?`<h3>${ic('church')} ${esc(sel.name)}</h3><div class="mut sml">${esc(sel.address||'')} · ${esc(sel.city)}/${esc(sel.state)}</div><div class="row" style="margin:10px 0">${btn('openChurch','Ver igreja','data-id="'+sel.id+'"','soft sm')}</div>${S.contacts.filter(p=>p.igrejaId===sel.id).map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChip(p)}</div>`).join('')}`:`<div class="empty">Toque num ponto do mapa para ver os detalhes.</div>`}</div>
+ :sel?`<h3>${ic('church')} ${esc(sel.name)}</h3><div class="mut sml">${esc(sel.address||'')} · ${esc(sel.city)}/${esc(sel.state)}</div><div class="row" style="margin:10px 0">${btn('openChurch','Ver igreja','data-id="'+sel.id+'"','soft sm')}</div>${S.contacts.filter(p=>p.igrejaId===sel.id).map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b></div>${phChipS(p)}</div>`).join('')}`:`<div class="empty">Toque num ponto do mapa para ver os detalhes.</div>`}</div>
  ${routeCard(pts)}</div></div></div>`}
 function initMap(){
  if(LM){LM.remove();LM=null}
@@ -722,14 +724,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 13.2',APP_DATE='19/12/2026';
+const APP_VER='Atualização 14',APP_DATE='19/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
 function tabForm(tab,c){
  const ch=!!chById(c.id);
  let defs=blkDefs(tab,((ch?S.fieldsIgr:S.fields)[tab]||[]).filter(f=>f.vis!==false));
- openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:c,save:v=>{Object.assign(c,v);if(!ch)syncDates(c);commit()}});
+ openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:c,save:v=>{Object.assign(c,v);if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c);syncDates(c)}commit()}});
  if(!ch&&tab==='parceria')viaToggle($('#frm'))}
 const MONEYALL=['parceiroDesde','proxPedidoValor','promessaValor','promessaFreq','recebimento','referencia','falecido'];
 
@@ -1398,6 +1400,7 @@ function syncDates(c){
  const nm=(c.nome||'').split(' ')[0];
  [['aniv','aniversário de '+nm],['anivConjuge','aniversário de '+(c.conjuge||'cônjuge')],['anivCasamento','aniversário de casamento ('+nm+(c.conjuge?' e '+c.conjuge:'')+')']].forEach(([k,label])=>{
   const v=c[k];if(!v)return;
+  {const _sp=spOf(c);if(_sp&&(k==='anivConjuge'||(k==='anivCasamento'&&c.id>_sp.id)))return}
   autosOf(k).forEach(au=>{
    const md=v.slice(5),y=new Date().getFullYear();let d=y+'-'+md;d=addDI(d,+au.off||0);if(d<TODAY){d=addDI((y+1)+'-'+md,+au.off||0)}
    const id='bd:'+c.id+':'+k+':'+d+auSuf(au);
@@ -2097,3 +2100,94 @@ Object.assign(A,{
   if(!to.length){toast('Este aparelho não guardou o e-mail do outro administrador. Peça por mensagem.');return}
   location.href='mailto:'+to.map(encodeURIComponent).join(',')+'?subject='+encodeURIComponent('Elo: preciso de resgate')+'&body='+encodeURIComponent('Estou sem acesso ao Elo'+(h.me?' ('+h.me+')':'')+'. Abra Elo › Configurações › Acessos › Resgate e me mande o pacote por e-mail e o código por mensagem.')}
 });
+
+/* ================= ATUALIZAÇÃO 14 ================= */
+/* --- estilo novo (injetado; não mexe no app.css) --- */
+{const st=document.createElement('style');st.textContent=`
+.chip.stk{display:block;width:max-content;max-width:110px;margin:2px 0 2px auto;white-space:normal;text-align:center;line-height:1.15;border-radius:14px;padding:3px 9px}
+.splink{display:inline-block;margin-left:8px;font-size:.62em;font-weight:700;color:#3f6f5c;background:#E6F3EC;border-radius:99px;padding:3px 10px;cursor:pointer;vertical-align:middle}
+.splink:hover{background:#d4ebdf}
+.famF{display:grid;gap:6px;margin-bottom:6px}.famr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.9fr) auto;gap:6px;align-items:center}
+.famr input,.famr select{min-width:0}.famL>div{padding:2px 0}
+@media(max-width:560px){.famr{grid-template-columns:1fr 1fr auto}.famr input[name=fam_n]{grid-column:1/-1}}
+.fdh{display:none;cursor:grab;margin-right:6px;color:#9aa;letter-spacing:-2px;user-select:none;touch-action:none}
+@media(hover:hover) and (pointer:fine){.fdh{display:inline-block}}
+.fcell.fdrop{outline:2px dashed #7bbf9f;outline-offset:2px;border-radius:8px}.fcell.fdrag{opacity:.45}
+`;document.head.appendChild(st)}
+
+/* --- fases empilhadas na lista --- */
+function stkTxt(t){const w=String(t||'').trim().split(/\s+/),o=[];let pre='';w.forEach((x,i)=>{if(x.length<=3&&i<w.length-1){pre+=x+' ';return}o.push(pre+x);pre=''});if(pre)o.push(pre.trim());return o.map(esc).join('<br>')}
+function phChipS(c){const mk=(n,i)=>`<span class="chip stk" style="--c:${pc(i)}">${stkTxt(n)}</span>`;const t=tiposOf(c);
+ if(t.length)return t.map(id=>{const i=S.phases.findIndex(p=>p.id===id);return i<0?'':mk(S.phases[i].name,i)}).join('');
+ const p=phOf(c);return p?mk(p.name,S.phases.indexOf(p)):''}
+
+/* --- cônjuge: vínculo entre dois cadastros --- */
+const spOf=c=>c&&c.conjugeId?S.contacts.find(x=>x.id===c.conjugeId)||null:null;
+const oppG=g=>g==='Feminino'?'Masculino':g==='Masculino'?'Feminino':'';
+function spRel(c,sp){const g=sp.genero||oppG(c.genero);return g==='Feminino'?'esposa':g==='Masculino'?'esposo':'cônjuge'}
+function spLink(c){const sp=spOf(c);if(sp)return `<span class="splink" data-a="selP" data-id="${sp.id}" title="Abrir o cadastro">${esc(spRel(c,sp))} ${esc(sp.nome)}</span>`;return c.conjuge?' & '+esc(c.conjuge):''}
+const ADDR_K=['rua','bairro','cidade','estado','cep','pais'];
+function spouseSync(tg){
+ const name=String(tg.conjuge||'').trim();let sp=spOf(tg);
+ const unlink=(a,b)=>{if(a)a.conjugeId='';if(b&&b.conjugeId===(a&&a.id))b.conjugeId=''};
+ if(sp&&nrmG(sp.nome)!==nrmG(name)){if(sp.conjugeId===tg.id)sp.conjugeId='';tg.conjugeId='';sp=null}
+ if(!name){tg.conjugeId='';return}
+ if(!sp){
+  sp=S.contacts.find(x=>x.id!==tg.id&&nrmG(x.nome)===nrmG(name))||null;
+  if(sp){const o=sp.conjugeId&&S.contacts.find(x=>x.id===sp.conjugeId);if(o&&o.id!==tg.id&&o.conjugeId===sp.id)o.conjugeId=''}
+  else{
+   sp=Object.assign({id:'p'+uid(),fotos:[],groups:(tg.groups||[]).slice(),notas:''},
+    {nome:name,igrejaId:tg.igrejaId||'',fase:tg.fase,tipos:(tg.tipos||[]).slice(),userStatus:tg.userStatus,genero:oppG(tg.genero),via:tg.via||'',viaIgrejaId:tg.viaIgrejaId||'',parceiroDesde:tg.parceiroDesde||''});
+   ADDR_K.forEach(k=>{if(tg[k])sp[k]=tg[k]});
+   S.contacts.push(sp);toast('Também criei o cadastro de '+name+' (mesma igreja e mesma fase).')}
+ }
+ tg.conjugeId=sp.id;sp.conjugeId=tg.id;sp.conjuge=tg.nome;
+ if(tg.aniv)sp.anivConjuge=tg.aniv;if(sp.aniv)tg.anivConjuge=sp.aniv;
+ const cas=tg.anivCasamento||sp.anivCasamento;if(cas){tg.anivCasamento=cas;sp.anivCasamento=cas}
+ syncDates(sp)}
+
+/* --- migração 14: Família nova, relacionamentos, vínculos antigos --- */
+const REL_PAD=['Marido','Esposa','Filho(a)','Pai','Mãe','Irmão(ã)','Primo(a)','Cunhado(a)','Sogro(a)','Genro/Nora','Neto(a)','Avô/Avó','Tio(a)','Sobrinho(a)','Amigo(a)'];
+function migrateA14(){
+ if(!Array.isArray(S.relacoes)||!S.relacoes.length)S.relacoes=REL_PAD.slice();
+ if(!S.meta)S.meta={};
+ if((S.meta.fv||0)<7){
+  const fa=(S.fields.familia||[]).filter(f=>!['lado','nivel','filhos','irmaos'].includes(f.k));
+  if(!fa.some(f=>f.k==='fam'))fa.push({k:'fam',label:'Família (nome, relacionamento, aniversário)',type:'fam',vis:true,builtin:true});
+  S.fields.familia=fa;
+  const split=t=>String(t||'').split(/,|;|\se\s/).map(x=>x.trim()).filter(Boolean);
+  S.contacts.forEach(c=>{
+   if(!Array.isArray(c.fam)){c.fam=[];
+    split(c.filhos).forEach(n=>c.fam.push({id:uid(),nome:n,rel:'Filho(a)',aniv:''}));
+    split(c.irmaos).forEach(n=>c.fam.push({id:uid(),nome:n,rel:'Irmão(ã)',aniv:''}))}
+   delete c.filhos;delete c.irmaos});
+  S.contacts.forEach(c=>{
+   if(c.conjugeId||!c.conjuge)return;
+   const m=S.contacts.filter(x=>x.id!==c.id&&nrmG(x.nome)===nrmG(c.conjuge));
+   if(m.length===1&&!m[0].conjugeId&&(!m[0].conjuge||nrmG(m[0].conjuge)===nrmG(c.nome))){c.conjugeId=m[0].id;m[0].conjugeId=c.id;if(!m[0].conjuge)m[0].conjuge=c.nome}});
+  S.meta.fv=7}}
+if(typeof TYPE_PT==='object')TYPE_PT.fam='lista de familiares';
+
+/* --- ações: família e cônjuge --- */
+Object.assign(A,{
+ famAdd(d,e){const box=e.target.closest('.fld').querySelector('.famF');box.insertAdjacentHTML('beforeend',famRow({}));const i=box.querySelectorAll('.famr input[name=fam_n]');i[i.length-1].focus()},
+ famDel(d,e){const r=e.target.closest('.famr'),box=r.parentElement;r.remove();if(!box.querySelector('.famr'))box.insertAdjacentHTML('beforeend',famRow({}))},
+ sugConj(d){const frm=$('#frm');if(!frm)return;const i=frm.elements['f_conjuge'];if(i)i.value=d.n;const b=$('#sugC');if(b)b.innerHTML=''}
+});
+document.addEventListener('input',e=>{
+ const el=e.target,frm=el.closest&&el.closest('#frm');if(!frm||el.name!=='f_conjuge')return;
+ let box=frm.querySelector('#sugC');if(!box){box=document.createElement('div');box.id='sugC';box.className='sug';el.closest('.fld').appendChild(box)}
+ const q=noAcc(el.value),me=frm.dataset.cid||'';if(q.length<2){box.innerHTML='';return}
+ const hits=S.contacts.filter(c=>c.id!==me&&noAcc(c.nome).includes(q)).slice(0,6);
+ box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">Já cadastrado: toque para usar este (vincula, não duplica)</div>${hits.map(c=>`<div class="li clk" data-a="sugConj" data-n="${esc(c.nome)}"><div class="grow"><b>${esc(c.nome)}</b><span class="mut sml">${esc((chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`
+  :`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum cadastro com esse nome: ao salvar, o contato de ${esc(el.value.trim())} será criado na mesma igreja e fase.</div>`});
+
+/* --- arrastar campos na ficha (computador) --- */
+{let g=null;
+ document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.fdh');if(!h)return;const cell=h.closest('.fcell');g={k:cell.dataset.fk,t:cell.dataset.ft,e:cell.dataset.fe,el:cell};cell.classList.add('fdrag');e.preventDefault()});
+ document.addEventListener('pointermove',e=>{if(!g)return;document.querySelectorAll('.fcell.fdrop').forEach(x=>x.classList.remove('fdrop'));const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest&&t.closest('.fcell');if(c&&c!==g.el&&c.dataset.ft===g.t)c.classList.add('fdrop')});
+ document.addEventListener('pointerup',e=>{if(!g)return;const o=g;g=null;o.el.classList.remove('fdrag');document.querySelectorAll('.fcell.fdrop').forEach(x=>x.classList.remove('fdrop'));
+  const t=document.elementFromPoint(e.clientX,e.clientY),c=t&&t.closest&&t.closest('.fcell');if(!c||c===o.el||c.dataset.ft!==o.t)return;
+  const arr=(o.e==='ig'?S.fieldsIgr:S.fields)[o.t];if(!arr)return;
+  const a=arr.findIndex(f=>f.k===o.k),b=arr.findIndex(f=>f.k===c.dataset.fk);if(a<0||b<0)return;
+  const f=arr.splice(a,1)[0],ti=arr.findIndex(x=>x.k===c.dataset.fk);f.blk=arr[ti].blk===1?1:0;arr.splice(b>a?ti+1:ti,0,f);commit()})}
