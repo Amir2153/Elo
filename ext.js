@@ -98,7 +98,7 @@ function fval(d,c){
  return esc(ftxt(d,c))}
 function fieldsView(tab,c){
  const ch=isCh(c),fs=(ch?S.fieldsIgr:S.fields)[tab]||[],partner=isPartner(c);
- const vc=viaCh(c);const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner)&&!(vc&&!['via','viaIgrejaId','informe'].includes(f.k))&&!(f.k==='viaIgrejaId'&&!vc));
+ const vc=viaCh(c);const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner)&&!(vc&&tab==='parceria'&&!['via','viaIgrejaId','informe'].includes(f.k))&&!(f.k==='viaIgrejaId'&&!vc));
  return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div>${blkHtml(tab,list,d=>`<div class="fcell"${['fam','filhos','parentes','conj'].includes(d.type)?' style="grid-column:1/-1"':''} data-fk="${esc(d.k)}" data-ft="${tab}" data-fe="${ch?'ig':'ct'}"><small><span class="fdh" title="Arraste para mudar a ordem do campo">⋮⋮</span>${esc(d.label)}</small>${fval(d,c)}</div>`)}${tab==='familia'?famExtra(c):''}`}
 
 /* ---------- parceria: fases exclusivas + vários tipos ---------- */
@@ -732,7 +732,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 15',APP_DATE='22/12/2026';
+const APP_VER='Atualização 15.1',APP_DATE='22/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
