@@ -47,15 +47,21 @@ async function pack(K,o){const iv=crypto.getRandomValues(new Uint8Array(12));con
 async function unpack(K,b){const all=fromB64(b);return JSON.parse(sDec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},K.enc,all.slice(12))))}
 
 /* ---- aplicar o que veio do outro aparelho ---- */
+/* ---- versões substituídas: guarda a cópia local antes de a sincronia sobrescrever (não sincroniza; 14 dias) ---- */
+function verTrim(){const L=S.vers||[],lim=Date.now()-14*864e5;let a=L.filter(e=>e.at>lim);const cf=a.filter(e=>e.c==='cfg');if(cf.length>3){const drop=new Set(cf.slice(0,cf.length-3));a=a.filter(e=>!drop.has(e))}
+ while(a.length>120)a.shift();let t=a.reduce((n,e)=>n+JSON.stringify(e.x).length,0);while(t>8e6&&a.length>1){t-=JSON.stringify(a.shift().x).length}S.vers=a}
+function verKeep(cn,local,next,why){try{if(!local||cn==='anexos')return;if(next&&hashRec(local)===hashRec(next))return;
+ (S.vers||(S.vers=[])).push({id:uid(),c:cn,rid:local.id,at:Date.now(),why,x:JSON.parse(JSON.stringify(local))});verTrim()}catch(e){}}
+function verKeepCfg(){try{(S.vers||(S.vers=[])).push({id:uid(),c:'cfg',rid:'cfg',at:Date.now(),why:'configurações substituídas por outro aparelho',x:JSON.parse(JSON.stringify(cfgObj()))});verTrim()}catch(e){}}
 function applyRemote(o){
  const sy=S.sync;
- if(o.c==='cfg'){if(o.u>(sy.cfgU||0)){Object.assign(S,o.x);sy.cfgU=o.u;sy.h.cfg=hashCfg();return true}return false}
+ if(o.c==='cfg'){if(o.u>(sy.cfgU||0)){verKeepCfg();Object.assign(S,o.x);sy.cfgU=o.u;sy.h.cfg=hashCfg();return true}return false}
  if(!SYNC_COLL.includes(o.c))return false;
  const arr=S[o.c]||(S[o.c]=[]),key=o.c+':'+o.i,i=arr.findIndex(x=>x.id===o.i),local=i>=0?arr[i]:null;
  const lu=local?(local.u||0):(sy.tomb[key]||0);
  if(o.u<=lu)return false;
- if(o.d){if(i>=0)arr.splice(i,1);delete sy.h[key];sy.tomb[key]=o.u}
- else{const rec=Object.assign({},o.x,{u:o.u});if(i>=0)arr[i]=rec;else arr.push(rec);sy.h[key]=hashRec(rec);delete sy.tomb[key]}
+ if(o.d){if(i>=0){verKeep(o.c,local,null,'apagado em outro aparelho');arr.splice(i,1)}delete sy.h[key];sy.tomb[key]=o.u}
+ else{const rec=Object.assign({},o.x,{u:o.u});if(i>=0)verKeep(o.c,local,rec,'substituído por versão de outro aparelho');if(i>=0)arr[i]=rec;else arr.push(rec);sy.h[key]=hashRec(rec);delete sy.tomb[key]}
  return true}
 
 async function post(K,url,since,recs){

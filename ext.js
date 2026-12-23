@@ -732,7 +732,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 16',APP_DATE='23/12/2026';
+const APP_VER='Atualização 16.1',APP_DATE='23/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -3029,7 +3029,6 @@ function migrateA16(){
   const fam=S.fields&&S.fields.familia;
   if(fam){const dead=['estadocivil','aniversariosdosfilhos','graudeparentescocomafamilia','pais','sogros','netos','sobrinhos','tiosprimoseoutrosparentes'];
    S.fields.familia=fam.filter(f=>{const L=nrmG(f.label||'').replace(/[^a-z]/g,'');if(!dead.includes(L))return true;if(f.k==='pais')return false;return (S.contacts||[]).some(c=>{const v=c[f.k];return v&&String(v).trim()})})}
-  (S.churches||[]).forEach(ch=>(ch.societies||[]).forEach(s=>{if(!s.per)s.per=[]}));
   S.meta.fv=9}
  anxGC()}
 (function(){const st=document.createElement('style');st.textContent=`
@@ -3056,3 +3055,24 @@ function migrateA16(){
 #anxV img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}#anxV iframe{width:100%;height:100%;border:0;background:#fff}
 #anxV pre{background:#fff;padding:14px;border-radius:10px;max-width:900px;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:100%;overflow:auto}
 #anxV .anxno{background:#fff;padding:18px;border-radius:12px}`;document.head.appendChild(st)})();
+
+/* ================= ATUALIZAÇÃO 16.1 — proteção dos dados ================= */
+/* 1) migrações silenciosas: ajustar a estrutura NUNCA muda a data dos registros, então não vence a sincronia */
+function silentRehash(){const sy=S.sync;if(!sy||!sy.h)return;SYNC_COLL.forEach(cn=>(S[cn]||[]).forEach(r=>{if(!r.id)return;const key=cn+':'+r.id;if(sy.h[key]!==undefined){const h=hashRec(r);if(sy.h[key]!==h)sy.h[key]=h}}));if(sy.h.cfg!==undefined)sy.h.cfg=hashCfg()}
+{const _m=window.migrateModel;window.migrateModel=function(){
+ const on=!!(S&&S.sync&&S.sync.h&&S.sync.tomb);
+ if(on){try{stamp()}catch(e){}}
+ const r=_m.apply(this,arguments);
+ if(on){try{silentRehash()}catch(e){}}
+ return r}}
+/* 2) tela de versões substituídas */
+const verName=e=>{const x=e.x||{};return e.c==='cfg'?'Configurações do app (campos, fases, listas…)':e.c==='churches'?'Igreja: '+(x.name||'?'):e.c==='contacts'?'Contato: '+(x.nome||'?'):e.c==='tasks'?'Tarefa: '+(x.desc||x.type||'?'):e.c==='history'?'Histórico: '+String(x.desc||x.type||'?').slice(0,60):e.c==='events'?'Evento: '+(x.title||x.name||'?'):e.c==='gifts'?'Oferta de '+(x.date||''):e.c};
+{const _v=window.versionCard;window.versionCard=function(){
+ const L=(S.vers||[]).slice().reverse().slice(0,40);
+ const card=`<div class="card" style="margin-top:12px"><h3>Versões substituídas pela sincronia</h3><div class="sml mut" style="margin:4px 0 8px">Quando outro aparelho troca uma informação daqui, o app guarda por 14 dias a cópia que existia neste aparelho. Se algo sumiu ou voltou ao que era antes, procure aqui e restaure. Isso fica só neste aparelho e não é sincronizado.</div>${L.length?L.map(e=>`<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;gap:8px"><div style="min-width:0"><b>${esc(verName(e))}</b><div class="sml mut">${new Date(e.at).toLocaleString('pt-BR')} · ${esc(e.why)}</div></div>${btn('verBack','Restaurar','data-id="'+e.id+'"','soft sm')}</div>`).join(''):'<div class="sml mut">Nada foi substituído nos últimos 14 dias.</div>'}</div>`;
+ return _v()+card}}
+Object.assign(A,{verBack(d){const e=(S.vers||[]).find(v=>v.id===d.id);if(!e)return;
+ ask('Restaurar “'+verName(e)+'” como estava em '+new Date(e.at).toLocaleString('pt-BR')+'? A versão atual será guardada aqui antes, para você poder desfazer. Este aparelho passará a valer para os outros na próxima sincronia.',()=>{
+  if(e.c==='cfg'){verKeepCfg();Object.assign(S,JSON.parse(JSON.stringify(e.x)))}
+  else{const arr=S[e.c]||(S[e.c]=[]),i=arr.findIndex(x=>x.id===e.rid),cur=i>=0?arr[i]:null;if(cur)verKeep(e.c,cur,null,'versão de antes de restaurar');const rec=JSON.parse(JSON.stringify(e.x));rec.u=Date.now();if(i>=0)arr[i]=rec;else arr.push(rec)}
+  S.vers=(S.vers||[]).filter(v=>v.id!==e.id);commit();toast('Restaurado.')})}});
