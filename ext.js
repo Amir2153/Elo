@@ -732,7 +732,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 16.2',APP_DATE='23/12/2026';
+const APP_VER='Atualização 16.3',APP_DATE='23/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -3167,21 +3167,42 @@ const rcOpts=()=>{const rc=U.rc;const o={miss:rc.mode==='miss',repl:rc.mode==='r
  if(rc.scope==='sel'){o.coll=RC_COLL.filter(x=>x!=='anexos');o.inScope=rcScope(S,rc.data,[...rc.sel]);o.force=(k)=>k==='churches'||k==='contacts'}return o};
 function rcCompute(){const rc=U.rc;if(!rc||!rc.data)return null;if(rc.scope==='sel'&&!rc.sel.size)return{out:{},LOG:[]};return rcMerge(S,rc.data,rcOpts())}
 function rcClose(){U.rc=null;closeM()}
+/* 16.3 · nomes legíveis na prévia (só exibição) */
+const RC_CN={churches:'Igreja',contacts:'Pessoa',history:'Histórico',tasks:'Tarefa',gifts:'Oferta',requests:'Pedido',events:'Evento',campaigns:'Campanha',anexos:'Anexos',phases:'Fase',frentes:'Frente',feriados:'Feriado'};
+const RC_FN={societies:'Sociedades',roles:'cargo',leaders:'responsáveis',yrs:'períodos',refY:'ano de referência',name:'nome',nome:'nome',city:'cidade',cidade:'cidade',state:'estado',estado:'estado',pais:'país',phone:'telefone',telefone:'telefone',phones:'telefones',email:'e-mail',address:'endereço',endereco:'endereço',notes:'anotações',notas:'anotações',pastor:'pastor',tipos:'tipos',fotos:'fotos',photo:'foto',foto:'foto',groups:'grupos',fase:'fase',date:'data',time:'horário',text:'texto',title:'título',igrejaId:'igreja',contactId:'pessoa',churchId:'igreja',conjugeId:'cônjuge',userStatus:'situação',lat:'latitude',lng:'longitude',att:'anexos'};
+function rcNames(){const m=new Map();[U.rc.data,S].forEach(D=>['contacts','churches'].forEach(k=>(D[k]||[]).forEach(r=>m.set(r.id,rcNm(r)))));return m}
+const rcPath=(p,N)=>String(p||'').split(' › ').map(x=>N.get(x)||x.split('.').map(y=>N.get(y)||RC_FN[y]||y).join(' › ')).filter(Boolean).join(' › ');
+function rcVal(v,N){if(v===''||v==null)return '';
+ const one=x=>x&&typeof x==='object'?String(x.name||x.nome||x.title||x.text||Object.keys(x).filter(y=>!rcEmpty(x[y])).map(y=>(N.get(y)||RC_FN[y]||y)+': '+(typeof x[y]==='object'?'…':N.get(x[y])||x[y])).join(', ')):N.get(x)||(/^\d{4}-\d\d-\d\d$/.test(x)?fd(x):x===true?'sim':x===false?'não':String(x));
+ return (Array.isArray(v)?v.map(one).join(', '):one(v)).slice(0,120)}
+function rcLogHtml(LOG){const N=rcNames(),gs=new Map();
+ LOG.slice(0,150).forEach(l=>{const g=l.k+'|'+l.rec;if(!gs.has(g))gs.set(g,[]);gs.get(g).push(l)});
+ return [...gs.values()].map(a=>`<div class="rcg"><div class="rcgh"><b>${esc(a[0].rec)}</b><span class="mut">${esc(RC_CN[a[0].k]||a[0].k)}</span></div>${a.map(l=>{const v=rcVal(l.val,N);return `<div class="rcl${l.kind==='substituído'?' dg':''}"><span class="rcp">${esc(l.kind==='substituído'?'registro inteiro trocado pelo do backup':l.kind==='registro'?'registro inteiro recriado':rcPath(l.path,N))}</span>${v?`<span class="rcv">${esc(v)}</span>`:''}</div>`}).join('')}</div>`).join('')+(LOG.length>150?`<div class="sml mut" style="padding:8px 0">…e mais ${LOG.length-150}.</div>`:'')}
 function rcRender(){const m=$('#modal'),rc=U.rc;if(!rc)return;
+ /* guarda rolagem e foco: a tela é redesenhada a cada escolha */
+ const sh0=m.querySelector('.rcsh'),keep=sh0&&!!sh0.querySelector('.rcgrid')?{t:sh0.scrollTop,c:(sh0.querySelector('.rcch')||{}).scrollTop||0}:null,ae=document.activeElement,fk=ae&&sh0&&sh0.contains(ae)&&ae.dataset.c?[ae.dataset.c,ae.value]:null;
  let body;
- if(!rc.data)body=`<div class="note">Escolha um backup (.elo) e digite a senha dele. Nada é alterado até você aplicar.</div><div class="fld" style="margin-top:10px"><label for="rcf">Arquivo de backup (.elo)</label><input id="rcf" type="file" accept=".elo,application/json,text/plain,*/*"></div><div class="fld" style="margin-top:8px"><label for="rcp">Senha do backup</label><input id="rcp" type="password" autocomplete="off"></div><div class="row" style="margin-top:10px">${btn('rcLoad','Abrir backup','','')}</div>`;
+ if(!rc.data)body=`<div class="rcload"><div class="note">Escolha um backup (.elo) e digite a senha dele. Nada é alterado até você aplicar.</div><div class="fld" style="margin-top:14px"><label for="rcf">Arquivo de backup (.elo)</label><input id="rcf" type="file" accept=".elo,application/json,text/plain,*/*"></div><div class="fld" style="margin-top:12px"><label for="rcp">Senha do backup</label><input id="rcp" type="password" autocomplete="off"></div><div class="row" style="margin-top:14px">${btn('rcLoad','Abrir backup','','')}</div></div>`;
  else{const d=rc.data,q=nrmG(rc.q||''),chs=(d.churches||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
-  const R=rcCompute(),LOG=R?R.LOG:[],cnt={};LOG.forEach(l=>cnt[l.kind]=(cnt[l.kind]||0)+1);
-  const radio=(n,v,l,sub)=>`<label class="rcr"><input type="radio" name="${n}" value="${v}" data-c="${n}"${rc[n.slice(2)]===v?' checked':''}> <span><b>${l}</b><span class="sml mut" style="display:block">${sub}</span></span></label>`;
-  body=`<div class="note blue">Backup de ${rc.created?fd(rc.created.slice(0,10)):'data desconhecida'}: ${(d.churches||[]).length} igrejas, ${(d.contacts||[]).length} contatos, ${(d.history||[]).length} históricos, ${(d.tasks||[]).length} tarefas.</div>
-  <h4 class="fsec">1. O que comparar</h4>${radio('rcscope','all','Backup completo','Compara tudo: igrejas, pessoas, histórico, tarefas, ofertas, campos e configurações.')}${radio('rcscope','sel','Só algumas igrejas','Escolha uma ou mais igrejas. Entram também as pessoas ligadas, histórico, tarefas, ofertas e pedidos delas.')}
-  ${rc.scope==='sel'?`<div class="fld" style="margin:6px 0"><input id="rcq" type="search" placeholder="Buscar igreja…" value="${esc(rc.q||'')}" autocomplete="off"></div><div class="rcch">${chs.filter(c=>!q||nrmG(c.name).includes(q)).map(c=>`<label class="rcr"><input type="checkbox" data-c="rcsel" value="${esc(c.id)}"${rc.sel.has(c.id)?' checked':''}> <span>${esc(c.name)} <span class="sml mut">${esc(c.city||'')}${chById(c.id)?'':' · não existe mais hoje'}</span></span></label>`).join('')||'<div class="mut sml">Nenhuma igreja.</div>'}</div><div class="row" style="margin-top:4px">${btn('rcAllCh','Marcar todas','','ghost sm')}${btn('rcNoCh','Limpar','','ghost sm')}<span class="sml mut">${rc.sel.size} selecionada(s)</span></div>`:''}
-  <h4 class="fsec">2. Como recuperar</h4>${radio('rcmode','fill','Só preencher o que está vazio (recomendado)','Mantém tudo o que você digitou depois do backup. Traz de volta campos vazios e itens que sumiram dentro dos registros (sociedades, períodos, telefones).')}${radio('rcmode','miss','Preencher e trazer registros que sumiram','Igual ao anterior, e também recria registros inteiros que existem no backup e não existem mais hoje. Use só se não apagou nada de propósito.')}${radio('rcmode','repl','Trocar pelo que está no backup','Nas igrejas e pessoas escolhidas, o registro inteiro volta a ser o do backup. O que foi digitado depois nesses registros é perdido (a versão atual fica guardada em Config › Sincronia › Versões substituídas).')}
-  <h4 class="fsec">3. Prévia</h4><div class="sml">${LOG.length?`<b>${LOG.length}</b> alteração(ões): ${Object.keys(cnt).map(k=>cnt[k]+' '+({campo:'campo(s) preenchido(s)',item:'item(ns) dentro de registros',registro:'registro(s) recriado(s)','substituído':'registro(s) trocado(s)',anexo:'anexo(s)','coleção':'coleção(ões)'}[k]||k)).join(', ')}.`:'<span class="mut">Nada a recuperar com estas opções.</span>'}</div>
-  <div class="rclog">${LOG.slice(0,150).map(l=>`<div class="rcl"><b>${esc(l.rec)}</b> <span class="mut">${esc(l.k)} · ${esc(l.path)}</span>${l.val!==''&&l.val!=null?`<div class="sml">${esc((typeof l.val==='object'?JSON.stringify(l.val):String(l.val)).slice(0,120))}</div>`:''}</div>`).join('')}${LOG.length>150?`<div class="sml mut">…e mais ${LOG.length-150}.</div>`:''}</div>
-  <label class="rcr" style="margin-top:8px"><input type="checkbox" data-c="rcbk"${rc.bk?' checked':''}> <span>Baixar um backup do estado atual antes de aplicar (recomendado)</span></label>
-  <div class="row" style="margin-top:10px">${btn('rcApply','Aplicar no app','','')}${btn('rcExport','Baixar arquivo só com estes itens (.elo)','','ghost sm')}</div>`}
- m.innerHTML=`<div class="ov" data-a="rcClose"></div><div class="sheet full"><div class="sh-h"><b>Recuperar de um backup</b><button type="button" class="btn ghost sm" data-a="rcClose">Fechar</button></div><div id="rcb">${body}</div></div>`;m.classList.add('on')}
+  const R=rcCompute(),LOG=R?R.LOG:[],cnt={},rp=rc.mode==='repl',n=LOG.length,sel=rc.scope==='sel';LOG.forEach(l=>cnt[l.kind]=(cnt[l.kind]||0)+1);
+  const radio=(nm,v,l,sub,tag,dg)=>{const on=rc[nm.slice(2)]===v;return `<label class="rco${on?' on':''}${dg?' dg':''}"><input type="radio" name="${nm}" value="${v}" data-c="${nm}"${on?' checked':''}><span class="rcot"><span class="rcoh"><b>${l}</b>${tag?`<span class="rctag">${tag}</span>`:''}${on?'<span class="rcon">Escolhido</span>':''}</span><span class="sml mut rcos">${sub}</span></span></label>`};
+  const kinds={campo:'campo(s) preenchido(s)',item:'item(ns) dentro de registros',registro:'registro(s) recriado(s)','substituído':'registro(s) trocado(s)',anexo:'anexo(s)','coleção':'coleção(ões)'};
+  const modeL={fill:'Só preencher o que está vazio',miss:'Preencher e trazer registros que sumiram',repl:'Trocar pelo que está no backup'}[rc.mode];
+  body=`<div class="note blue">Backup de ${rc.created?fd(rc.created.slice(0,10)):'data desconhecida'}: ${(d.churches||[]).length} igrejas, ${(d.contacts||[]).length} contatos, ${(d.history||[]).length} históricos, ${(d.tasks||[]).length} tarefas. Nada muda até você aplicar.</div>
+  <div class="rcgrid"><div class="rccol">
+  <h4 class="fsec">1. O que comparar</h4><div class="rcos2">${radio('rcscope','all','Backup completo','Compara tudo: igrejas, pessoas, histórico, tarefas, ofertas, campos e configurações.')}${radio('rcscope','sel','Só algumas igrejas','Escolha uma ou mais igrejas. Entram também as pessoas ligadas, histórico, tarefas, ofertas e pedidos delas.')}</div>
+  ${sel?`<div class="fld" style="margin:8px 0"><input id="rcq" type="search" placeholder="Buscar igreja…" value="${esc(rc.q||'')}" autocomplete="off"></div><div class="rcch">${chs.filter(c=>!q||nrmG(c.name).includes(q)).map(c=>`<label class="rcr"><input type="checkbox" data-c="rcsel" value="${esc(c.id)}"${rc.sel.has(c.id)?' checked':''}> <span>${esc(c.name)} <span class="sml mut">${esc(c.city||'')}${chById(c.id)?'':' · não existe mais hoje'}</span></span></label>`).join('')||'<div class="mut sml">Nenhuma igreja.</div>'}</div><div class="row" style="margin-top:8px">${btn('rcAllCh','Marcar todas','','ghost sm')}${btn('rcNoCh','Limpar','','ghost sm')}<span class="sml mut">${rc.sel.size} selecionada(s)</span></div>`:''}
+  <h4 class="fsec">2. Como recuperar</h4><div class="rcos2">${radio('rcmode','fill','Só preencher o que está vazio','Mantém tudo o que você digitou depois do backup. Traz de volta campos vazios e itens que sumiram dentro dos registros (sociedades, períodos, telefones).','Recomendado')}${radio('rcmode','miss','Preencher e trazer registros que sumiram','Igual ao anterior, e também recria registros inteiros que existem no backup e não existem mais hoje. Use só se não apagou nada de propósito.')}${radio('rcmode','repl','Trocar pelo que está no backup',(sel?'Nas igrejas escolhidas e em tudo o que está ligado a elas':'Em todos os registros que também estão no backup')+', o registro inteiro volta a ser o do backup. O que foi digitado depois nesses registros é perdido (a versão atual fica guardada em Config › Sincronia › Versões substituídas).','Substitui dados',true)}</div>
+  </div><div class="rccol rcprev">
+  <h4 class="fsec">3. Prévia</h4><div class="rcsum">${n?`<b>${n}</b> alteração(ões): ${Object.keys(cnt).map(k=>cnt[k]+' '+(kinds[k]||k)).join(', ')}.`:`<span class="mut">${sel&&!rc.sel.size?'Escolha pelo menos uma igreja para ver a prévia.':'Nada a recuperar com estas opções.'}</span>`}</div>
+  ${n?`<div class="rclog">${rcLogHtml(LOG)}</div>`:''}
+  <label class="rcr" style="margin-top:10px"><input type="checkbox" data-c="rcbk"${rc.bk?' checked':''}> <span>Baixar um backup do estado atual antes de aplicar (recomendado)</span></label>
+  <div class="row" style="margin-top:6px">${btn('rcExport','Baixar arquivo só com estes itens (.elo)','','ghost sm')}</div>
+  </div></div>
+  <div class="rcbar${rp?' dg':''}"><div class="rcbt"><b>${modeL}</b><span class="sml">${rp?'Atenção: o que foi digitado depois do backup nos registros trocados é perdido.':'O que você digitou depois do backup é mantido.'}</span></div>${btn('rcApply',rp?`Trocar pelo backup (${n})`:`Aplicar no app (${n})`,'',rp?'rcdg':'')}</div>`}
+ m.innerHTML=`<div class="ov" data-a="rcClose"></div><div class="sheet full rcsh"><div class="sh-h rchd"><b>Recuperar de um backup</b><button type="button" class="btn ghost sm" data-a="rcClose">Fechar</button></div><div id="rcb">${body}</div></div>`;m.classList.add('on');
+ if(keep){const sh=m.querySelector('.rcsh'),ch=sh.querySelector('.rcch');sh.scrollTop=keep.t;if(ch)ch.scrollTop=keep.c}
+ if(fk){const e=[...m.querySelectorAll(`[data-c="${fk[0]}"]`)].find(x=>x.value===fk[1]);if(e)e.focus({preventScroll:true})}}
 Object.assign(A,{
  rcOpen(){U.rc={data:null,scope:'all',mode:'fill',sel:new Set(),q:'',bk:true};rcRender()},
  rcClose(){rcClose()},
@@ -3216,6 +3237,28 @@ const A162CSS=`.hero2{display:grid;grid-template-columns:minmax(0,1fr) auto;grid
 .scp{position:fixed;left:0;right:0;bottom:0;z-index:70;background:#fff;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding:12px 14px calc(12px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto}
 .scph{display:flex;align-items:center;gap:8px;margin-bottom:8px}.scph .sp{flex:1}#scq{width:100%;margin-bottom:8px}
 .scg{margin-top:6px}.scl{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.scpi{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:13px;font-weight:600}.scpi .ic{width:16px;height:16px}.scpi:disabled{opacity:.4}
-.rcr{display:flex;gap:8px;align-items:flex-start;padding:6px 4px;cursor:pointer}.rcr input{margin-top:3px;flex:none}.rcch{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
-.rclog{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-top:6px}.rcl{padding:4px 0;border-bottom:1px solid #f0ece4;font-size:13px}`;
+/* recuperador (16.3) */
+#modal .rcsh{padding:0 16px;overflow-x:hidden}#modal.on .rcsh{display:flex;flex-direction:column}#rcb{flex:1 0 auto;display:flex;flex-direction:column}#rcb .rcgrid{flex:1 0 auto;align-content:start}#rcb,.rchd{width:100%;max-width:1240px;margin-left:auto;margin-right:auto}
+.rchd{position:sticky;top:0;z-index:3;background:#fff;padding:14px 0 10px;margin-bottom:4px}
+.rcload{width:100%;max-width:520px;margin:12px auto}
+.rcgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 28px;padding-bottom:16px}.rccol{min-width:0}.rccol .fsec{margin:18px 0 10px}
+.rcsh input[type=radio],.rcsh input[type=checkbox]{width:18px;height:18px;padding:0;margin:2px 0 0;flex:none;accent-color:var(--pri)}
+.rcr{display:flex;gap:10px;align-items:flex-start;padding:7px 4px;cursor:pointer}.rcr>span{min-width:0}
+.rcos2{display:grid;gap:8px}
+.rco{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;cursor:pointer}
+.rco.on{border-color:var(--pri);background:#EFF8F3}.rco.dg input{accent-color:#B24A62}.rco.dg.on{border-color:#B24A62;background:#FDF1F3}
+.rco:focus-within{box-shadow:0 0 0 3px var(--sage)}.rco input:focus{outline:none}
+.rcot{flex:1;min-width:0}.rcoh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.rcos{display:block;margin-top:3px;color:#5F6B67}
+.rctag,.rcon{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--mint);color:#2E3B38}.rco.dg .rctag{background:var(--rose);color:#7a2636}
+.rcon{background:var(--pri);color:#fff;margin-left:auto}.rco.dg .rcon{background:#B24A62}
+.rcch{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 10px}
+.rcsum{font-size:14px;margin-bottom:8px}.rclog{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.rcg{padding-bottom:6px}.rcgh{position:sticky;top:0;background:#fff;display:flex;gap:8px;align-items:baseline;padding:9px 0 5px;border-bottom:1px solid var(--line)}.rcgh b{min-width:0;overflow-wrap:anywhere}.rcgh .mut{font-size:12.5px}
+.rcl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;padding:6px 0;border-bottom:1px solid #f0ece4;font-size:13px}.rcl:last-child{border-bottom:0}.rcl.dg{color:#7a2636}
+.rcp,.rcv{min-width:0;overflow-wrap:anywhere}.rcp{color:#5F6B67}.rcl.dg .rcp{color:inherit}.rcv{font-weight:600}
+.rcbar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;gap:12px;margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(80,100,90,.08)}
+.rcbt{flex:1;min-width:0}.rcbt b,.rcbt span{display:block}.rcbar .btn{flex:none}.rcbar.dg{background:#FDF1F3;border-top-color:#B24A62;color:#7a2636}
+.btn.rcdg{background:#B24A62;color:#fff}.btn.rcdg:hover{background:#963b51}
+@media(max-width:560px){.rcbar{flex-direction:column;align-items:stretch;gap:8px}.rcbar .btn{justify-content:center}}
+@media(min-width:960px){.rcgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rcprev{position:sticky;top:56px;align-self:start}.rclog{max-height:max(220px,calc(100vh - 380px))}.rcbar{margin:0;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0}.rcbar.dg{border-color:#B24A62}}`;
 {const st=document.createElement('style');st.textContent=A162CSS;document.head.appendChild(st)}
