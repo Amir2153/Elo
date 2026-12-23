@@ -3,7 +3,7 @@
    - Registros apagados viram "lápides" para o apagamento chegar ao outro aparelho.
    - Tudo é criptografado aqui (AES-GCM) antes de sair. O relé só vê blocos ilegíveis.
    - A chave de pareamento só existe nos dois aparelhos (e dentro do cofre de cada um). */
-const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','series','logins','presL'];
+const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','series','logins','presL','anexos'];
 const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos','feriados','frentes','autos','respRules','respSel','taskDur','relacoes'];
 let SK=null,syncing=false,syncT=null,pollT=null,qT=null;
 
@@ -51,7 +51,7 @@ function applyRemote(o){
  const sy=S.sync;
  if(o.c==='cfg'){if(o.u>(sy.cfgU||0)){Object.assign(S,o.x);sy.cfgU=o.u;sy.h.cfg=hashCfg();return true}return false}
  if(!SYNC_COLL.includes(o.c))return false;
- const arr=S[o.c],key=o.c+':'+o.i,i=arr.findIndex(x=>x.id===o.i),local=i>=0?arr[i]:null;
+ const arr=S[o.c]||(S[o.c]=[]),key=o.c+':'+o.i,i=arr.findIndex(x=>x.id===o.i),local=i>=0?arr[i]:null;
  const lu=local?(local.u||0):(sy.tomb[key]||0);
  if(o.u<=lu)return false;
  if(o.d){if(i>=0)arr.splice(i,1);delete sy.h[key];sy.tomb[key]=o.u}
@@ -80,7 +80,7 @@ async function syncNow(manual){
    sy.seq=j.seq;break}
   /* 2) enviar o que é mais novo aqui */
   const out=[];
-  SYNC_COLL.forEach(cn=>S[cn].forEach(r=>{const key=cn+':'+r.id;if((r.u||0)>(sy.pushed[key]||0))out.push({key,o:{c:cn,i:r.id,u:r.u,d:0,x:r}})}));
+  SYNC_COLL.forEach(cn=>(S[cn]||[]).forEach(r=>{const key=cn+':'+r.id;if((r.u||0)>(sy.pushed[key]||0))out.push({key,o:{c:cn,i:r.id,u:r.u,d:0,x:r}})}));
   Object.keys(sy.tomb).forEach(key=>{if(sy.tomb[key]>(sy.pushed[key]||0)){const k=key.indexOf(':');out.push({key,o:{c:key.slice(0,k),i:key.slice(k+1),u:sy.tomb[key],d:1}})}});
   if(sy.cfgU>(sy.pushed.cfg||0))out.push({key:'cfg',o:{c:'cfg',i:'cfg',u:sy.cfgU,d:0,x:cfgObj()}});
   while(out.length){

@@ -33,7 +33,7 @@ function migrateModel(){
  S.tasks=S.tasks.filter(t=>!(String(t.auto||'').startsWith('gift:')&&!t.done&&isUnk(t.contactId)));
  if((S.meta.fv||0)<5){if(S.fieldsIgr&&S.fieldsIgr.parceria)S.fieldsIgr.parceria=S.fieldsIgr.parceria.filter(f=>f.k!=='falecido');S.churches.forEach(ch=>{delete ch.falecido});S.meta.fv=5}
  S.churches.forEach(ch=>(ch.societies||[]).forEach(x=>{if(!x.roles)x.roles={}}));
- migrateA13();migrateA14();migrateA15();if(typeof loginsEnsure==='function')loginsEnsure();
+ migrateA13();migrateA14();migrateA15();migrateA16();if(typeof loginsEnsure==='function')loginsEnsure();
  const fase1=(S.phases.filter(p=>!p.partner).pop()||{}).id;
  S.contacts.concat(S.churches).forEach(c=>{
   if(!Array.isArray(c.tipos)){const t=tiposOf(c);c.tipos=t;if(t.length&&fase1)c.fase=fase1}
@@ -337,7 +337,7 @@ function askVia(cur,apply){
  d.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Parceria financeira</b></div><div class="stack">
  <label class="chk"><input type="radio" name="vo" value="Parceria direta"${isIg?'':' checked'}> <b>Parceria direta</b> <span class="mut sml">(a pessoa contribui diretamente)</span></label>
  <label class="chk"><input type="radio" name="vo" value="Parceria via igreja"${isIg?' checked':''}> <b>Parceria via igreja</b> <span class="mut sml">(os valores aparecem na página da igreja)</span></label>
- <div class="fld" id="vcw" style="${isIg?'':'display:none'}"><label>Qual igreja?</label><select id="vch">${S.churches.map(c=>`<option value="${c.id}"${c.id===def?' selected':''}>${esc(c.name)} · ${esc(c.city)}</option>`).join('')}</select></div></div>
+ <div class="fld" id="vcw" style="${isIg?'':'display:none'}"><label>Qual igreja?</label><select id="vch">${S.churches.slice().sort(byNm).map(c=>`<option value="${c.id}"${c.id===def?' selected':''}>${esc(c.name)} · ${esc(c.city)}</option>`).join('')}</select></div></div>
  <div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeD">Cancelar</button><button type="button" class="btn" id="vok">Confirmar</button></div></div>`;
  d.classList.add('on');
  d.querySelectorAll('input[name=vo]').forEach(r=>r.onchange=()=>{$('#vcw').style.display=d.querySelector('input[name=vo]:checked').value==='Parceria via igreja'?'':'none'});
@@ -465,7 +465,7 @@ document.addEventListener('input',e=>{
  let box=frm.querySelector('#sug');if(!box){box=document.createElement('div');box.id='sug';box.className='sug';el.closest('.fld').appendChild(box)}
  const q=noAcc(el.value);if(q.length<1){box.innerHTML='';return}
  const ig=frm.dataset.sug==='igreja',ld=frm.dataset.sug==='lider';
- const hits=(ig?S.churches:S.contacts).filter(c=>noAcc(ig?c.name:(c.nome+' '+(c.conjuge||''))).includes(q)).slice(0,6);
+ const hits=(ig?S.churches:S.contacts).map(c=>[c,fzScore(q,ig?c.name:(c.nome+' '+(c.conjuge||'')))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
  box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">${ld?'Já cadastrado: toque para adicionar como responsável desta sociedade':'Já cadastrado: toque para abrir (evita duplicar)'}</div>${hits.map(c=>`<div class="li clk" data-a="${ld?'sugLeader':'sugOpen'}" data-id="${c.id}"><div class="grow"><b>${esc(ig?c.name:c.nome+(c.conjuge?' & '+c.conjuge:''))}</b><span class="mut sml">${esc(ig?c.city||'':(chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`:(q.length>=2?`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum igual: será criado um ${ig?'nova igreja':'novo contato'}.</div>`:'')});
 
 /* arrastar linhas (mouse e toque) */
@@ -563,7 +563,7 @@ function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
 
 const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
 const SYS_KEYS=['relacoes','frentes','autos','respRules','respSel','taskDur','goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
-const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom'];
+const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','anexos'];
 function testBars(on){
  ['tbT','tbB'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove()});
  document.body.classList.toggle('test',on);if(!on)return;
@@ -732,7 +732,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 15.1',APP_DATE='22/12/2026';
+const APP_VER='Atualização 16',APP_DATE='23/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -875,7 +875,7 @@ function hMatch(h,k,v){
 function vHist(){
  const lim=U.hp==='tudo'?'':U.hp==='7'?addD(-7):U.hp==='31'?addD(-31):addD(-365);
  const q=nrmG(U.hq);
- const L=S.history.filter(h=>(!lim||h.date>=lim)&&(!U.ht||h.type===U.ht)&&(!q||nrmG(nameOf(h.contactId)+' '+(h.desc||'')).includes(q))).sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
+ const L=S.history.filter(h=>(!lim||h.date>=lim)&&(!U.ht||h.type===U.ht)&&(!q||fzScore(q,nameOf(h.contactId)+' '+(h.desc||''))>0)).sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
  const list=U.hfk?L.filter(h=>hMatch(h,U.hfk,U.hfv)):L;
  const chs=(S.settings.hcharts||['tipo','mes','quem']).filter(k=>CHD.some(c=>c[0]===k)).slice(0,3);
  const sel=U.hsel&&S.history.find(x=>x.id===U.hsel);
@@ -1077,7 +1077,7 @@ function homeDay(){
  const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b></div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
  const erow=e=>`<div class="li"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${esc(e.time||'--')}</div><div class="grow clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind||'')}${e.place?' · '+esc(e.place):''}</span></div>${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}</div>`;
  const arrow=(d,l)=>`<button class="ib sm" data-a="hday" data-d="${d}" aria-label="${l}">${d<0?ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"'):ic('chev')}</button>`;
- return `<div class="card hday"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px">${arrow(-1,'Dia anterior')}<h3 style="margin:0;text-align:center;flex:1">${ic('task')} ${isT?'Para fazer hoje':'Para fazer · '+fd(hd)}</h3>${arrow(1,'Próximo dia')}</div>${isT?'':`<div class="row" style="justify-content:center;margin-bottom:6px">${btn('hdayToday','Voltar para hoje','','soft sm')}</div>`}
+ return `<div class="card hday"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px">${arrow(-1,'Dia anterior')}<h3 class="clk" data-a="goTarefasHoje" title="Abrir Agenda › Tarefas" style="margin:0;text-align:center;flex:1">${ic('task')} ${isT?'Para fazer hoje':'Para fazer · '+fd(hd)}</h3>${arrow(1,'Próximo dia')}</div>${isT?'':`<div class="row" style="justify-content:center;margin-bottom:6px">${btn('hdayToday','Voltar para hoje','','soft sm')}</div>`}
  ${ev.map(erow).join('')}${tk.slice(0,isT?8:20).map(trow).join('')}${!tk.length&&!ev.length?empty(isT?'Nada pendente. Bom trabalho!':'Nada marcado para este dia.'):''}</div>`}
 function vInicio(){
  const h=new Date().getHours(),sau=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
@@ -1086,10 +1086,10 @@ function vInicio(){
  const ev=S.events.filter(e=>e.date>=TODAY&&!e.done).sort((a,b)=>((a.date+a.time)||'').localeCompare((b.date+b.time)||'')).slice(0,4);
  const fun=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i),a:`data-a="goPhase" data-id="${p.id}"`}));
  const rq=S.requests.filter(r=>!r.done).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,3),camp=S.campaigns[0];
- return `<div class="stack">${backupBanner()}<div class="card hero"><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${tk.length} tarefa(s) para fazer.</div><div class="row hlrow" style="flex-wrap:nowrap;justify-content:space-between;align-items:center;margin-top:8px"><div class="hlbtns">${btn('newTask','Nova tarefa','','soft')}${btn('go','Ver contatos','data-v="contatos"','ghost')}</div>${ring(pct,{size:104,label:'da meta'})}</div></div>
+ return `<div class="stack">${backupBanner()}<div class="card hero"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:center"><div><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${tk.length} tarefa(s) para fazer.</div></div>${ring(pct,{size:96,label:'da meta'})}</div><div class="shc">${[['newContact','users','Novo contato'],['newChurch','church','Nova igreja'],['newGift','coin','Oferta'],['homeChurches','home','Igreja'],['newEvent','calendar','Evento'],['newReq','flag','Pedido'],['newCamp','heart','Campanha']].map(x=>`<button type="button" class="shb" data-a="${x[0]}">${ic(x[1])}<span>${x[2]}</span></button>`).join('')}</div></div>
  <div class="kpis"><div class="kpi" style="--c:var(--mint)"><b>${R$(pl)}</b><span>Promessas por mês</span></div><div class="kpi" style="--c:var(--sky)"><b>${R$(rec)}</b><span>Recebido neste mês</span></div><div class="kpi" style="--c:var(--peach)"><b>${partners}</b><span>Parceiros ativos</span></div><div class="kpi" style="--c:var(--lav)"><b>${R$(Math.max(0,goal-pl))}</b><span>Falta para a meta</span></div></div>
  <div class="hgrid">${homeDay()}
- <div class="card hf"><h3>${ic('users')} Funil de parceiros</h3>${hbars(fun)}<div class="sml mut">Toque numa fase para ver os contatos.</div></div>
+ <div class="card hf"><h3 class="clk" data-a="goHistorico" title="Abrir Agenda › Histórico">${ic('users')} Funil de parceiros</h3>${hbars(fun)}<div class="sml mut">Toque numa fase para ver os contatos.</div></div>
  <div class="card"><h3>${ic('calendar')} Próximos compromissos</h3>${ev.length?ev.map(e=>`<div class="li clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${fdm(e.date)}</div><div class="grow"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.time||'')} ${esc(e.kind)}</span></div></div>`).join(''):empty('Sem compromissos.')}</div>
  <div class="card"><h3>${ic('flag')} Pedidos das igrejas</h3>${rq.length?rq.map(r=>`<div class="li clk" data-a="goReq"><div class="grow"><b>${esc(chById(r.churchId)?.name||'')}</b><span class="mut sml">${esc(r.text)}</span></div>${chip(r.type,'var(--rose)')}</div>`).join(''):empty('Nenhum pedido pendente.')}
  ${camp?`<div style="margin-top:12px"><div class="sml mut">${esc(camp.name)}</div><div class="prog"><i style="width:${campPct(camp)}%"></i></div></div>`:''}</div></div></div>`}
@@ -1289,12 +1289,15 @@ function societyForm(chId,sid){
  const D=JSON.parse(JSON.stringify((s&&s.yrs)||{}));U.sfD=D;U.sfY=s?socYr(chId,sid):CY();
  const extra=`<div class="fld" style="margin-top:10px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px"><label style="margin:0">Responsáveis e cargos (arraste ⠿ para ordenar)</label><span id="sfYr"></span></div><datalist id="dlCargos">${(S.cargos||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist><div id="sfRows"></div>
  <div class="row" style="margin-top:8px"><select id="sfPick" style="flex:1"></select>${btn('sfAdd','+ Adicionar','','soft sm')}</div>
- <div class="row" style="margin-top:6px">${btn('sfNew','Cadastrar pessoa nova agora','','ghost sm')}${btn('sfCopy','Copiar do ano anterior','','ghost sm')}</div></div>`;
+ <div class="row" style="margin-top:6px">${btn('sfNew','Cadastrar pessoa nova agora','','ghost sm')}${btn('sfCopy','Copiar do ano anterior','','ghost sm')}</div></div>
+ <div class="fld" style="margin-top:12px"><label>Períodos por pessoa (escolha o tipo em cada linha)</label><div class="sml mut" style="margin-bottom:4px">Coletivo: entra na lista do ano escolhido. Mandato individual: início e fim próprios. Sem término: grupo ou cargo permanente.</div><div id="perBox">${((s&&s.per)||[]).map(r=>perRow(chId,r)).join('')}</div><div class="row" style="margin-top:6px">${btn('perAdd','+ Pessoa com período','','soft sm')}</div></div>`;
  const fillPick=()=>{const used=new Set([...document.querySelectorAll('#sfRows .drow')].map(r=>r.dataset.id));const a=S.contacts.filter(c=>!used.has(c.id));const mine=a.filter(c=>c.igrejaId===chId),oth=a.filter(c=>c.igrejaId!==chId);
   const p=$('#sfPick');if(!p)return;p.innerHTML='<option value="">— escolher pessoa —</option>'+(mine.length?`<optgroup label="Desta igreja">${mine.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="Outras">${oth.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')};
  U.sfFill=fillPick;U.sfCtx={chId,sid};
  openForm({title:s?'Editar sociedade interna':'Nova sociedade interna',vals:s||{},defs:[{k:'name',label:'Nome (ex.: SAF, UMP, Conselho, Diaconia, Escola Dominical)',type:'text',full:1}],extra,
-  save:(v,frm)=>{sfStore();const yrs=U.sfD;if(s){s.name=v.name;s.yrs=yrs;socMirror(s);U.sy[socYkey(chId,sid)]=U.sfY}else{const n={id:'s'+uid(),name:v.name,yrs};socMirror(n);ch.societies.push(n);U.sy=U.sy||{};U.sy[socYkey(chId,n.id)]=U.sfY}commit()},
+  save:(v,frm)=>{sfStore();const yrs=U.sfD;const pr=readPer(frm),per=[];
+   pr.forEach(r=>{if(r.tipo==='ano'){const y=String(r.y||CY());const e=yrs[y]||(yrs[y]={leaders:[],roles:{}});if(!e.leaders.includes(r.pid))e.leaders.push(r.pid);const old=cargosOf(e.roles[r.pid]);if(r.cargo&&!old.includes(r.cargo))old.push(r.cargo);e.roles[r.pid]=old.join(', ')}else per.push({id:r.id,pid:r.pid,cargo:r.cargo,tipo:r.tipo,ini:r.ini,fim:r.fim,desde:r.desde})});
+   if(s){s.name=v.name;s.yrs=yrs;s.per=per;socMirror(s);U.sy[socYkey(chId,sid)]=U.sfY}else{const n={id:'s'+uid(),name:v.name,yrs,per};socMirror(n);ch.societies.push(n);U.sy=U.sy||{};U.sy[socYkey(chId,n.id)]=U.sfY}commit()},
   del:s?()=>{ch.societies=ch.societies.filter(x=>x.id!==sid);commit()}:null});
  sfPaint()}
 Object.assign(A,{
@@ -1678,12 +1681,12 @@ function vCal(){
  const head=`<div class="gc-head"><div class="row" style="flex-wrap:nowrap;gap:2px">${ibtn('calNav','chev','data-d="-1"','Anterior').replace('<svg','<svg style="transform:rotate(180deg)"')}${ibtn('calNav','chev','data-d="1"','Próximo')}</div><b class="gc-ttl">${calTitle(from,sp.n)}</b><span class="sp"></span><button class="gc-tday" data-a="calToday" title="Voltar para hoje" aria-label="Hoje">${+TODAY.slice(8)}</button><div class="gc-vw"><button class="btn soft sm" data-a="calViewMenu">${vl} ▾</button>${U.calVM?`<div class="gc-pop">${CALV.map(x=>`<button data-a="calSetView" data-v="${x[0]}"${v===x[0]?' class="on"':''}>${x[1]}</button>`).join('')}</div>`:''}</div></div>`;
  const tools=`<div class="gc-tools"><div class="row" style="gap:6px">${btn('newTask',ic('plus')+' Tarefa','','soft sm')}${btn('newEvent',ic('plus')+' Compromisso','','ghost sm')}<span class="sp"></span><div class="seg gc-seg"><button class="${mine?'':'on'}" data-a="calWho" data-w="todas">Todas</button><button class="${mine?'on':''}" data-a="calWho" data-w="minhas">Minhas</button></div><button class="ib sm" data-a="calDens" title="Tamanho das linhas" aria-label="Densidade">${ic('sliders')}</button></div>
   <div class="gc-fr">${(S.frentes||[]).map(f=>`<button class="chip fr${off.has(f.id)?' off':''}" data-a="calFr" data-id="${f.id}" style="--c:${esc(f.color)}"><i style="background:${esc(f.color)}"></i>${esc(f.name)}</button>`).join('')}</div></div>`;
- const hours=Array.from({length:24},(_,h)=>`<div class="gc-h" style="height:${hh}px"><span>${h?z(h)+':00':''}</span></div>`).join('');
+ const tcw=innerWidth<700?108:132,hours=Array.from({length:24},(_,h)=>`<div class="gc-h" style="height:${hh}px">${h?`<span class="tz3">${tzAll(from,z(h)+':00').map(x=>`<em>${x.t}${tzSup(x)}</em>`).join('')}</span>`:''}</div>`).join('');
  const nowM=new Date().getHours()*60+new Date().getMinutes();
  const cols=days.map(d=>`<div class="gc-col${d===TODAY?' td':''}${isHol(d)?' hol':''}" data-d="${d}" style="height:${24*hh}px;background-size:100% ${hh}px">${byDay[d].map(it=>blkHtml2(it,hh)).join('')}${d===TODAY?`<div class="gc-now" style="top:${nowM*hh/60}px"></div>`:''}</div>`).join('');
  return `<div class="stack gcal" style="--hh:${hh}px;--nc:${sp.n}">${head}${tools}${strip('od','Atrasadas',od,odRow)}${strip('ut','Sem horário',ut,utRow)}${U.gs_ut&&ut.length?utAll:''}
- <div class="card gc-wrap"><div class="gc-dh" style="grid-template-columns:44px repeat(${sp.n},1fr)"><span></span>${days.map(d=>`<button class="${d===TODAY?'td':''}${isHol(d)?' hol':''}" data-a="calDayGo" data-d="${d}"><small>${WD[wdOf(d)]}</small><b>${+d.slice(8)}</b></button>`).join('')}</div>
- <div class="gc-scroll" data-top="${nowM}"><div class="gc-body" style="grid-template-columns:44px repeat(${sp.n},1fr)"><div class="gc-tc">${hours}</div>${cols}</div></div></div></div>`}
+ <div class="card gc-wrap"><div class="gc-dh" style="grid-template-columns:${tcw}px repeat(${sp.n},1fr)"><span class="tzh">${tzList().map(z0=>`<em>${z0.ab}</em>`).join('')}</span>${days.map(d=>`<button class="${d===TODAY?'td':''}${isHol(d)?' hol':''}" data-a="calDayGo" data-d="${d}"><small>${WD[wdOf(d)]}</small><b>${+d.slice(8)}</b></button>`).join('')}</div>
+ <div class="gc-scroll" data-top="${nowM}"><div class="gc-body" style="grid-template-columns:${tcw}px repeat(${sp.n},1fr)"><div class="gc-tc">${hours}</div>${cols}</div></div></div></div>`}
 
 /* --- ações da barra e navegação --- */
 Object.assign(A,{
@@ -1752,13 +1755,13 @@ function dragTarget(p){
 function dragMove(p){
  const s=CALST;if(!s||!s.ghost)return;s.last=p;
  s.ghost.style.left=(s.gl+p.x-s.x0)+'px';s.ghost.style.top=(s.gt+p.y-s.y0)+'px';
- const t=dragTarget(p);if(t){s.lastCol=t.col;s.tgt=t;let lb=s.ghost.querySelector('small');if(!lb){lb=document.createElement('small');s.ghost.appendChild(lb)}lb.textContent=fdm(t.date)+' '+hhmm(t.m)}
+ const t=dragTarget(p);if(t){s.lastCol=t.col;s.tgt=t;let lb=s.ghost.querySelector('small');if(!lb){lb=document.createElement('small');s.ghost.appendChild(lb)}lb.textContent=fdm(t.date)+' '+hhmm(t.m);dragPop(s,t)}
  const sc=$('.gc-scroll');if(sc){const R=sc.getBoundingClientRect();const edge=p.x<R.left+26?-1:p.x>R.right-26?1:0;
   if(edge&&!s.et){s.et=setTimeout(()=>{s.et=null;const sp=calSpan();U.calDay=addDI(sp.from,sp.step*edge);U.calKeep=sc.scrollTop;render();s.lastCol=null},650)}
   else if(!edge&&s.et){clearTimeout(s.et);s.et=null}}}
-function dragClean(){const s=CALST;if(!s)return;if(s.ghost)s.ghost.remove();if(s.iv)clearInterval(s.iv);if(s.et)clearTimeout(s.et);document.querySelectorAll('.gc-b.dragging').forEach(x=>x.classList.remove('dragging'))}
+function dragClean(){document.querySelectorAll('.tzpop').forEach(x=>x.remove());const s=CALST;if(!s)return;if(s.ghost)s.ghost.remove();if(s.pop){s.pop.remove();s.pop=null}if(s.iv)clearInterval(s.iv);if(s.et)clearTimeout(s.et);document.querySelectorAll('.gc-b.dragging').forEach(x=>x.classList.remove('dragging'))}
 function dragEnd(s,p){
- dragMove(p);const t=s.tgt;dragClean();if(!t)return;
+ dragMove(p);const t=s.tgt;dragClean();document.querySelectorAll('.tzpop').forEach(x=>x.remove());if(s.ghost)s.ghost.remove();if(s.iv)clearInterval(s.iv);if(!t)return;
  moveItem(s.k,s.id,t.date,hhmm(t.m))}
 function moveItem(k,id,date,time){
  if(k==='e'){const e=S.events.find(x=>x.id===id);if(!e)return;undoPoint();const cf=conflicts(date,time,e.dur,id);e.date=date;e.time=time;commit();toastUndo('Compromisso movido para '+fdm(date)+' '+time+(cf.length?' · ⚠ conflito':''));return}
@@ -2186,7 +2189,7 @@ document.addEventListener('input',e=>{
  const el=e.target,frm=el.closest&&el.closest('#frm');if(!frm||el.name!=='f_conjuge')return;
  let box=frm.querySelector('#sugC');if(!box){box=document.createElement('div');box.id='sugC';box.className='sug';el.closest('.fld').appendChild(box)}
  const q=noAcc(el.value),me=frm.dataset.cid||'';if(q.length<2){box.innerHTML='';return}
- const hits=S.contacts.filter(c=>c.id!==me&&noAcc(c.nome).includes(q)).slice(0,6);
+ const hits=S.contacts.filter(c=>c.id!==me).map(c=>[c,fzScore(q,c.nome)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
  box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">Já cadastrado: toque para usar este (vincula, não duplica)</div>${hits.map(c=>`<div class="li clk" data-a="sugConj" data-n="${esc(c.nome)}"><div class="grow"><b>${esc(c.nome)}</b><span class="mut sml">${esc((chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`
   :`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum cadastro com esse nome: ao salvar, o contato de ${esc(el.value.trim())} será criado na mesma igreja e fase.</div>`});
 
@@ -2432,7 +2435,7 @@ function churchForm(id,preset={}){
   extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>${photoExtra(!!(c&&c.fotos&&c.fotos.length))}`,
   save:v=>{const wasP=c?isPartner(c):false,pf=c?c.fase:'';let t=c;
    if(c)Object.assign(c,v);else{const n=Object.assign({id:'c'+uid(),societies:[],tipos:[],fotos:[]},v);if(!n.tipos)n.tipos=[];S.churches.push(n);t=n;U.chid=n.id;U.view='contatos';U.sub.contatos='igrejas'}
-   parcFix(t,v,wasP,pf);telsPost(t,true);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
+   parcFix(t,v,wasP,pf);telsPost(t,true);pastorEnsure(t);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
    commit();needTipos(t)},
   del:c?()=>{S.churches=S.churches.filter(x=>x.id!==id);S.contacts.forEach(p=>{if(p.igrejaId===id)p.igrejaId='';if(p.viaIgrejaId===id){p.viaIgrejaId='';p.via=''}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);U.chid=null;commit()}:null});
  if(!c){const f=$('#frm');f.dataset.sug='igreja';const n=f.elements['f_name'];if(preset&&preset.name&&n)n.dispatchEvent(new Event('input',{bubbles:true}))}}
@@ -2441,7 +2444,7 @@ function tabForm(tab,c){
  openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:fv15(c),save:v=>{
   const wasP=isPartner(c),pf=c.fase;Object.assign(c,v);
   if(tab==='basico'||tab==='parceria')parcFix(c,v,wasP,pf);else if(c.fase==='__parc')c.fase=pf;
-  if('tels' in v)telsPost(c,ch);
+  if('tels' in v)telsPost(c,ch);if(ch&&tab==='basico')pastorEnsure(c);
   if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c);if(tab==='familia'){famApply(c,v);famSync(c)}syncDates(c)}
   commit();needTipos(c)}});
  if(!ch&&tab==='parceria')viaToggle($('#frm'))}
@@ -2505,7 +2508,7 @@ Object.assign(A,{
   const pre=$('#frm')&&$('#frm').elements['f_igrejaId']?$('#frm').elements['f_igrejaId'].value:'';closeM();
   const m=$('#modal'),tp=S.phases.filter(p=>p.partner),ph=S.phases.filter(p=>!p.partner);
   m.innerHTML=`<div class="ov" data-a="closeM"></div><form class="sheet" id="bfrm"><div class="sh-h"><b>Cadastrar várias pessoas</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
-  <div class="fgrid"><div class="fld full"><label>Igreja (vale para todas as linhas)</label><select name="b_ch"><option value="">— sem igreja —</option><option value="__new">➕ Criar uma igreja nova…</option>${S.churches.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${c.id}"${c.id===pre?' selected':''}>${esc(c.name)}${c.city?' · '+esc(c.city):''}</option>`).join('')}</select></div>
+  <div class="fgrid"><div class="fld full"><label>Igreja (vale para todas as linhas)</label><select name="b_ch"><option value="">— sem igreja —</option><option value="__new">➕ Criar uma igreja nova…</option>${S.churches.slice().sort(byNm).map(c=>`<option value="${c.id}"${c.id===pre?' selected':''}>${esc(c.name)}${c.city?' · '+esc(c.city):''}</option>`).join('')}</select></div>
   <div class="bnew full" style="display:none;grid-column:1/-1"><div class="row" style="gap:6px"><input name="b_cn" placeholder="Nome da igreja nova" style="flex:2;min-width:160px"><input name="b_cc" placeholder="Cidade" style="flex:1;min-width:100px"><input name="b_cu" placeholder="UF" style="flex:0 0 70px"></div></div>
   <div class="fld"><label>Fase (para todas)</label><select name="b_fase">${ph.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}<option value="__parc">Parceiro</option></select></div>
   <div class="fld bpt" style="display:none"><label>Tipos de parceria (para todas)</label><div class="multi">${tp.map(p=>`<label class="chk"><input type="checkbox" name="b_t" value="${p.id}"> ${esc(p.name)}</label>`).join('')}</div></div></div>
@@ -2591,7 +2594,7 @@ function pRelatorio(){
  if(R.id){const e=cById(R.id);if(e)return relView(e,R);R.id=''}
  const q=nrmG(U.relq||''),states=relAllStates(),visits=S.events.filter(e=>/visita/i.test(e.kind||'')&&(e.churchId||e.contactId)).sort((a,b)=>b.date.localeCompare(a.date));
  let list='',title='';
- if(q){const ps=S.contacts.filter(c=>nrmG(c.nome+' '+(c.conjuge||'')).includes(q)).slice(0,15),cs=S.churches.filter(c=>nrmG(c.name+' '+(c.city||'')).includes(q)).slice(0,15);
+ if(q){const rq=U.relq||'',scr=(v,t)=>fzScore(rq,t),ps=S.contacts.map(c=>[c,fzScore(rq,c.nome+' '+(c.conjuge||''))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,15),cs=S.churches.map(c=>[c,fzScore(rq,c.name+' '+(c.city||'')+' '+(c.pastor||''))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,15);
   title='Resultado da busca';list=cs.concat(ps).map(e=>relCard(e,R)).join('')||empty('Nada encontrado com esse nome.')}
  else if(R.est){title='Estado: '+R.est;const cs=S.churches.filter(c=>nrmG(stateOf(c))===nrmG(R.est)),ps=S.contacts.filter(c=>!chById(c.igrejaId)&&nrmG(c.estado)===nrmG(R.est));
   list=cs.sort((a,b)=>a.name.localeCompare(b.name)).concat(ps).map(e=>relCard(e,R)).join('')||empty('Nenhuma igreja ou pessoa neste estado.')}
@@ -2661,3 +2664,395 @@ Object.assign(C,{
 
 /* ---------- ajustes finais ---------- */
 function xDefaultFix(){}
+
+/* =====================================================================
+   ATUALIZAÇÃO 16
+   ===================================================================== */
+{const st=document.createElement('style');st.textContent=`
+.cbx{position:relative}.cbl{position:absolute;left:0;right:0;top:100%;z-index:80;background:#fff;border:1px solid var(--line,#e6dfd2);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.15);max-height:240px;overflow:auto;margin-top:2px}
+.cbl[hidden]{display:none}.cbi{padding:9px 12px;cursor:pointer;font-size:14px}.cbi small{color:#8a8f87;margin-left:6px}.cbi.on,.cbi:hover{background:#e5f1ec}.cbh{font-size:12px;color:#8a6d1a;margin-top:4px;min-height:0}
+.rzh{position:fixed;z-index:90;background:transparent}.rzh.r{cursor:ew-resize;width:12px}.rzh.b{cursor:ns-resize;height:12px}.rzh.c{cursor:nwse-resize;width:20px;height:20px}
+.rzh.c::after{content:"";position:absolute;right:5px;bottom:5px;width:9px;height:9px;border-right:2px solid #9aa79f;border-bottom:2px solid #9aa79f;border-radius:0 0 3px 0}
+#modal .sheet.big{width:96vw!important;height:94vh!important;max-height:none!important}
+.sh-h .szw{display:flex;gap:6px;align-items:center}
+`;document.head.appendChild(st)}
+
+/* ---------- item 7 · igreja digitável (cria ao salvar) ---------- */
+function churchCbx(d,val){const c=chById(val);return `<div class="fld"><label>${esc(d.label||'Igreja')}</label><div class="cbx"><input type="text" name="f_igrejaT" autocomplete="off" placeholder="Digite o nome da igreja" value="${esc(c?c.name:'')}"><input type="hidden" name="f_igrejaId" value="${esc(c?c.id:'')}"><div class="cbl" hidden></div></div><div class="cbh"></div></div>`}
+function churchCbxRead(frm){const h=frm.elements['f_igrejaId'],t=frm.elements['f_igrejaT'];if(!h)return '';if(h.value&&chById(h.value))return h.value;
+ const nm=String(t&&t.value||'').trim();if(!nm)return '';
+ const ex=S.churches.find(x=>nrmG(x.name)===nrmG(nm));if(ex)return ex.id;
+ const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
+ const ch={id:'c'+uid(),name:nm,city:'',state:'',pais:'Brasil',societies:[],tipos:[],fotos:[],fase:first,userStatus:us};S.churches.push(ch);
+ setTimeout(()=>toast('Igreja "'+nm+'" criada. Complete os dados dela quando quiser.'),300);return ch.id}
+function cbxFill(w){const t=w.querySelector('[name=f_igrejaT]'),h=w.querySelector('[name=f_igrejaId]'),l=w.querySelector('.cbl'),hint=w.parentNode.querySelector('.cbh');
+ const q=t.value.trim();const ex=q&&S.churches.find(x=>nrmG(x.name)===nrmG(q));const prev=h.value;h.value=ex?ex.id:'';
+ if(prev!==h.value)h.dispatchEvent(new Event('change',{bubbles:true}));
+ const hits=(q?S.churches.map(c=>[c,fzScore(q,c.name+' '+(c.city||''))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]||byNm(a[0],b[0])).map(x=>x[0]):S.churches.slice().sort(byNm)).slice(0,8);
+ l.innerHTML=hits.map((c,i)=>`<div class="cbi${i?'':' on'}" data-cid="${c.id}">${esc(c.name)}${c.city?'<small>'+esc(c.city)+'</small>':''}</div>`).join('');l.hidden=!hits.length;
+ hint.textContent=(q&&!ex)?'Igreja nova: será criada ao salvar.':''}
+function cbxPick(item){const w=item.closest('.cbx'),c=chById(item.dataset.cid);if(!c)return;const t=w.querySelector('[name=f_igrejaT]'),h=w.querySelector('[name=f_igrejaId]');t.value=c.name;const prev=h.value;h.value=c.id;w.querySelector('.cbl').hidden=true;w.parentNode.querySelector('.cbh').textContent='';if(prev!==c.id)h.dispatchEvent(new Event('change',{bubbles:true}))}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.name==='f_igrejaT')cbxFill(t.closest('.cbx'))});
+document.addEventListener('focusin',e=>{const t=e.target;if(t&&t.name==='f_igrejaT')cbxFill(t.closest('.cbx'))});
+document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.closest('.cbi');if(i){e.preventDefault();cbxPick(i)}});
+document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.name==='f_igrejaT')setTimeout(()=>{const l=t.closest('.cbx')&&t.closest('.cbx').querySelector('.cbl');if(l)l.hidden=true},120)});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.name!=='f_igrejaT')return;const l=t.closest('.cbx').querySelector('.cbl');if(l.hidden)return;const it=[...l.querySelectorAll('.cbi')];let k=it.findIndex(x=>x.classList.contains('on'));
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(it[k])it[k].classList.remove('on');k=(k+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;it[k].classList.add('on');it[k].scrollIntoView({block:'nearest'})}
+ else if(e.key==='Enter'&&it[k]&&t.value.trim()&&!S.churches.some(x=>nrmG(x.name)===nrmG(t.value))&&fzScore(t.value,it[k].textContent)>=60){e.preventDefault();cbxPick(it[k])}
+ else if(e.key==='Escape'){l.hidden=true}},true);
+
+/* ---------- item 8 · pastor cria o contato ---------- */
+function pastorEnsure(ch){const nm=String(ch&&ch.pastor||'').trim();if(!nm)return;
+ const ex=S.contacts.find(x=>nrmG(x.nome)===nrmG(nm)&&(!x.igrejaId||x.igrejaId===ch.id));
+ if(ex){if(!ex.igrejaId)ex.igrejaId=ch.id;return}
+ const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
+ S.contacts.push({id:'p'+uid(),nome:nm,fotos:[],groups:[],notas:'',igrejaId:ch.id,fase:first,tipos:[],userStatus:us,pais:ch.pais||'Brasil',cidade:ch.city||'',estado:ch.state||''});
+ setTimeout(()=>toast('Contato do pastor "'+nm+'" criado e ligado à igreja.'),400)}
+
+/* ---------- item 1 · janelas ampliáveis no PC ---------- */
+function rzSetup(){const m=$('#modal');const sh=m&&m.querySelector('.sheet');if(!sh||sh.dataset.rz)return;sh.dataset.rz=1;if(sh.classList.contains('full'))return;
+ if(!matchMedia('(min-width:700px) and (hover:hover)').matches)return;
+ const key='elo.sz.'+((sh.querySelector('.sh-h b')||{}).textContent||'x').replace(/\s+/g,' ').slice(0,40);
+ let sv=null;try{sv=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+ const save=o=>{try{o?localStorage.setItem(key,JSON.stringify(o)):localStorage.removeItem(key)}catch(e){}};
+ const setSz=(w,h)=>{sh.style.width=Math.max(420,Math.min(w,innerWidth*.98))+'px';sh.style.maxHeight='none';if(h)sh.style.height=Math.max(280,Math.min(h,innerHeight*.96))+'px'};
+ if(sv&&sv.big)sh.classList.add('big');else if(sv&&sv.w)setSz(sv.w,sv.h);
+ const hd=sh.querySelector('.sh-h'),cl=hd&&hd.querySelector('[data-a=closeM]');
+ if(hd&&cl){const w=document.createElement('span');w.className='szw';const b=document.createElement('button');b.type='button';b.className='ib sm';b.title='Ampliar ou reduzir a janela';b.setAttribute('aria-label','Ampliar');b.textContent='⤢';cl.parentNode.insertBefore(w,cl);w.appendChild(b);w.appendChild(cl);
+  b.onclick=()=>{if(sh.classList.contains('big')){sh.classList.remove('big');sh.style.width=sh.style.height=sh.style.maxHeight='';save(null)}else{sh.classList.add('big');sh.style.width=sh.style.height='';save({big:1})}pos()}}
+ const hs=['r','b','c'].map(k=>{const d=document.createElement('div');d.className='rzh '+k;d.dataset.k=k;m.appendChild(d);return d});
+ const pos=()=>{if(!document.body.contains(sh))return;const r=sh.getBoundingClientRect();const [R,B,C]=hs;R.style.cssText=`left:${r.right-6}px;top:${r.top+20}px;height:${Math.max(0,r.height-40)}px`;B.style.cssText=`left:${r.left+20}px;top:${r.bottom-6}px;width:${Math.max(0,r.width-40)}px`;C.style.cssText=`left:${r.right-12}px;top:${r.bottom-12}px`};
+ pos();new ResizeObserver(pos).observe(sh);addEventListener('resize',pos);
+ hs.forEach(h=>h.addEventListener('pointerdown',ev=>{ev.preventDefault();const r=sh.getBoundingClientRect(),x0=ev.clientX,y0=ev.clientY,k=h.dataset.k;sh.classList.remove('big');h.setPointerCapture(ev.pointerId);
+  const mv=e=>{const dx=(e.clientX-x0)*2,dy=(e.clientY-y0)*2;setSz(k==='b'?r.width:r.width+dx,k==='r'?r.height:r.height+dy);if(k==='r')sh.style.height=sh.style.height||'';pos()};
+  const up=()=>{h.removeEventListener('pointermove',mv);h.removeEventListener('pointerup',up);const q=sh.getBoundingClientRect();save({w:Math.round(q.width),h:Math.round(q.height)})};
+  h.addEventListener('pointermove',mv);h.addEventListener('pointerup',up)}))}
+{const mm=$('#modal');if(mm)new MutationObserver(()=>setTimeout(rzSetup,0)).observe(mm,{childList:true})}
+
+/* ---------- itens 2 e 4 · lote com cargo, ano e foto por linha ---------- */
+{const st=document.createElement('style');st.textContent=`
+.bt2{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr) 92px 118px 34px}.bph{width:118px}.bph img[hidden]{display:block!important;visibility:hidden}.bph img{flex:none}
+.bt2 select{min-width:0}.bph{display:flex;align-items:center;gap:3px}.bph img{width:30px;height:30px;border-radius:50%;object-fit:cover}.bph .ib{font-size:15px}
+@media(max-width:700px){.bt2{grid-template-columns:1fr 1fr auto}.bt2 input[name=b_n]{grid-column:1/-1}}
+.perr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:6px;align-items:center;margin:5px 0}.perr select,.perr input{min-width:0}
+.pf{display:flex;gap:4px;align-items:center}.pf select{flex:1}.pf small{font-size:11px;color:#8a8f87}
+.socmv{display:flex;gap:2px;align-items:center}.socmv .ib{width:26px;height:26px;font-size:11px}.soc .dgs{cursor:grab;color:#9aa79f;padding:0 4px}.soc.dgo{outline:2px dashed var(--pri,#2f7d5b)}
+.perl{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}.perl .nm{font-weight:800;text-decoration:underline;cursor:pointer}.perl .pr{color:#6b736d;font-size:13px}
+`;document.head.appendChild(st)}
+function bRow(){return `<div class="bt bt2"><input name="b_n" placeholder="Nome"><input name="b_c" placeholder="Cônjuge (opcional)"><input name="b_w" type="tel" placeholder="WhatsApp"><input name="b_s" list="dlBS" placeholder="Sociedade"><input name="b_k" list="dlCargos" placeholder="Cargo"><select name="b_y" aria-label="Ano"><option value="">Ano</option>${yearOpts(0)}</select><span class="bph"><img alt="" hidden><label class="ib sm" title="Escolher foto" style="cursor:pointer">${ic('camera')}<input type="file" accept="image/*" hidden class="bfile"></label><button type="button" class="ib sm" data-a="bPaste" title="Colar imagem da área de transferência">📋</button></span><button type="button" class="ib sm" data-a="bDel" aria-label="Remover">${ic('x')}</button></div>`}
+function bPhoto(row,u){row.dataset.foto=u;const im=row.querySelector('.bph img');if(im){im.src=u;im.hidden=false}}
+document.addEventListener('change',e=>{const f=e.target;if(f&&f.classList&&f.classList.contains('bfile')&&f.files[0]){const row=f.closest('.bt');shrink(f.files[0],u=>bPhoto(row,u))}});
+Object.assign(A,{
+ batchOpen(){
+  const pre=$('#frm')&&$('#frm').elements['f_igrejaId']?$('#frm').elements['f_igrejaId'].value:'';closeM();
+  const m=$('#modal'),tp=S.phases.filter(p=>p.partner),ph=S.phases.filter(p=>!p.partner);
+  m.innerHTML=`<div class="ov" data-a="closeM"></div><form class="sheet" id="bfrm"><div class="sh-h"><b>Cadastrar várias pessoas</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
+  <div class="fgrid"><div class="fld full"><label>Igreja (vale para todas as linhas)</label><select name="b_ch"><option value="">— sem igreja —</option><option value="__new">➕ Criar uma igreja nova…</option>${S.churches.slice().sort(byNm).map(c=>`<option value="${c.id}"${c.id===pre?' selected':''}>${esc(c.name)}${c.city?' · '+esc(c.city):''}</option>`).join('')}</select></div>
+  <div class="bnew full" style="display:none;grid-column:1/-1"><div class="row" style="gap:6px"><input name="b_cn" placeholder="Nome da igreja nova" style="flex:2;min-width:160px"><input name="b_cc" placeholder="Cidade" style="flex:1;min-width:100px"><input name="b_cu" placeholder="UF" style="flex:0 0 70px"></div></div>
+  <div class="fld"><label>Fase (para todas)</label><select name="b_fase">${ph.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}<option value="__parc">Parceiro</option></select></div>
+  <div class="fld bpt" style="display:none"><label>Tipos de parceria (para todas)</label><div class="multi">${tp.map(p=>`<label class="chk"><input type="checkbox" name="b_t" value="${p.id}"> ${esc(p.name)}</label>`).join('')}</div></div>
+  <div class="fld"><label>Cargo (para todas as linhas sem cargo)</label><input name="b_k0" list="dlCargos" placeholder="Ex.: Membro, Presidente"></div>
+  <div class="fld"><label>Ano do cargo (para todas as linhas sem ano)</label><select name="b_y0">${yearOpts(CY())}</select></div></div>
+  <datalist id="dlCargos">${(S.cargos||[]).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="bt bt2 bth"><span>Nome</span><span>Cônjuge</span><span>WhatsApp</span><span>Sociedade</span><span>Cargo</span><span>Ano</span><span>Foto</span><span></span></div>
+  <div id="bRows">${[1,2,3,4,5].map(bRow).join('')}</div><datalist id="dlBS"></datalist>
+  <div class="row" style="margin-top:6px">${btn('bAdd','+ Linha','','soft sm')}</div>
+  <div class="sml mut" style="margin-top:8px">Cargo e ano em branco usam o valor do grupo. Foto: escolha o arquivo ou cole uma imagem (Ctrl+V com o cursor na linha). Se o cônjuge for preenchido, o cadastro dele(a) é criado junto. Sociedade nova é criada; quem já está cadastrado só é ligado, sem duplicar.</div>
+  <div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeM">Cancelar</button><button class="btn">Cadastrar</button></div></form>`;
+  m.classList.add('on');const f=$('#bfrm');bFill();
+  f.elements['b_ch'].onchange=bFill;f.elements['b_fase'].onchange=()=>{f.querySelector('.bpt').style.display=f.elements['b_fase'].value==='__parc'?'':'none'};
+  f.onsubmit=e=>{e.preventDefault();batchSave(f)};f.querySelector('[name=b_n]').focus()},
+ bPaste(d,e){const row=e.target.closest('.bt');
+  if(!navigator.clipboard||!navigator.clipboard.read){toast('Neste aparelho use o botão da câmera. No computador, Ctrl+V com o cursor na linha.');return}
+  navigator.clipboard.read().then(async its=>{for(const it of its){const ty=it.types.find(t=>t.startsWith('image/'));if(ty){const b=await it.getType(ty);shrink(new File([b],'colada.'+ty.split('/')[1],{type:ty}),u=>bPhoto(row,u));return}}toast('Não há imagem copiada.')}).catch(()=>toast('Não consegui ler a área de transferência. Use Ctrl+V.'))}
+});
+function socAddMember(ch,name,pid,cargo,yr){
+ let s=(ch.societies||[]).find(x=>nrmG(x.name)===nrmG(name));
+ if(!s){s={id:'s'+uid(),name:String(name).trim(),yrs:{},leaders:[],roles:{},per:[]};(ch.societies=ch.societies||[]).push(s)}
+ if(!s.yrs||typeof s.yrs!=='object')s.yrs={};
+ if(!Object.keys(s.yrs).length&&(s.leaders||[]).length)s.yrs[CY()]={leaders:s.leaders.slice(),roles:Object.assign({},s.roles||{})};
+ const y=String(yr||CY());if(!s.yrs[y])s.yrs[y]={leaders:[],roles:{}};const e=s.yrs[y];
+ if(!e.leaders.includes(pid))e.leaders.push(pid);e.roles[pid]=e.roles[pid]||cargo||'Membro';socMirror(s)}
+function batchSave(f){
+ const g=n=>f.elements[n]?f.elements[n].value.trim():'',rows=[...f.querySelectorAll('#bRows .bt')].map(r=>{const q=n=>r.querySelector('[name='+n+']').value.trim();return{n:q('b_n'),c:q('b_c'),w:q('b_w'),s:q('b_s'),k:q('b_k'),y:q('b_y'),f:r.dataset.foto||''}}).filter(r=>r.n);
+ if(!rows.length){toast('Escreva ao menos um nome.');return}
+ const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
+ let chId=g('b_ch'),ch=null;
+ if(chId==='__new'){const nm=g('b_cn');if(!nm){toast('Escreva o nome da igreja nova.');return}
+  ch=S.churches.find(x=>nrmG(x.name)===nrmG(nm))||null;
+  if(!ch){ch={id:'c'+uid(),name:nm,city:g('b_cc'),state:g('b_cu'),pais:'Brasil',societies:[],tipos:[],fotos:[],fase:first,userStatus:us};S.churches.push(ch)}chId=ch.id}
+ else ch=chId?chById(chId):null;
+ let fase=g('b_fase'),tipos=[...f.querySelectorAll('input[name=b_t]:checked')].map(x=>x.value);
+ const parc=fase==='__parc';if(parc){fase=first;if(!tipos.length){toast('Marque ao menos um tipo de parceria (ou escolha outra fase).');return}}else tipos=[];
+ const k0=g('b_k0'),y0=g('b_y0');let novos=0,lig=0;
+ rows.forEach(r=>{
+  let p=S.contacts.find(x=>nrmG(x.nome)===nrmG(r.n)&&(!ch||!x.igrejaId||x.igrejaId===ch.id));
+  if(p){lig++;if(ch&&!p.igrejaId)p.igrejaId=ch.id}
+  else{p={id:'p'+uid(),nome:r.n,fotos:[],groups:[],notas:'',igrejaId:ch?ch.id:'',fase,tipos:tipos.slice(),userStatus:us,pais:'Brasil'};if(tipos.length)p.parceiroDesde=TODAY;S.contacts.push(p);novos++}
+  if(r.f){(p.fotos=p.fotos||[]).push(r.f)}
+  if(r.w){const t=Array.isArray(p.tels)?p.tels:telsOf(p,false);if(!t.some(x=>digits(x.n)===digits(r.w)))t.push({id:uid(),l:t.length?'WhatsApp':'Telefone / WhatsApp',n:r.w});p.tels=t;telsPost(p,false)}
+  if(r.c){p.conjuge=r.c;try{spouseSync(p)}catch(e){}}
+  if(ch&&r.s)socAddMember(ch,r.s,p.id,r.k||k0||'Membro',r.y||y0);
+  try{syncDates(p)}catch(e){}});
+ closeM();U.view='contatos';U.sub.contatos=ch?'igrejas':'pessoas';if(ch){U.chid=ch.id;U.ctab='resumo'}commit();
+ toast(novos+' pessoa(s) cadastrada(s)'+(lig?' · '+lig+' já existia(m) e foi(ram) ligada(s)':'')+'.')}
+/* Ctrl+V com o cursor numa linha do lote cola a foto na linha */
+document.addEventListener('paste',e=>{const row=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#bfrm .bt');if(!row)return;
+ const fs=[...((e.clipboardData&&e.clipboardData.files)||[])].filter(f=>f.type&&f.type.startsWith('image/'));if(!fs.length)return;
+ e.preventDefault();e.stopImmediatePropagation();shrink(fs[0],u=>bPhoto(row,u))},true);
+
+/* ---------- item 3 · ajustar posição e zoom da foto ---------- */
+function fotoAdjOpen(id,i){const e=cById(id);if(!e||!(e.fotos||[])[i])return;
+ const src=((e.fotoOr||[])[i])||e.fotos[i],V=280,im=new Image();
+ im.onload=()=>{const m=$('#modal');
+  m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet" id="fadj"><div class="sh-h"><b>Ajustar foto</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
+  <div style="display:flex;justify-content:center"><div id="fjv" style="width:${V}px;height:${V}px;border-radius:50%;overflow:hidden;border:3px solid var(--pri,#2f7d5b);touch-action:none;cursor:grab;background:#eee"><canvas id="fjc" width="${V}" height="${V}" style="display:block"></canvas></div></div>
+  <div class="row" style="justify-content:center;gap:10px;margin:12px 0"><span class="sml mut">Zoom</span><input id="fjz" type="range" min="1" max="4" step="0.01" value="1" style="width:220px"></div>
+  <div class="sml mut" style="text-align:center">Arraste a foto para posicionar o rosto no centro. No computador, a roda do mouse também dá zoom.</div>
+  <div class="sh-f"><button type="button" class="btn ghost" id="fjr">Restaurar</button><span class="sp"></span><button type="button" class="btn ghost" data-a="closeM">Pular</button><button type="button" class="btn" id="fjs">Salvar ajuste</button></div></div>`;
+  m.classList.add('on');
+  const cv=$('#fjc'),cx=cv.getContext('2d'),base=Math.max(V/im.width,V/im.height);let z=1,ox=0,oy=0;
+  const clamp=()=>{const w=im.width*base*z,h=im.height*base*z;ox=Math.min(0,Math.max(V-w,ox));oy=Math.min(0,Math.max(V-h,oy))};
+  const draw=()=>{clamp();cx.clearRect(0,0,V,V);cx.drawImage(im,ox,oy,im.width*base*z,im.height*base*z)};
+  const center=()=>{ox=(V-im.width*base*z)/2;oy=(V-im.height*base*z)/2};
+  const setZ=nz=>{const cxm=V/2,cym=V/2,k=nz/z;ox=cxm-(cxm-ox)*k;oy=cym-(cym-oy)*k;z=nz;$('#fjz').value=z;draw()};
+  center();draw();
+  $('#fjz').oninput=ev=>setZ(+ev.target.value);
+  let drag=null;const v=$('#fjv');
+  v.onpointerdown=ev=>{drag={x:ev.clientX,y:ev.clientY,ox,oy};v.setPointerCapture(ev.pointerId);v.style.cursor='grabbing'};
+  v.onpointermove=ev=>{if(!drag)return;ox=drag.ox+(ev.clientX-drag.x);oy=drag.oy+(ev.clientY-drag.y);draw()};
+  v.onpointerup=()=>{drag=null;v.style.cursor='grab'};
+  v.onwheel=ev=>{ev.preventDefault();setZ(Math.min(4,Math.max(1,z*(ev.deltaY<0?1.08:.93))))};
+  $('#fjr').onclick=()=>{z=1;$('#fjz').value=1;center();draw()};
+  $('#fjs').onclick=()=>{const o=document.createElement('canvas');o.width=o.height=480;const k=480/V;o.getContext('2d').drawImage(im,ox*k,oy*k,im.width*base*z*k,im.height*base*z*k);
+   const u=o.toDataURL('image/jpeg',.88);e.fotoOr=e.fotoOr||[];if(!e.fotoOr[i])e.fotoOr[i]=e.fotos[i];e.fotos[i]=u;commit();closeM();toast('Foto ajustada.')}};
+ im.src=src}
+Object.assign(A,{fotoAdj(d){fotoAdjOpen(d.id,+d.i)}});
+/* botão "Ajustar" em cada foto da aba Fotos + manter fotoOr alinhado */
+function tFotos(c){return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Fotos</h3><div class="row" style="gap:6px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} Tirar ou escolher foto<input type="file" accept="image/*" capture="environment" hidden data-c="photo" data-id="${c.id}"></label>${btn('pasteImg',ic('edit')+' Colar imagem','','soft sm')}</div></div>
+ <div class="sml mut" style="margin-bottom:10px">A primeira foto vira o retrato. Use "Ajustar" para mover e dar zoom até o rosto ficar no centro. No celular, o botão abre a câmera ou a galeria.</div>
+ <div class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${(c.fotos||[]).map((p,i)=>`<div style="position:relative"><img src="${p}" alt="Foto ${i+1}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px">${i?`<button class="btn sm soft" style="position:absolute;left:6px;bottom:6px" data-a="mainPhoto" data-id="${c.id}" data-i="${i}">Principal</button>`:'<span class="chip" style="position:absolute;left:6px;bottom:8px;--c:var(--sun)">Principal</span>'}<button class="btn sm soft" style="position:absolute;right:6px;bottom:6px" data-a="fotoAdj" data-id="${c.id}" data-i="${i}">Ajustar</button><button class="ib sm" style="position:absolute;right:6px;top:6px" data-a="delPhoto" data-id="${c.id}" data-i="${i}" aria-label="Remover">${ic('x')}</button></div>`).join('')||empty('Sem fotos.')}</div>`}
+Object.assign(A,{
+ mainPhoto(d){const c=cById(d.id),i=+d.i,p=c.fotos.splice(i,1)[0];c.fotos.unshift(p);if(c.fotoOr){const o=c.fotoOr.splice(i,1)[0];c.fotoOr.unshift(o)}commit()},
+ delPhoto(d){const c=cById(d.id),i=+d.i;c.fotos.splice(i,1);if(c.fotoOr)c.fotoOr.splice(i,1);commit()}});
+{const _ph=C.photo;C.photo=function(el){const f=el.files[0];if(!f)return;const e=cById(el.dataset.id);if(!e)return;shrink(f,u=>{(e.fotos=e.fotos||[]).push(u);commit();if(e.fotos.length===1)setTimeout(()=>fotoAdjOpen(e.id,0),250)})}}
+function addPhotoTo(e,u){if(e){(e.fotos=e.fotos||[]).push(u);commit();toast('Foto colada em '+(e.nome||e.name)+'.');if(e.fotos.length===1)setTimeout(()=>fotoAdjOpen(e.id,0),300)}}
+
+/* ---------- item 5 · períodos por pessoa (coletivo, mandato individual, sem término) ---------- */
+const PT_L={ano:'Coletivo (por ano)',ind:'Mandato individual',perm:'Sem término'};
+const yOpt=(sel,blank,wide)=>{const ex=[];if(wide)for(let y=CY()-9;y>=1950;y--)ex.push(y);return (blank?`<option value="">${blank}</option>`:'')+yearOpts(sel||0,ex)};
+function perField(t,r){r=r||{};
+ if(t==='ano')return `<select name="py" aria-label="Ano">${yOpt(r.y||CY())}</select>`;
+ if(t==='ind')return `<select name="pi" aria-label="Início">${yOpt(r.ini||CY(),'',1)}</select><small>até</small><select name="pe" aria-label="Fim">${yOpt(r.fim||0,'em andamento',1)}</select>`;
+ return `<small>desde</small><select name="pd" aria-label="Desde">${yOpt(r.desde||0,'—',1)}</select>`}
+function perPeople(chId,sel){const a=S.contacts.slice().sort((x,y)=>x.nome.localeCompare(y.nome,'pt',{sensitivity:'base'})),mine=a.filter(c=>c.igrejaId===chId),oth=a.filter(c=>c.igrejaId!==chId);
+ return '<option value="">— pessoa —</option>'+(mine.length?`<optgroup label="Desta igreja">${mine.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.nome)}</option>`).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="Outras">${oth.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.nome)}</option>`).join('')}</optgroup>`:'')}
+function perRow(chId,r){r=r||{};const t=r.tipo||'ind';return `<div class="perr" data-id="${r.id||uid()}"><select name="pp">${perPeople(chId,r.pid)}</select><input name="pc" list="dlCargos" placeholder="Cargo" value="${esc(r.cargo||'')}"><select name="pt">${Object.keys(PT_L).map(k=>`<option value="${k}"${k===t?' selected':''}>${PT_L[k]}</option>`).join('')}</select><span class="pf">${perField(t,r)}</span><button type="button" class="ib sm" data-a="perDel" aria-label="Tirar">${ic('trash')}</button></div>`}
+function readPer(frm){return [...frm.querySelectorAll('#perBox .perr')].map(r=>{const q=n=>{const x=r.querySelector('[name='+n+']');return x?x.value:''};const t=q('pt');
+ return{id:r.dataset.id,pid:q('pp'),cargo:q('pc').trim(),tipo:t,y:+q('py')||0,ini:+q('pi')||0,fim:+q('pe')||0,desde:+q('pd')||0}}).filter(r=>r.pid)}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='pt'&&t.closest('.perr')){const r=t.closest('.perr');r.querySelector('.pf').innerHTML=perField(t.value,{})}});
+Object.assign(A,{
+ perAdd(){const box=$('#perBox');if(box)box.insertAdjacentHTML('beforeend',perRow(U.sfCtx.chId,{tipo:'ind'}))},
+ perDel(d,e){e.target.closest('.perr').remove()},
+ socMove(d){const ch=chById(d.id);if(!ch)return;const a=ch.societies,i=a.findIndex(x=>x.id===d.s),j=i+(+d.d);if(i<0||j<0||j>=a.length)return;const t=a[i];a.splice(i,1);a.splice(j,0,t);commit()}});
+/* arrastar para reordenar sociedades (alça ⠿) */
+document.addEventListener('dragstart',e=>{const h=e.target.closest&&e.target.closest('.dgs');if(!h)return;const c=h.closest('.soc');U.socDrag={ch:c.dataset.ch,s:c.dataset.s};e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',c.dataset.s);e.dataTransfer.setDragImage(c,12,12)}catch(x){}});
+document.addEventListener('dragover',e=>{if(!U.socDrag)return;const c=e.target.closest&&e.target.closest('.soc');if(c&&c.dataset.ch===U.socDrag.ch){e.preventDefault();document.querySelectorAll('.soc.dgo').forEach(x=>x.classList.remove('dgo'));c.classList.add('dgo')}});
+document.addEventListener('drop',e=>{if(!U.socDrag)return;const c=e.target.closest&&e.target.closest('.soc');document.querySelectorAll('.soc.dgo').forEach(x=>x.classList.remove('dgo'));if(!c||c.dataset.ch!==U.socDrag.ch){U.socDrag=null;return}e.preventDefault();
+ const ch=chById(U.socDrag.ch),a=ch.societies,i=a.findIndex(x=>x.id===U.socDrag.s),j=a.findIndex(x=>x.id===c.dataset.s);U.socDrag=null;if(i<0||j<0||i===j)return;const t=a[i];a.splice(i,1);a.splice(j,0,t);commit()});
+document.addEventListener('dragend',()=>{U.socDrag=null;document.querySelectorAll('.soc.dgo').forEach(x=>x.classList.remove('dgo'))});
+function perCurr(r){if(r.tipo==='perm')return true;return !r.fim||r.fim>=CY()}
+function perTxt(r){if(r.tipo==='perm')return r.desde?'Sem término · desde '+r.desde:'Sem término';return 'Mandato '+(r.ini||'?')+' – '+(r.fim||'em andamento')}
+function socCard(ch,s){
+ const y=socYr(ch.id,s.id),e=socY(s,y),ls=e.leaders.filter(l=>cById(l));
+ const nav=yrNav('socYr','data-id="'+ch.id+'" data-s="'+s.id+'"').replace('@@',y);
+ const i=ch.societies.indexOf(s),n=ch.societies.length;
+ const per=(s.per||[]).filter(r=>cById(r.pid));
+ const perHtml=per.length?`<div style="margin:8px 0"><div class="sml mut" style="font-weight:800">Mandatos individuais e sem término</div>${per.map(r=>{const p=cById(r.pid);return `<div class="perl"><div class="row clk" data-a="selP" data-id="${p.id}" style="gap:8px;flex-wrap:nowrap;cursor:pointer">${avatar(p)}<span class="nm">${esc(p.nome)}</span></div><span>${esc(r.cargo||'Membro')}</span><span class="pr">${esc(perTxt(r))}</span>${perCurr(r)?chip('em exercício','var(--mint)'):chip('encerrado','var(--rose)')}</div>`}).join('')}</div>`:'';
+ return `<div class="soc" data-ch="${ch.id}" data-s="${s.id}"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="row" style="gap:6px;flex-wrap:nowrap"><span class="dgs" draggable="true" title="Arraste para mudar a ordem">⠿</span><b>${esc(s.name)}</b></span><span class="row" style="gap:4px;flex-wrap:nowrap"><span class="socmv"><button type="button" class="ib sm" data-a="socMove" data-id="${ch.id}" data-s="${s.id}" data-d="-1" aria-label="Subir"${i<=0?' disabled':''}>▲</button><button type="button" class="ib sm" data-a="socMove" data-id="${ch.id}" data-s="${s.id}" data-d="1" aria-label="Descer"${i>=n-1?' disabled':''}>▼</button></span>${nav}${ibtn('editSociety','edit','data-id="'+ch.id+'" data-s="'+s.id+'"','Editar sociedade')}</span></div>${ls.length?`<table class="tbl" style="margin:6px 0"><thead><tr><th>Nome</th><th>Cargo</th></tr></thead><tbody>${ls.map(l=>`<tr><td><div class="row clk" data-a="selP" data-id="${l}" style="gap:8px;flex-wrap:nowrap;cursor:pointer">${avatar(cById(l))}<span style="font-weight:800;text-decoration:underline">${esc(cById(l).nome)}</span></div></td><td>${(cargosOf(e.roles[l]).length?cargosOf(e.roles[l]):['']).map(c=>{const k=c?socSince(s,l,c,y):y;return `<div>${esc(c)}${k<y?`<small class="since">Desde ${k}</small>`:''}</div>`}).join('')}</td></tr>`).join('')}</tbody></table>`:`<div class="mut sml" style="margin:8px 0">Sem responsável em ${y}.</div>`}${perHtml}${btn('newLeader','+ Novo responsável','data-id="'+ch.id+'" data-s="'+s.id+'"','ghost sm')}</div>`}
+
+/* ================= ATUALIZAÇÃO 16 — parte 4 ================= */
+/* --- fusos horários --- */
+const TZ3D={tz:'Asia/Kuala_Lumpur',ab:'MY',nm:'Malásia'};
+const TZPRE=[['Asia/Kuala_Lumpur','MY','Malásia'],['Asia/Kolkata','IN','Índia'],['Asia/Karachi','PK','Paquistão'],['America/Sao_Paulo','BR','Brasil (Brasília)'],['Europe/Lisbon','PT','Portugal'],['America/Havana','CU','Cuba'],['America/New_York','NY','EUA Leste'],['Europe/London','UK','Londres'],['Asia/Dubai','AE','Dubai']];
+function tz3(){return Object.assign({},TZ3D,(S.settings&&S.settings.tz3)||{})}
+function tzList(){return [{tz:'America/Sao_Paulo',ab:'BR'},{tz:'UTC',ab:'GMT'},tz3()]}
+const tzFmt=(d,tz)=>new Intl.DateTimeFormat('pt-BR',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d);
+const tzDay=(d,tz)=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+function tzAll(date,hm){
+ const p=hm.split(':'),q=date.split('-'),d=new Date(+q[0],+q[1]-1,+q[2],+p[0],+p[1]);
+ return tzList().map(z=>{let t='--:--',diff=0;try{t=tzFmt(d,z.tz);diff=Math.round((new Date(tzDay(d,z.tz)+'T12:00:00Z')-new Date(date+'T12:00:00Z'))/864e5)}catch(e){}return{ab:z.ab,t,diff}})}
+const tzSup=x=>x.diff?`<sup>${x.diff>0?'+':'−'}${Math.abs(x.diff)}</sup>`:'';
+function dragPop(s,t){
+ let p=s.pop;if(!p){p=document.createElement('div');p.className='tzpop';document.body.appendChild(p);s.pop=p}
+ p.innerHTML=tzAll(t.date,hhmm(t.m)).map(x=>`<div><b>${x.ab}</b> ${x.t}${tzSup(x)}</div>`).join('')+`<div class="tzd">${fdm(t.date)}</div>`;
+ const g=s.ghost.getBoundingClientRect(),h=p.offsetHeight||80,w=p.offsetWidth||110;
+ let top=g.top-h-8;if(top<4)top=g.bottom+8;
+ p.style.left=Math.max(4,Math.min(innerWidth-w-4,g.left))+'px';p.style.top=top+'px'}
+{const _w=window.vConfigGeral;if(typeof _w==='function')window.vConfigGeral=function(){
+ const h=_w(),z3=tz3(),pre=TZPRE.find(x=>x[0]===z3.tz);
+ const card=`<div class="card"><h3>${ic('clock')} Fusos horários do calendário</h3><div class="sml mut" style="margin:4px 0 8px">O calendário mostra 3 colunas de horas à esquerda: <b>Brasil (Brasília)</b>, <b>GMT</b> e a terceira, que você escolhe aqui. Os horários dos compromissos continuam guardados como sempre; as colunas só convertem.</div><div class="row"><select data-c="tz3sel" style="max-width:260px">${TZPRE.map(x=>`<option value="${x[0]}"${z3.tz===x[0]?' selected':''}>${x[2]} (${x[1]})</option>`).join('')}${pre?'':`<option value="${esc(z3.tz)}" selected>${esc(z3.nm||z3.tz)} (${esc(z3.ab)})</option>`}<option value="__o">Outro fuso…</option></select></div></div>`;
+ return h.replace('<div class="stack">','<div class="stack">'+card)}}
+Object.assign(C,{tz3sel(el){
+ const v=el.value;if(v==='__o'){openForm({title:'Outro fuso horário',vals:{tz:'',ab:'',nm:''},defs:[{k:'nm',label:'Nome (ex.: Japão)',type:'text'},{k:'ab',label:'Sigla curta (2 a 3 letras)',type:'text'},{k:'tz',label:'Fuso (nome oficial, ex.: Asia/Tokyo)',type:'text',full:1}],save:o=>{try{new Intl.DateTimeFormat('pt-BR',{timeZone:o.tz.trim()})}catch(e){toast('Fuso não reconhecido. Use o formato Região/Cidade, ex.: Asia/Tokyo.');return}
+   S.settings.tz3={tz:o.tz.trim(),ab:(o.ab||'').trim().toUpperCase().slice(0,3)||'EXT',nm:o.nm.trim()||o.tz.trim()};commit()}});render();return}
+ const p=TZPRE.find(x=>x[0]===v);if(p){S.settings.tz3={tz:p[0],ab:p[1],nm:p[2]};commit()}}});
+
+/* --- Início: atalhos e links --- */
+Object.assign(A,{
+ homeChurches(){U.view='contatos';U.sub.contatos='igrejas';U.chid=null;U.q='';render();scrollTo(0,0)},
+ goTarefasHoje(){U.view='agenda';U.sub.agenda='tarefas';const hd=U.hd||TODAY;if(hd===TODAY){U.tf='hoje';U.tdate=''}else{U.tf='todas';U.tdate=hd}U.tt='';U.tp='';render();scrollTo(0,0)},
+ goHistorico(){U.view='agenda';U.sub.agenda='historico';render();scrollTo(0,0)}});
+
+/* --- tarefa concluída: início e término reais --- */
+const durTxt=m=>{const a=Math.abs(m),h=Math.floor(a/60),r=a%60;return h&&r?h+'h'+z(r):h?h+'h':r+' min'};
+function realInfo(t,ini,fim){
+ const pl=+t.dur||durOf(t.type),a=tmin(ini),b=tmin(fim);
+ let s=`<b>Planejado:</b> ${esc(t.time||'—')} · ${durTxt(pl)}`;
+ if(a!==null&&b!==null){const re=((b-a)%1440+1440)%1440,df=re-pl;s+=`<br><b>Real:</b> ${esc(ini)}–${esc(fim)} · ${durTxt(re)} · ${df===0?'exatamente no tempo':(df>0?'+':'−')+durTxt(df)+(df>0?' a mais':' a menos')}`}
+ else s+='<br><span class="mut">Preencha início e término para comparar.</span>';
+ return s}
+function finishTask(t,v){
+ t.done=true;t.doneDate=v.date;t.doneTime=v.time||'';if(v.ini)t.realIni=v.ini;else delete t.realIni;if(v.fim)t.realFim=v.fim;else delete t.realFim;
+ if(t.contactId)S.history.push({id:uid(),contactId:t.contactId,date:v.date,time:v.time||'',type:t.type,purpose:t.purpose||'',by:t.resp||me(),desc:(v.narr&&v.narr.trim())?v.narr:(t.desc||''),result:'Concluído',fromTask:t.id,modo:modoByType(t.type),presencial:modoByType(t.type)==='presencial',realIni:v.ini||'',realFim:v.fim||''});
+ if(t.rec){const n=new Date(t.date+'T12:00');t.rec==='Semanal'?n.setDate(n.getDate()+7):t.rec==='Mensal'?n.setMonth(n.getMonth()+1):n.setFullYear(n.getFullYear()+1);S.tasks.push({...t,id:uid(),done:false,doneDate:undefined,doneTime:undefined,realIni:undefined,realFim:undefined,date:iso(n)});toast('Próxima repetição agendada.')}
+ commit();if(!t.rec)toast(t.contactId?'Concluída e registrada no histórico.':'Concluída.')}
+function taskDoneDlg(t){
+ const now=new Date(),nowS=z(now.getHours())+':'+z(now.getMinutes()),dt=t.date<=TODAY?t.date:TODAY;
+ const endPl=tmin(t.time)!==null?hhmm((tmin(t.time)+(+t.dur||durOf(t.type)))%1440):'';
+ U.tdCur=t.id;
+ openForm({title:'Concluir tarefa',saveLabel:'Concluído',vals:{date:dt,ini:t.time||'',fim:dt===TODAY?nowS:endPl,narr:''},
+  defs:[{k:'date',label:'Data em que foi feito (obrigatória)',type:'date'},{k:'ini',label:'Início real',type:'time'},{k:'fim',label:'Término real',type:'time'},{k:'narr',label:'Texto do encontro (opcional, sem limite: cole aqui a conversa ou o relato)',type:'textarea',full:1,rows:10}],
+  extra:`<div class="note" id="tdInfo" style="margin-top:8px"></div><div class="row" style="margin-top:8px">${btn('tdNoTime','Concluir sem horário','','ghost sm')}</div>`,
+  save:v=>{if(!v.date){toast('A data é obrigatória.');setTimeout(()=>taskDoneDlg(t),150);return}
+   v.time=v.fim||'';finishTask(t,v)}});
+ setTimeout(tdRefresh,0)}
+function tdRefresh(){const f=$('#frm'),b=$('#tdInfo');if(!f||!b||!U.tdCur)return;const t=S.tasks.find(x=>x.id===U.tdCur);if(!t)return;b.innerHTML=realInfo(t,f.elements.f_ini.value,f.elements.f_fim.value)}
+document.addEventListener('input',e=>{if($('#tdInfo')&&e.target.closest&&e.target.closest('#frm'))tdRefresh()});
+Object.assign(A,{
+ toggleTask(d){const t=S.tasks.find(x=>x.id===d.id);if(!t)return;
+  if(t.done){t.done=false;delete t.doneDate;delete t.doneTime;delete t.realIni;delete t.realFim;S.history=S.history.filter(h=>h.fromTask!==t.id);commit();toast('Desmarcada.');return}
+  taskDoneDlg(t)},
+ tdNoTime(){const f=$('#frm'),t=S.tasks.find(x=>x.id===U.tdCur);if(!f||!t)return;const dt=f.elements.f_date.value;if(!dt){toast('A data é obrigatória.');return}
+  const narr=f.elements.f_narr.value;closeM();finishTask(t,{date:dt,time:'',ini:'',fim:'',narr})},
+ tdEdit(d){const t=S.tasks.find(x=>x.id===d.id);if(!t)return;U.tdCur=t.id;
+  openForm({title:'Horário real da tarefa',saveLabel:'Salvar',vals:{date:t.doneDate||t.date,ini:t.realIni||t.time||'',fim:t.realFim||t.doneTime||''},
+   defs:[{k:'date',label:'Data',type:'date'},{k:'ini',label:'Início real',type:'time'},{k:'fim',label:'Término real',type:'time'}],
+   extra:'<div class="note" id="tdInfo" style="margin-top:8px"></div>',
+   save:v=>{t.doneDate=v.date||t.doneDate;t.doneTime=v.fim||'';if(v.ini)t.realIni=v.ini;else delete t.realIni;if(v.fim)t.realFim=v.fim;else delete t.realFim;
+    S.history.filter(h=>h.fromTask===t.id).forEach(h=>{h.date=t.doneDate;h.time=t.doneTime;h.realIni=v.ini||'';h.realFim=v.fim||''});commit()}});setTimeout(tdRefresh,0)}});
+{const _td=window.taskDetail;window.taskDetail=function(t){let h=_td(t);
+ let ex='';if(t.done)ex+=`<div class="sml" style="margin-top:8px">${realInfo(t,t.realIni||'',t.realFim||'')}</div><div class="row" style="margin-top:6px">${btn('tdEdit',(t.realIni||t.realFim)?'Editar horário real':'Registrar horário real','data-id="'+t.id+'"','soft sm')}</div>`;
+ ex+=anxChips(t);return h.endsWith('</div>')?h.slice(0,-6)+ex+'</div>':h+ex}}
+{const _hb=window.histBody;if(typeof _hb==='function')window.histBody=function(h){let x=_hb(h);const ex=((h.realIni||h.realFim)?`<div class="sml mut" style="margin-top:6px">Horário real: ${esc(h.realIni||'—')}–${esc(h.realFim||'—')}</div>`:'')+anxChips(h);return x+ex}}
+
+/* --- anexos (Histórico e Tarefa) --- */
+const ANX_MAX=5*1024*1024,ANX_CH=900000,ANX_T=['Registrar histórico','Editar registro','Nova tarefa','Editar tarefa'];
+function anxPut(id,url){const n=Math.ceil(url.length/ANX_CH);for(let i=0;i<n;i++)S.anexos.push({id:id+'~'+i,aid:id,i,d:url.slice(i*ANX_CH,(i+1)*ANX_CH),t:Date.now()});return n}
+function anxGet(a){const ch=(S.anexos||[]).filter(x=>x.aid===a.id).sort((p,q)=>p.i-q.i);if(!ch.length||(a.n&&ch.length<a.n))return null;return ch.map(x=>x.d).join('')}
+const anxDrop=id=>{S.anexos=(S.anexos||[]).filter(x=>x.aid!==id)};
+function anxGC(){if(!S.anexos||!S.anexos.length)return;const used=new Set();[...S.history,...S.tasks].forEach(r=>(r.att||[]).forEach(a=>used.add(a.id)));const lim=Date.now()-2*864e5;S.anexos=S.anexos.filter(x=>used.has(x.aid)||(x.t||0)>lim)}
+function anxFind(id){if(U.anx){const a=U.anx.list.find(x=>x.id===id);if(a)return a}for(const r of [...S.history,...S.tasks]){const a=(r.att||[]).find(x=>x.id===id);if(a)return a}return null}
+function anxUrl(a){return(U.anx&&U.anx.data[a.id])||anxGet(a)}
+function u2b(url){const i=url.indexOf(','),h=url.slice(0,i),b=atob(url.slice(i+1)),u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return new Blob([u],{type:(h.match(/:(.*?)[;,]/)||[])[1]||'application/octet-stream'})}
+const kbTxt=n=>n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';
+function anxIcon(t){return /^image\//.test(t||'')?'🖼':/pdf/.test(t||'')?'📄':'📎'}
+function anxChips(r){const L=(r&&r.att)||[];if(!L.length)return'';return `<div class="anxc"><small class="mut">Anexos</small><div class="row">${L.map(a=>`<span class="anxch"><button type="button" class="anxv" data-a="anxView" data-id="${a.id}" title="Abrir">${anxIcon(a.type)} ${esc(a.name)}</button><small class="mut">${kbTxt(a.size||0)}</small><button type="button" class="anxd" data-a="anxDl" data-id="${a.id}" title="Baixar" aria-label="Baixar">⤓</button></span>`).join('')}</div></div>`}
+function anxHtml(){const L=(U.anx&&U.anx.list)||[];return L.length?L.map(a=>`<div class="anxi"><span>${anxIcon(a.type)}</span><input class="anxn" data-id="${a.id}" value="${esc(a.name)}" aria-label="Nome do arquivo"><small class="mut">${kbTxt(a.size||0)}</small><button type="button" class="btn ghost sm" data-a="anxView" data-id="${a.id}">Ver</button><button type="button" class="btn ghost sm" data-a="anxDl" data-id="${a.id}">Baixar</button><button type="button" class="btn ghost sm" data-a="anxRep" data-id="${a.id}">Trocar</button><button type="button" class="ib sm" data-a="anxDel" data-id="${a.id}" aria-label="Excluir anexo">${ic('x')}</button></div>`).join(''):'<div class="sml mut">Nenhum anexo.</div>'}
+function anxPaint(){const b=$('#anxL');if(b)b.innerHTML=anxHtml()}
+FT.anx=(d,val)=>`<div class="fld full" id="anxBox"><label>Anexos <span class="mut sml">(até 5 MB cada · ficam só no cofre do app e na sincronia criptografada)</span></label><div class="anxz" id="anxZ">Arraste arquivos do computador para cá, cole uma imagem (Ctrl+V) ou use os botões.</div><div class="row" style="margin:6px 0"><button type="button" class="btn soft sm" data-a="anxPick">${ic('plus')} Anexar arquivo</button><button type="button" class="btn soft sm" data-a="anxPaste">Colar da área de transferência</button><input type="file" id="anxF" multiple hidden></div><div id="anxL">${anxHtml()}</div></div>`;
+FRD.anx=(frm,d)=>{const x=U.anx;if(!x)return[];if(!S.anexos)S.anexos=[];
+ const out=x.list.map(a=>{const m={id:a.id,name:(a.name||'anexo').trim()||'anexo',type:a.type||'',size:a.size||0,n:a.n||0};if(x.data[a.id]){m.n=anxPut(a.id,x.data[a.id]);delete x.data[a.id]}return m});
+ const ids=new Set(out.map(a=>a.id));x.orig.forEach(id=>{if(!ids.has(id))anxDrop(id)});x.orig=out.map(a=>a.id);x.list=out.map(a=>({...a}));return out};
+{const _of=window.openForm;window.openForm=function(o){
+ if(o&&ANX_T.includes(o.title)&&!(o.defs||[]).some(d=>d.type==='anx')){o.defs=o.defs.concat([{k:'att',type:'anx',full:1,label:'Anexos'}]);const at=(o.vals&&o.vals.att)||[];U.anx={list:at.map(a=>({...a})),orig:at.map(a=>a.id),data:{},rep:null}}
+ return _of(o)}}
+function anxShrink(f,cb){
+ const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const M=1600,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL('image/jpeg',.82))};
+ im.onerror=()=>{URL.revokeObjectURL(u);cb(null)};im.src=u}
+function anxOne(f){
+ if(!U.anx||!$('#anxBox'))return;
+ let name=f.name||'anexo';if(/^image\.(png|jpe?g)$/i.test(name)){const n=new Date();name='Imagem colada '+z(n.getHours())+'-'+z(n.getMinutes())+'-'+z(n.getSeconds())+(/png/i.test(name)?'.png':'.jpg')}
+ const add=(url,nm,type,sz)=>{
+  if(!url){toast('Não consegui ler “'+nm+'”.');return}
+  if(sz>ANX_MAX){toast('“'+nm+'” passa de 5 MB. Reduza o arquivo e tente de novo.');return}
+  if(!U.anx||!$('#anxBox'))return;
+  const id='a'+uid();U.anx.data[id]=url;U.anx.list.push({id,name:nm,type,size:sz,n:0});
+  if(U.anx.rep){const o=U.anx.rep;U.anx.rep=null;U.anx.list=U.anx.list.filter(a=>a.id!==o);delete U.anx.data[o]}
+  anxPaint()};
+ const img=/^image\/(jpeg|png|webp|bmp)$/.test(f.type);
+ if(img&&f.size>350000){anxShrink(f,url=>add(url,name.replace(/\.\w+$/,'')+'.jpg','image/jpeg',url?Math.round(url.length*0.74):0));return}
+ if(f.size>ANX_MAX){toast('“'+name+'” passa de 5 MB. Reduza o arquivo e tente de novo.');return}
+ const r=new FileReader();r.onload=()=>add(r.result,name,f.type||'application/octet-stream',f.size);r.onerror=()=>toast('Não consegui ler “'+name+'”.');r.readAsDataURL(f)}
+const anxIngest=fs=>[...fs].forEach(anxOne);
+function anxDl(a){const url=anxUrl(a);if(!url){toast('O arquivo ainda não chegou neste aparelho. Aguarde a sincronia.');return}
+ const b=u2b(url),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download=a.name||'anexo';document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},1500)}
+function anxView(a){
+ const url=anxUrl(a);if(!url){toast('O arquivo ainda não chegou neste aparelho. Aguarde a sincronia.');return}
+ const old=$('#anxV');if(old){if(old.dataset.u)URL.revokeObjectURL(old.dataset.u);old.remove()}
+ const v=document.createElement('div');v.id='anxV';let body='',type=a.type||'';
+ const b=u2b(url),bu=URL.createObjectURL(b);v.dataset.u=bu;
+ if(/^image\//.test(type))body=`<img src="${bu}" alt="${esc(a.name)}">`;
+ else if(/pdf/.test(type)&&matchMedia('(hover:hover)').matches)body=`<iframe src="${bu}" title="${esc(a.name)}"></iframe>`;
+ else if(/^text\/|json|csv|xml/.test(type)||/\.(txt|md|csv|json|log)$/i.test(a.name||'')){body='<pre id="anxPre">…</pre>';b.text().then(t=>{const p=$('#anxPre');if(p)p.textContent=t})}
+ else body='<div class="anxno">Este tipo de arquivo não tem pré-visualização. Use “Baixar”.</div>';
+ v.innerHTML=`<div class="anxvh"><b>${esc(a.name)}</b><span class="sp"></span><button type="button" class="btn soft sm" data-a="anxDl" data-id="${a.id}">Baixar</button><button type="button" class="btn ghost sm" data-a="anxVx">Fechar</button></div><div class="anxvb">${body}</div>`;
+ document.body.appendChild(v)}
+Object.assign(A,{
+ anxPick(){U.anx&&(U.anx.rep=null);const f=$('#anxF');if(f)f.click()},
+ anxRep(d){if(!U.anx)return;U.anx.rep=d.id;const f=$('#anxF');if(f)f.click()},
+ anxDel(d){if(!U.anx)return;U.anx.list=U.anx.list.filter(a=>a.id!==d.id);delete U.anx.data[d.id];anxPaint()},
+ anxView(d){const a=anxFind(d.id);if(a)anxView(a)},
+ anxDl(d){const a=anxFind(d.id);if(a)anxDl(a)},
+ anxVx(){const v=$('#anxV');if(v){if(v.dataset.u)URL.revokeObjectURL(v.dataset.u);v.remove()}},
+ async anxPaste(){
+  try{const its=await navigator.clipboard.read();let got=0;
+   for(const it of its){const ty=it.types.find(t=>/^image\//.test(t));if(ty){const bl=await it.getType(ty);anxOne(new File([bl],'image.'+(ty.split('/')[1]||'png'),{type:ty}));got++}}
+   if(!got){const tx=await navigator.clipboard.readText();if(tx){const f=$('#frm'),e=f&&f.elements.f_desc;if(e){e.value=(e.value?e.value+'\n':'')+tx;toast('Texto colado na descrição.')}else toast('Nada para anexar na área de transferência.')}else toast('A área de transferência está vazia.')}}
+  catch(e){toast('O navegador não deixou ler a área de transferência. Clique no formulário e use Ctrl+V.')}}});
+document.addEventListener('change',e=>{
+ if(e.target.id==='anxF'){anxIngest(e.target.files);e.target.value='';return}
+ if(e.target.classList&&e.target.classList.contains('anxn')&&U.anx){const a=U.anx.list.find(x=>x.id===e.target.dataset.id);if(a)a.name=e.target.value.trim()||a.name}});
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('anxn')&&U.anx){const a=U.anx.list.find(x=>x.id===e.target.dataset.id);if(a)a.name=e.target.value}});
+document.addEventListener('paste',e=>{if(!$('#anxBox'))return;const fs=e.clipboardData&&e.clipboardData.files;if(fs&&fs.length){e.preventDefault();anxIngest(fs)}},true);
+['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{if(!$('#anxBox'))return;if(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files')){e.preventDefault();const z0=$('#anxZ');if(z0)z0.classList.add('on')}}));
+document.addEventListener('dragleave',e=>{const z0=$('#anxZ');if(z0&&(!e.relatedTarget||!e.relatedTarget.closest||!e.relatedTarget.closest('#modal')))z0.classList.remove('on')});
+document.addEventListener('drop',e=>{if(!$('#anxBox'))return;const z0=$('#anxZ');if(z0)z0.classList.remove('on');if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length){e.preventDefault();anxIngest(e.dataTransfer.files)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#anxV'))A.anxVx()});
+
+/* --- migração A16 --- */
+function migrateA16(){
+ if(!S.meta)S.meta={};if(!S.settings)S.settings={};
+ if(!S.anexos)S.anexos=[];
+ if(!S.settings.tz3)S.settings.tz3=Object.assign({},TZ3D);
+ if((S.meta.fv||0)<9){
+  const fam=S.fields&&S.fields.familia;
+  if(fam){const dead=['estadocivil','aniversariosdosfilhos','graudeparentescocomafamilia','pais','sogros','netos','sobrinhos','tiosprimoseoutrosparentes'];
+   S.fields.familia=fam.filter(f=>{const L=nrmG(f.label||'').replace(/[^a-z]/g,'');if(!dead.includes(L))return true;if(f.k==='pais')return false;return (S.contacts||[]).some(c=>{const v=c[f.k];return v&&String(v).trim()})})}
+  (S.churches||[]).forEach(ch=>(ch.societies||[]).forEach(s=>{if(!s.per)s.per=[]}));
+  S.meta.fv=9}
+ anxGC()}
+(function(){const st=document.createElement('style');st.textContent=`
+.shc{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:12px}
+.shb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:12px;cursor:pointer}
+.shb:hover{background:var(--soft,#f4f1fa)}.shb .ic{width:22px;height:22px}
+.gc-dh .tzh,.gc-tc .gc-h span.tz3{display:flex}
+.gc-dh .tzh{align-items:flex-end;padding-bottom:6px}
+.gc-dh .tzh em,.tz3 em{flex:1;font-style:normal;text-align:right;padding-right:3px;font-size:10px;color:var(--mut);font-weight:700}
+.gc-dh .tzh em{font-size:9px;letter-spacing:.3px}
+.gc-tc .gc-h span.tz3{left:0;right:0;padding:0;background:none}
+.tz3 em{background:#fff;font-weight:500;white-space:nowrap}
+.tz3 em sup{font-size:7px;color:#B24A62;margin-left:1px}
+@media(max-width:700px){.tz3 em,.gc-dh .tzh em{font-size:9px;padding-right:2px;letter-spacing:-.2px}}
+.tzpop{position:fixed;z-index:96;pointer-events:none;background:#2a2540;color:#fff;border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.tzpop b{display:inline-block;min-width:34px;opacity:.75}.tzpop sup{font-size:8px;color:#ffb3c4}.tzpop .tzd{opacity:.7;border-top:1px solid rgba(255,255,255,.25);margin-top:3px;padding-top:3px}
+.anxz{border:2px dashed var(--line);border-radius:12px;padding:12px;text-align:center;color:var(--mut);font-size:13px}.anxz.on{border-color:var(--pri);background:#f4f1fa;color:var(--ink)}
+.anxi{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}.anxi .anxn{flex:1;min-width:120px}
+.anxc{margin-top:10px}.anxch{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 8px;background:#fff}
+.anxch button{border:0;background:none;cursor:pointer;color:var(--ink);font-size:13px}
+#anxV{position:fixed;inset:0;z-index:140;background:rgba(20,16,35,.82);display:flex;flex-direction:column}
+#anxV .anxvh{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff}
+#anxV .anxvb{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:10px}
+#anxV img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}#anxV iframe{width:100%;height:100%;border:0;background:#fff}
+#anxV pre{background:#fff;padding:14px;border-radius:10px;max-width:900px;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:100%;overflow:auto}
+#anxV .anxno{background:#fff;padding:18px;border-radius:12px}`;document.head.appendChild(st)})();
