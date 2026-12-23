@@ -7,7 +7,7 @@ const addD=n=>{const d=new Date();d.setDate(d.getDate()+n);return iso(d)};
 const TODAY=iso(new Date());
 const uid=()=>Math.random().toString(36).slice(2,9);
 const R$=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const fd=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const fd=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+(y==='1604'?'':'/'+y)};
 const fdm=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -220,8 +220,8 @@ function F(d,val){
  if(d.type==='modo'){const pr=val==='presencial';return `<div class="fld full"><label>${esc(d.label)}</label><div class="row" style="gap:22px"><label class="chk"><input type="checkbox" name="f_mOnline"${pr?'':' checked'}> Online</label><label class="chk"><input type="checkbox" name="f_mPres"${pr?' checked':''}> Presencial</label></div></div>`}
  const n='f_'+d.k,v=val??'';let i;
  if(d.type==='select'&&d.k==='igrejaId'&&d.src==='churches')return churchCbx(d,val);
- if(d.type==='textarea')i=`<textarea name="${n}" rows="${d.rows||3}">${esc(v)}</textarea>`;
- else if(d.type==='select')i=`<select name="${n}"><option value=""></option>${optList(d).map(o=>`<option value="${esc(o.v)}"${o.v==v?' selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
+ if(d.type==='textarea')i=`<textarea name="${n}" rows="${d.rows||3}" data-rte="1">${esc(v)}</textarea>`;
+ else if(d.type==='select')i=`<select name="${n}"><option value=""></option>${(L=>v&&typeof v==='string'&&(d.opts||d.src==='taskTypes'||d.src==='purposes')&&d.k!=='socId'&&!L.some(o=>o.v==v)?L.concat([{v,l:v}]):L)(optList(d)).map(o=>`<option value="${esc(o.v)}"${o.v==v?' selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
  else if(d.type==='check')i=`<label class="chk"><input type="checkbox" name="${n}"${v?' checked':''}> Sim</label>`;
  else if(d.type==='multi'){const sel=Array.isArray(val)?val:[];const os=optList(d);i=os.length?`<div class="multi">${os.map(o=>`<label class="chk"><input type="checkbox" name="${n}" value="${esc(o.v)}"${sel.includes(o.v)?' checked':''}> ${esc(o.l)}</label>`).join('')}</div>`:'<span class="mut sml">Nenhum tipo cadastrado em Configurações.</span>'}
  else i=`<input type="${d.type||'text'}" name="${n}" value="${esc(v)}"${d.type==='number'?' step="any"':''}>`;
@@ -449,13 +449,13 @@ function tickWait(){const b=$('#enter'),m=$('#lmsg');if(!b)return;const left=Mat
 
 /* ============ casca ============ */
 const NAV=[['contatos','Contatos','users'],['agenda','Agenda','calendar'],null,['campanhas','Campanhas','flag'],['painel','Painel','chart']];
-const TITLES={inicio:'Início',contatos:'Contatos',agenda:'Agenda',campanhas:'Campanhas',painel:'Painel',config:'Configurações'};
+const TITLES={inicio:'Início',contatos:'Contatos',agenda:'Agenda',campanhas:'Campanhas',painel:'Painel',config:'Configurações',oracao:'Oração'};
 function render(){
  if(!U.auth||!S)return renderLogin();
  if(!S.frentes&&typeof migrateA13==='function'){if(!S.meta)S.meta={};if(!S.responsaveis)S.responsaveis=['Julio','Raquel'];migrateA13()}
  const keep=document.activeElement&&document.activeElement.id==='q'?document.activeElement.selectionStart:null;
  const lv=U.view+'|'+JSON.stringify(U.sub||{}),sy=(U._lv===lv)?window.scrollY:0;U._lv=lv;
- const V={inicio:vInicio,contatos:vContatos,agenda:vAgenda,campanhas:vCampanhas,painel:vPainel,config:vConfig}[U.view]();
+ const V={inicio:vInicio,contatos:vContatos,agenda:vAgenda,campanhas:vCampanhas,painel:vPainel,config:vConfig,oracao:window.vOracao}[U.view]();
  $('#app').innerHTML=`<header class="top"><button class="logo" data-a="go" data-v="inicio" aria-label="Início"><i>${ic('heart')}</i><span>Elo</span></button><span class="ttl">${TITLES[U.view]}</span><span class="sp"></span><button class="ib" data-a="go" data-v="config" title="Configurações" aria-label="Configurações">${ic('sliders')}</button><button class="ib" data-a="lock" title="Bloquear" aria-label="Bloquear">${ic('lock')}</button></header>
  <main class="main">${V}</main>
  <nav class="nav"><div class="brand"><div class="av" style="--c:var(--sage);width:36px;height:36px">${ic('heart')}</div>Elo</div>${navList().map(n=>n?`<button class="nb ${U.view===n[0]?'on':''}" data-a="go" data-v="${n[0]}">${ic(n[2])}<span>${n[1]}</span></button>`:`<div class="fabw"><button class="fab" data-a="plus" aria-label="Adicionar">${ic('plus')}<b class="fl">Adicionar</b></button><span>Adicionar</span></div>`).join('')}</nav>`;
@@ -537,10 +537,10 @@ function vContatos(){
  return seg([['pessoas','Pessoas'],['igrejas','Igrejas'],['grupos','Grupos'],['mapa','Mapa']],s)+({pessoas:vPessoas,igrejas:vIgrejas,grupos:vGrupos,mapa:vMapa}[s])()}
 function vPessoas(){
  const q=U.q.toLowerCase();
- const _sc=new Map();let list=S.contacts.filter(c=>{if(U.pf&&!inPhase(c,S.phases.find(p=>p.id===U.pf)||{}))return false;if(!q)return true;const v=fzScore(q,c.nome+' '+(c.conjuge||'')+' '+(chById(c.igrejaId)?.name||'')+' '+(c.cidade||''));_sc.set(c.id,v);return v>0}).sort((a,b)=>q?((_sc.get(b.id)-_sc.get(a.id))||a.nome.localeCompare(b.nome)):a.nome.localeCompare(b.nome));
+ const _sc=new Map();let list=S.contacts.filter(c=>{if(typeof pfOk==='function'?!pfOk(c):(U.pf&&!inPhase(c,S.phases.find(p=>p.id===U.pf)||{})))return false;if(!q)return true;const v=fzScore(q,c.nome+' '+(c.conjuge||'')+' '+(chById(c.igrejaId)?.name||'')+' '+(c.cidade||''));_sc.set(c.id,v);return v>0}).sort((a,b)=>q?((_sc.get(b.id)-_sc.get(a.id))||a.nome.localeCompare(b.nome)):a.nome.localeCompare(b.nome));
  const sel=U.cid&&S.contacts.find(c=>c.id===U.cid);
  return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="row" style="margin-bottom:8px"><div style="flex:1;position:relative"><input id="q" placeholder="Buscar nome, igreja, cidade" value="${esc(U.q)}"></div>${btn('newContact',ic('plus')+' Novo')}</div>
- <select data-c="pf" style="margin-bottom:6px"><option value="">Todas as fases</option>${S.phases.map(p=>`<option value="${p.id}"${U.pf===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
+ ${typeof pfSelect==='function'?pfSelect():''}
  <div class="sml mut" style="margin:6px 2px">${list.length} contato(s)</div>
  ${list.map(c=>`<div class="li clk ${U.cid===c.id?'sel':''}" data-a="selP" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}${c.conjuge?' & '+esc(c.conjuge):''}</b><span class="mut sml">${esc(chById(c.igrejaId)?.name||'Sem igreja')}</span></div><div style="text-align:right">${phChipS(c)}${pm(c)?`<div class="sml mut">${R$(pm(c))}/mês</div>`:''}</div></div>`).join('')||empty('Nenhum contato encontrado.')}</div>
  <div class="detail-pane">${sel?contactDetail(sel):`<div class="card empty">${ic('users')}<br>Escolha um contato na lista ou toque em “Novo”.</div>`}</div></div>`}
@@ -552,7 +552,7 @@ function contactDetail(c){
  <div class="row">${c.telefone?`<a class="ib" href="tel:${esc(c.telefone)}" title="Ligar" aria-label="Ligar">${ic('phone')}</a>`:''}${c.email?`<a class="ib" href="mailto:${esc(c.email)}" title="E-mail" aria-label="E-mail">${ic('mail')}</a>`:''}${btn('editContact',ic('edit')+' Editar','data-id="'+c.id+'"','soft')}</div></div>
  ${(c.parceiroDesde||c.proxPedidoData)?`<div class="note" style="margin-top:12px">Parceiro desde: ${fd(c.parceiroDesde||c.proxPedidoData)}</div>`:''}
  <div class="tabs" role="tablist">${TABS.map(t=>`<button class="${U.tab===t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
- ${({endereco:()=>fieldsView('endereco',c),parceria:()=>tParceria(c),tarefas:()=>tTarefas(c),historico:()=>tHistorico(c),grupos:()=>tGrupos(c),familia:()=>fieldsView('familia',c),notas:()=>tNotas(c),fotos:()=>tFotos(c)})[U.tab]()}</div>`}
+ ${({endereco:()=>fieldsView('endereco',c),parceria:()=>tParceria(c),tarefas:()=>tTarefas(c),historico:()=>tHistorico(c),grupos:()=>tGrupos(c),familia:()=>fieldsView('familia',c),notas:()=>tNotas(c),fotos:()=>tFotos(c),oracao:()=>tOracao(c)})[U.tab]()}</div>`}
 function fval(d,c){const v=c[d.k];if(d.type==='check')return v?'Sim':'Não';if(v===''||v==null)return '<span class="mut">—</span>';if(d.type==='date')return fd(v);if(d.money)return R$(v);if(d.type==='select'){const o=optList(d).find(x=>x.v==v);return esc(o?o.l:v)}return esc(v)}
 function fieldsView(tab,c){return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div><div class="kv">${S.fields[tab].filter(f=>f.vis).map(d=>`<div><small>${esc(d.label)}</small>${fval(d,c)}</div>`).join('')}</div>${tab==='familia'?famExtra(c):''}`}
 function famExtra(c){const ds=[['Aniversário',c.aniv],['Cônjuge',c.anivConjuge],['Casamento',c.anivCasamento]].filter(x=>x[1]);return ds.length?`<div class="row" style="margin-top:14px">${ds.map(d=>`<span class="chip" style="--c:var(--rose)">${ic('heart')} ${d[0]} ${fdm(d[1])}</span>`).join('')}</div>`:''}
@@ -576,7 +576,7 @@ function tGrupos(c){
  return `<div class="note blue" style="margin-bottom:12px">Grupos automáticos: ${esc(c.estado||ch?.state||'—')} › ${esc(c.cidade||ch?.city||'—')} › ${esc(ch?.name||'sem igreja')}</div>
  <div class="row" style="justify-content:space-between"><h3>Meus grupos</h3>${btn('newGroup','+ Novo grupo','','soft sm')}</div>
  ${S.groupsCustom.map(g=>`<label class="li"><input type="checkbox" data-c="grp" data-id="${g.id}" ${ (c.groups||[]).includes(g.id)?'checked':''}><div class="grow"><b>${esc(g.name)}</b></div>${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</label>`).join('')||empty('Nenhum grupo ainda.')}`}
-function tNotas(c){return `<h3 style="margin-bottom:6px">Notas</h3><textarea id="notas" rows="9" placeholder="Escreva livremente: preferências, cuidados, assuntos que importam a esse parceiro.">${esc(c.notas||'')}</textarea><div class="row" style="margin-top:8px"><span class="sp"></span>${btn('saveNotes','Salvar nota','data-id="'+c.id+'"')}</div>`}
+function tNotas(c){return `<h3 style="margin-bottom:6px">Notas</h3><textarea id="notas" rows="9" data-rte="1" data-rk="notas:${c.id}" placeholder="Escreva livremente: preferências, cuidados, assuntos que importam a esse parceiro.">${esc(c.notas||'')}</textarea><div class="row" style="margin-top:8px"><span class="sp"></span>${btn('saveNotes','Salvar nota','data-id="'+c.id+'"')}</div>`}
 function tFotos(c){return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Fotos</h3><label class="btn soft sm" style="cursor:pointer">${ic('camera')} Tirar ou escolher foto<input type="file" accept="image/*" capture="environment" hidden data-c="photo" data-id="${c.id}"></label></div>
  <div class="sml mut" style="margin-bottom:10px">A primeira foto vira o retrato do contato. No celular, o botão abre a câmera ou a galeria.</div>
  <div class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${(c.fotos||[]).map((p,i)=>`<div style="position:relative"><img src="${p}" alt="Foto ${i+1}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px">${i?`<button class="btn sm soft" style="position:absolute;left:6px;bottom:6px" data-a="mainPhoto" data-id="${c.id}" data-i="${i}">Principal</button>`:'<span class="chip" style="position:absolute;left:6px;bottom:8px;--c:var(--sun)">Principal</span>'}<button class="ib sm" style="position:absolute;right:6px;top:6px" data-a="delPhoto" data-id="${c.id}" data-i="${i}" aria-label="Remover">${ic('x')}</button></div>`).join('')||empty('Sem fotos.')}</div>`}

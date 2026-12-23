@@ -3,7 +3,7 @@
    - Registros apagados viram "lápides" para o apagamento chegar ao outro aparelho.
    - Tudo é criptografado aqui (AES-GCM) antes de sair. O relé só vê blocos ilegíveis.
    - A chave de pareamento só existe nos dois aparelhos (e dentro do cofre de cada um). */
-const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','series','logins','presL','anexos'];
+const SYNC_COLL=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','series','logins','presL','anexos','prayers','praySess','evSeries'];
 const SYNC_CFG=['goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','cargos','feriados','frentes','autos','respRules','respSel','taskDur','relacoes'];
 let SK=null,syncing=false,syncT=null,pollT=null,qT=null;
 
@@ -100,7 +100,7 @@ async function syncNow(manual){
    sy.seq=j.seq}
   sy.last=Date.now();sy.err=skipped?skipped+' registro(s) grande(s) demais (fotos?) não foram enviados.':'';
   await Vault.save(S);
-  if(changed){renew2();const rr=()=>{if(!U.auth||$('#modal').innerHTML)return;if(Date.now()-(window.__lt||0)<1500)return setTimeout(rr,900);render()};rr()}
+  if(changed){renew2();try{if(typeof alCheck==='function')alCheck();if(typeof pushSoon==='function')pushSoon()}catch(e){}const rr=()=>{if(!U.auth||$('#modal').innerHTML)return;if(Date.now()-(window.__lt||0)<1500)return setTimeout(rr,900);render()};rr()}
   else if(manual&&U.view==='config')render();
   if(manual)toast(changed||sent?'Sincronizado.':'Já estava tudo igual.');
  }catch(e){sy.err=(e&&e.name==='AbortError')?'Sem resposta do relé.':(e.message||'Falha ao sincronizar.');if(manual)toast(sy.err);if(U.view==='config'&&U.sub.config==='sincronia'&&!$('#modal').innerHTML)render()}
