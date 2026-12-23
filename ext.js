@@ -732,7 +732,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 16.1',APP_DATE='23/12/2026';
+const APP_VER='Atualização 16.2',APP_DATE='23/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -837,7 +837,7 @@ function miniCal(){
  <div class="row sml" style="margin-top:6px;gap:6px">${used.map(t=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${pc(Math.max(0,S.taskTypes.indexOf(t)))}"></i> ${esc(t)}</span>`).join('')}<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pri)"></i> Evento</span></div>${btn('goCalFull','Ver calendário grande','','ghost sm')}</div>`}
 function vTarefas(){
  const T=TODAY,w=addD(7);
- const F={atrasadas:t=>!t.done&&t.date<T,hoje:t=>!t.done&&t.date===T,prox7:t=>!t.done&&t.date>T&&t.date<=w,todas:t=>!t.done,feitas:t=>t.done};
+ const F={atrasadas:t=>!t.done&&t.date<T,hoje:t=>!t.done&&t.date===T,prox7:t=>!t.done&&t.date>T&&t.date<=w,todas:t=>!t.done,feitas:t=>t.done&&!doneHist(t)};
  if(!F[U.tf])U.tf='hoje';
  const base=S.tasks.filter(F[U.tf]).filter(t=>(!U.tt||t.type===U.tt)&&(!U.tp||t.purpose===U.tp)&&(!U.tdate||t.date===U.tdate)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  const cnt={atrasadas:S.tasks.filter(F.atrasadas).length,hoje:S.tasks.filter(F.hoje).length,prox7:S.tasks.filter(F.prox7).length,feitas:S.tasks.filter(F.feitas).length};
@@ -944,7 +944,7 @@ function taskPanel(t){
  <div class="row" style="margin-top:10px"><button class="btn danger" data-a="delTask" data-id="${t.id}" aria-label="Apagar">${ic('trash')}</button><span class="grow"></span><button class="btn soft" data-a="editTask" data-id="${t.id}">Editar tudo</button>${t.done?'':`<button class="btn soft" data-a="taskDone" data-id="${t.id}">Concluído</button>`}<button class="btn" data-a="taskSave" data-id="${t.id}">Salvar</button></div></div>`}
 function vTarefas(){
  const T=TODAY,w=addD(7);
- const F={atrasadas:t=>!t.done&&t.date<T,hoje:t=>!t.done&&t.date===T,prox7:t=>!t.done&&t.date>T&&t.date<=w,todas:t=>!t.done,feitas:t=>t.done};
+ const F={atrasadas:t=>!t.done&&t.date<T,hoje:t=>!t.done&&t.date===T,prox7:t=>!t.done&&t.date>T&&t.date<=w,todas:t=>!t.done,feitas:t=>t.done&&!doneHist(t)};
  if(!F[U.tf])U.tf='hoje';
  const base=S.tasks.filter(F[U.tf]).filter(t=>(!U.tt||t.type===U.tt)&&(!U.tp||t.purpose===U.tp)&&(!U.tdate||t.date===U.tdate)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  const cnt={atrasadas:S.tasks.filter(F.atrasadas).length,hoje:S.tasks.filter(F.hoje).length,prox7:S.tasks.filter(F.prox7).length,feitas:S.tasks.filter(F.feitas).length};
@@ -1086,7 +1086,7 @@ function vInicio(){
  const ev=S.events.filter(e=>e.date>=TODAY&&!e.done).sort((a,b)=>((a.date+a.time)||'').localeCompare((b.date+b.time)||'')).slice(0,4);
  const fun=S.phases.map((p,i)=>({l:p.name,v:S.contacts.filter(c=>inPhase(c,p)).length,c:pc(i),a:`data-a="goPhase" data-id="${p.id}"`}));
  const rq=S.requests.filter(r=>!r.done).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,3),camp=S.campaigns[0];
- return `<div class="stack">${backupBanner()}<div class="card hero"><div class="row" style="flex-wrap:nowrap;justify-content:space-between;align-items:center"><div><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${tk.length} tarefa(s) para fazer.</div></div>${ring(pct,{size:96,label:'da meta'})}</div><div class="shc">${[['newContact','users','Novo contato'],['newChurch','church','Nova igreja'],['newGift','coin','Oferta'],['homeChurches','home','Igreja'],['newEvent','calendar','Evento'],['newReq','flag','Pedido'],['newCamp','heart','Campanha']].map(x=>`<button type="button" class="shb" data-a="${x[0]}">${ic(x[1])}<span>${x[2]}</span></button>`).join('')}</div></div>
+ return `<div class="stack">${backupBanner()}${heroHtml(sau,tk.length,pct)}
  <div class="kpis"><div class="kpi" style="--c:var(--mint)"><b>${R$(pl)}</b><span>Promessas por mês</span></div><div class="kpi" style="--c:var(--sky)"><b>${R$(rec)}</b><span>Recebido neste mês</span></div><div class="kpi" style="--c:var(--peach)"><b>${partners}</b><span>Parceiros ativos</span></div><div class="kpi" style="--c:var(--lav)"><b>${R$(Math.max(0,goal-pl))}</b><span>Falta para a meta</span></div></div>
  <div class="hgrid">${homeDay()}
  <div class="card hf"><h3 class="clk" data-a="goHistorico" title="Abrir Agenda › Histórico">${ic('users')} Funil de parceiros</h3>${hbars(fun)}<div class="sml mut">Toque numa fase para ver os contatos.</div></div>
@@ -3076,3 +3076,146 @@ Object.assign(A,{verBack(d){const e=(S.vers||[]).find(v=>v.id===d.id);if(!e)retu
   if(e.c==='cfg'){verKeepCfg();Object.assign(S,JSON.parse(JSON.stringify(e.x)))}
   else{const arr=S[e.c]||(S[e.c]=[]),i=arr.findIndex(x=>x.id===e.rid),cur=i>=0?arr[i]:null;if(cur)verKeep(e.c,cur,null,'versão de antes de restaurar');const rec=JSON.parse(JSON.stringify(e.x));rec.u=Date.now();if(i>=0)arr[i]=rec;else arr.push(rec)}
   S.vers=(S.vers||[]).filter(v=>v.id!==e.id);commit();toast('Restaurado.')})}});
+
+/* ================= Atualização 16.2 ================= */
+/* ---- tarefas concluídas saem de Tarefas (ficam no Histórico) ---- */
+function doneHist(t){return !!(t&&t.done&&(S.history||[]).some(h=>h.fromTask===t.id))}
+{const _tt=window.tTarefas;window.tTarefas=function(c){const all=S.tasks;S.tasks=all.filter(t=>!doneHist(t));try{return _tt(c)}finally{S.tasks=all}}}
+Object.assign(A,{gotoTasks(d){if(d.s==='feitas'&&!S.tasks.some(t=>t.done&&!doneHist(t))){A.goHistorico();return}U.sub.agenda='tarefas';U.tf=d.s;U.tdate='';U.tt='';render()}});
+
+/* ---- atalhos do Início ---- */
+const SC_ACT=[['newContact','users','Novo contato'],['newChurch','church','Nova igreja'],['newGift','coin','Oferta'],['homeChurches','home','Igreja'],['newEvent','calendar','Evento'],['newReq','flag','Pedido'],['newCamp','heart','Campanha'],['newTask','task','Nova tarefa'],['newHist','edit','Registrar histórico'],['backup','upload','Fazer backup'],['rcOpen','undo','Recuperar de backup']];
+const SC_DEF=['newContact','newChurch','newGift','homeChurches','newEvent','newReq','newCamp'];
+const SC_VIEW={inicio:['Início','home'],contatos:['Contatos','users'],agenda:['Agenda','calendar'],campanhas:['Campanhas','flag'],painel:['Painel','chart'],config:['Configurações','sliders']};
+const SC_CFG=[['geral','Geral'],['frentes','Frentes'],['paginas','Páginas'],['contas','Contas'],['acessos','Acessos'],['seguranca','Segurança'],['sincronia','Sincronia']];
+function scAll(){const o=[];
+ SC_ACT.forEach(x=>o.push({id:x[0],l:x[2],i:x[1],g:'Ações rápidas',a:x[0],at:''}));
+ Object.keys(SC_VIEW).forEach(v=>{o.push({id:'pg:'+v,l:SC_VIEW[v][0],i:SC_VIEW[v][1],g:'Páginas',a:'scGo',at:`data-v="${v}"`});
+  const subs=v==='config'?SC_CFG:(PGTABS[v]||[]);subs.forEach(s=>o.push({id:'pg:'+v+':'+s[0],l:SC_VIEW[v][0]+' › '+s[1],i:SC_VIEW[v][1],g:'Páginas',a:'scGo',at:`data-v="${v}" data-s="${s[0]}"`}))});
+ (S.frentes||[]).forEach(f=>o.push({id:'fr:'+f.id,l:'Frente: '+f.name,i:'task',g:'Frentes',a:'scFr',at:`data-id="${esc(f.id)}"`}));
+ (S.phases||[]).forEach(p=>o.push({id:'ph:'+p.id,l:'Fase: '+p.name,i:'users',g:'Fases do funil',a:'goPhase',at:`data-id="${esc(p.id)}"`}));
+ (S.campaigns||[]).forEach(k=>o.push({id:'cp:'+k.id,l:'Campanha: '+k.name,i:'heart',g:'Campanhas',a:'scGo',at:'data-v="campanhas" data-s="campanhas"'}));
+ return o}
+const scList=()=>{const all=scAll(),ids=(S.settings&&S.settings.shortcuts)||SC_DEF;return ids.map(id=>all.find(x=>x.id===id)).filter(Boolean)};
+const scBtn=(x,ed)=>`<button type="button" class="shb" data-sid="${esc(x.id)}" ${ed?'':`data-a="${x.a}" ${x.at}`}>${ed?`<span class="shx" data-a="scDel" data-sid="${esc(x.id)}" role="button" aria-label="Remover atalho">${ic('x')}</span>`:''}${ic(x.i)}<span>${esc(x.l)}</span></button>`;
+function scHtml(){const ed=!!U.sce,L=scList();
+ return `<div class="shc${ed?' sce':''}">${L.map(x=>scBtn(x,ed)).join('')}</div><div class="sceb">${ed?`${btn('scEdit','Concluir edição','','soft sm')} <span class="sml mut">${L.length}/10 · arraste para mudar a ordem</span>`:`<button type="button" class="ib sm scpen" data-a="scEdit" aria-label="Editar atalhos" title="Editar atalhos">${ic('edit')}</button>`}</div>`}
+function scPanel(){if(!U.sce)return '';const used=new Set(((S.settings&&S.settings.shortcuts)||SC_DEF)),full=used.size>=10,gs={};
+ scAll().filter(x=>!used.has(x.id)).forEach(x=>(gs[x.g]=gs[x.g]||[]).push(x));
+ return `<div class="scp" id="scp"><div class="scph"><b>Adicionar atalho</b><span class="sml mut">${used.size}/10${full?' · limite atingido: remova um para adicionar':''}</span><span class="sp"></span><button type="button" class="btn ghost sm" data-a="scReset">Padrão</button><button type="button" class="btn sm" data-a="scEdit">Concluir</button></div>
+ <input id="scq" type="search" placeholder="Buscar atalho…" autocomplete="off">
+ ${Object.keys(gs).map(g=>`<div class="scg"><div class="sml mut">${esc(g)}</div><div class="scl">${gs[g].map(x=>`<button type="button" class="scpi" data-a="scAdd" data-sid="${esc(x.id)}" data-t="${esc(nrmG(x.l))}"${full?' disabled':''}>${ic(x.i)}<span>${esc(x.l)}</span></button>`).join('')}</div></div>`).join('')}</div>`}
+function scSet(a){if(!S.settings)S.settings={};S.settings.shortcuts=a;commit()}
+Object.assign(A,{
+ scEdit(){U.sce=!U.sce;render()},
+ scDel(d){const a=(((S.settings&&S.settings.shortcuts)||SC_DEF)).filter(x=>x!==d.sid);scSet(a)},
+ scAdd(d){const a=((S.settings&&S.settings.shortcuts)||SC_DEF).slice();if(a.length>=10){toast('Máximo de 10 atalhos.');return}if(!a.includes(d.sid))a.push(d.sid);scSet(a)},
+ scReset(){scSet(SC_DEF.slice())},
+ scGo(d){U.view=d.v;U.cid=null;U.chid=null;U.kid=null;U.q='';if(d.s)U.sub[d.v]=d.s;render();scrollTo(0,0)},
+ scFr(d){const s=frOffSet();s.clear();(S.frentes||[]).forEach(f=>{if(f.id!==d.id)s.add(f.id)});devSet('froff',[...s]);U.view='agenda';U.sub.agenda='calendario';render();scrollTo(0,0)}});
+{const _go=A.go;A.go=function(d){U.sce=false;return _go.call(this,d)}}
+/* arrastar para reordenar (toque e mouse) */
+let SCD=null;
+document.addEventListener('pointerdown',e=>{if(!U.sce)return;const b=e.target.closest&&e.target.closest('.shc .shb');if(!b||e.target.closest('.shx'))return;
+ SCD={el:b,x:e.clientX,y:e.clientY,mv:false,id:e.pointerId};try{b.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!SCD||e.pointerId!==SCD.id)return;const dx=e.clientX-SCD.x,dy=e.clientY-SCD.y;
+ if(!SCD.mv&&Math.hypot(dx,dy)<6)return;SCD.mv=true;const el=SCD.el;el.classList.add('scdrag');el.style.transform=`translate(${dx}px,${dy}px)`;el.style.pointerEvents='none';
+ const t=document.elementFromPoint(e.clientX,e.clientY),tb=t&&t.closest&&t.closest('.shc .shb');
+ if(tb&&tb!==el){const r=tb.getBoundingClientRect(),after=e.clientX>r.left+r.width/2&&e.clientY>r.top;const nx=after?tb.nextSibling:tb;const o1=el.getBoundingClientRect();el.parentNode.insertBefore(el,nx);const o2=el.getBoundingClientRect();SCD.x+=o2.left-o1.left;SCD.y+=o2.top-o1.top;el.style.transform=`translate(${e.clientX-SCD.x}px,${e.clientY-SCD.y}px)`}});
+const scEnd=e=>{if(!SCD||(e&&e.pointerId!==SCD.id))return;const d=SCD;SCD=null;d.el.classList.remove('scdrag');d.el.style.transform='';d.el.style.pointerEvents='';
+ if(d.mv){const ids=[...document.querySelectorAll('.shc .shb')].map(b=>b.dataset.sid);scSet(ids)}};
+document.addEventListener('pointerup',scEnd);document.addEventListener('pointercancel',scEnd);
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='scq'){const q=nrmG(e.target.value);document.querySelectorAll('#scp .scpi').forEach(b=>{b.style.display=!q||b.dataset.t.includes(q)?'':'none'})}});
+function heroHtml(sau,nt,pct){const r=ring(pct,{size:120,label:'da meta'}).replace(/ width="\d+" height="\d+"/,'');
+ return `<div class="card hero hero2"><div class="hgreet"><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${nt} tarefa(s) para fazer.</div></div><div class="hsc">${scHtml()}</div><div class="hring">${r}</div></div>${scPanel()}`}
+
+/* ---- Recuperar de um backup (dentro do app) ---- */
+const RC_COLL=['churches','contacts','history','tasks','gifts','requests','events','anexos'];
+const RC_SKIP=new Set(['meta','sync','vers','settings','security']);
+const rcEmpty=v=>v==null||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+const rcIsArr=a=>Array.isArray(a)&&a.length&&a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id!=null);
+const rcNm=r=>r.name||r.nome||r.title||r.titulo||r.text||r.type||r.id;
+function rcScope(cur,old,sel){const ch=new Set(sel),ct=new Set();
+ [cur,old].forEach(D=>{(D.contacts||[]).forEach(c=>{if(ch.has(c.igrejaId)||ch.has(c.viaIgrejaId))ct.add(c.id)});(D.churches||[]).forEach(c=>{if(ch.has(c.id))(c.societies||[]).forEach(s=>{(s.leaders||[]).forEach(p=>ct.add(p));Object.values(s.yrs||{}).forEach(y=>(y.leaders||[]).forEach(p=>ct.add(p)))})})});
+ return (coll,r)=>coll==='churches'?ch.has(r.id):coll==='contacts'?ct.has(r.id):(ct.has(r.contactId)||ch.has(r.churchId)||ch.has(r.igrejaId))}
+function rcMerge(cur,old,o){const LOG=[];const inS=(k,r)=>!o.inScope||o.inScope(k,r);
+ function mv(c,v,k,rec,path){if(v===undefined)return c;
+  if(rcEmpty(c)){if(!rcEmpty(v)){LOG.push({k,rec,path,val:v,kind:'campo'});return v}return c}
+  if(Array.isArray(c)&&Array.isArray(v)){if(rcIsArr(c)||rcIsArr(v))return mArr(c,v,k,rec,path,false);return c}
+  if(c&&v&&typeof c==='object'&&typeof v==='object'&&!Array.isArray(c)&&!Array.isArray(v)){const r={...c};for(const x of Object.keys(v))r[x]=mv(c[x],v[x],k,rec,path?path+'.'+x:x);return r}
+  return c}
+ function mArr(ca,oa,k,rec,path,top){
+  const r=ca.map(c=>{if(top&&!inS(k,c))return c;const v=oa.find(x=>x.id===c.id);if(!v)return c;
+   if(top&&o.repl&&JSON.stringify(c)!==JSON.stringify(v)){LOG.push({k,rec:rcNm(c),path:'(registro inteiro trocado pelo do backup)',val:'',kind:'substituído'});return {...v}}
+   if(top&&o.repl)return c;return mv(c,v,k,rec||rcNm(c),path)});
+  for(const v of oa){if(ca.some(c=>c.id===v.id))continue;
+   if(top){if(!inS(k,v))continue;if(o.miss||(o.force&&o.force(k,v))){r.push(v);LOG.push({k,rec:rcNm(v),path:'registro inteiro',val:'',kind:'registro'})}}
+   else{r.push(v);LOG.push({k,rec,path:(path||'')+' › '+rcNm(v),val:v,kind:'item'})}}
+  return r}
+ const out={};const keys=o.coll?o.coll:Object.keys(old).filter(x=>!RC_SKIP.has(x));
+ for(const k of keys){const c=cur[k],v=old[k];if(v===undefined)continue;
+  if(c===undefined){if(!rcEmpty(v)&&!o.coll){out[k]=v;LOG.push({k,rec:'(tudo)',path:'',val:'',kind:'coleção'})}continue}
+  if(Array.isArray(c)&&Array.isArray(v)&&(rcIsArr(c)||rcIsArr(v)||!c.length||!v.length)){if(rcIsArr(v)||rcIsArr(c))out[k]=mArr(c,v,k,null,'',true);else if(rcEmpty(c)&&!rcEmpty(v)&&!o.coll){out[k]=v;LOG.push({k,rec:k,path:'',val:v,kind:'campo'})}}
+  else if(c&&v&&typeof c==='object'&&!Array.isArray(c)&&!o.coll)out[k]=mv(c,v,k,k,'');
+  else if(rcEmpty(c)&&!rcEmpty(v)&&!o.coll){out[k]=v;LOG.push({k,rec:k,path:'',val:v,kind:'campo'})}}
+ /* anexos: traz os arquivos dos anexos recuperados */
+ const att=new Set();['history','tasks'].forEach(k=>(out[k]||cur[k]||[]).forEach(r=>(r.att||[]).forEach(a=>att.add(a.id))));
+ const have=new Set((cur.anexos||[]).map(x=>x.id));const add=(old.anexos||[]).filter(x=>att.has(x.aid)&&!have.has(x.id));
+ if(add.length&&(!o.coll||o.coll.includes('history')||o.coll.includes('tasks'))){out.anexos=(out.anexos||cur.anexos||[]).concat(add);LOG.push({k:'anexos',rec:'arquivos anexados',path:add.length+' parte(s)',val:'',kind:'anexo'})}
+ return{out,LOG}}
+const rcOpts=()=>{const rc=U.rc;const o={miss:rc.mode==='miss',repl:rc.mode==='repl'};
+ if(rc.scope==='sel'){o.coll=RC_COLL.filter(x=>x!=='anexos');o.inScope=rcScope(S,rc.data,[...rc.sel]);o.force=(k)=>k==='churches'||k==='contacts'}return o};
+function rcCompute(){const rc=U.rc;if(!rc||!rc.data)return null;if(rc.scope==='sel'&&!rc.sel.size)return{out:{},LOG:[]};return rcMerge(S,rc.data,rcOpts())}
+function rcClose(){U.rc=null;closeM()}
+function rcRender(){const m=$('#modal'),rc=U.rc;if(!rc)return;
+ let body;
+ if(!rc.data)body=`<div class="note">Escolha um backup (.elo) e digite a senha dele. Nada é alterado até você aplicar.</div><div class="fld" style="margin-top:10px"><label for="rcf">Arquivo de backup (.elo)</label><input id="rcf" type="file" accept=".elo,application/json,text/plain,*/*"></div><div class="fld" style="margin-top:8px"><label for="rcp">Senha do backup</label><input id="rcp" type="password" autocomplete="off"></div><div class="row" style="margin-top:10px">${btn('rcLoad','Abrir backup','','')}</div>`;
+ else{const d=rc.data,q=nrmG(rc.q||''),chs=(d.churches||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));
+  const R=rcCompute(),LOG=R?R.LOG:[],cnt={};LOG.forEach(l=>cnt[l.kind]=(cnt[l.kind]||0)+1);
+  const radio=(n,v,l,sub)=>`<label class="rcr"><input type="radio" name="${n}" value="${v}" data-c="${n}"${rc[n.slice(2)]===v?' checked':''}> <span><b>${l}</b><span class="sml mut" style="display:block">${sub}</span></span></label>`;
+  body=`<div class="note blue">Backup de ${rc.created?fd(rc.created.slice(0,10)):'data desconhecida'}: ${(d.churches||[]).length} igrejas, ${(d.contacts||[]).length} contatos, ${(d.history||[]).length} históricos, ${(d.tasks||[]).length} tarefas.</div>
+  <h4 class="fsec">1. O que comparar</h4>${radio('rcscope','all','Backup completo','Compara tudo: igrejas, pessoas, histórico, tarefas, ofertas, campos e configurações.')}${radio('rcscope','sel','Só algumas igrejas','Escolha uma ou mais igrejas. Entram também as pessoas ligadas, histórico, tarefas, ofertas e pedidos delas.')}
+  ${rc.scope==='sel'?`<div class="fld" style="margin:6px 0"><input id="rcq" type="search" placeholder="Buscar igreja…" value="${esc(rc.q||'')}" autocomplete="off"></div><div class="rcch">${chs.filter(c=>!q||nrmG(c.name).includes(q)).map(c=>`<label class="rcr"><input type="checkbox" data-c="rcsel" value="${esc(c.id)}"${rc.sel.has(c.id)?' checked':''}> <span>${esc(c.name)} <span class="sml mut">${esc(c.city||'')}${chById(c.id)?'':' · não existe mais hoje'}</span></span></label>`).join('')||'<div class="mut sml">Nenhuma igreja.</div>'}</div><div class="row" style="margin-top:4px">${btn('rcAllCh','Marcar todas','','ghost sm')}${btn('rcNoCh','Limpar','','ghost sm')}<span class="sml mut">${rc.sel.size} selecionada(s)</span></div>`:''}
+  <h4 class="fsec">2. Como recuperar</h4>${radio('rcmode','fill','Só preencher o que está vazio (recomendado)','Mantém tudo o que você digitou depois do backup. Traz de volta campos vazios e itens que sumiram dentro dos registros (sociedades, períodos, telefones).')}${radio('rcmode','miss','Preencher e trazer registros que sumiram','Igual ao anterior, e também recria registros inteiros que existem no backup e não existem mais hoje. Use só se não apagou nada de propósito.')}${radio('rcmode','repl','Trocar pelo que está no backup','Nas igrejas e pessoas escolhidas, o registro inteiro volta a ser o do backup. O que foi digitado depois nesses registros é perdido (a versão atual fica guardada em Config › Sincronia › Versões substituídas).')}
+  <h4 class="fsec">3. Prévia</h4><div class="sml">${LOG.length?`<b>${LOG.length}</b> alteração(ões): ${Object.keys(cnt).map(k=>cnt[k]+' '+({campo:'campo(s) preenchido(s)',item:'item(ns) dentro de registros',registro:'registro(s) recriado(s)','substituído':'registro(s) trocado(s)',anexo:'anexo(s)','coleção':'coleção(ões)'}[k]||k)).join(', ')}.`:'<span class="mut">Nada a recuperar com estas opções.</span>'}</div>
+  <div class="rclog">${LOG.slice(0,150).map(l=>`<div class="rcl"><b>${esc(l.rec)}</b> <span class="mut">${esc(l.k)} · ${esc(l.path)}</span>${l.val!==''&&l.val!=null?`<div class="sml">${esc((typeof l.val==='object'?JSON.stringify(l.val):String(l.val)).slice(0,120))}</div>`:''}</div>`).join('')}${LOG.length>150?`<div class="sml mut">…e mais ${LOG.length-150}.</div>`:''}</div>
+  <label class="rcr" style="margin-top:8px"><input type="checkbox" data-c="rcbk"${rc.bk?' checked':''}> <span>Baixar um backup do estado atual antes de aplicar (recomendado)</span></label>
+  <div class="row" style="margin-top:10px">${btn('rcApply','Aplicar no app','','')}${btn('rcExport','Baixar arquivo só com estes itens (.elo)','','ghost sm')}</div>`}
+ m.innerHTML=`<div class="ov" data-a="rcClose"></div><div class="sheet full"><div class="sh-h"><b>Recuperar de um backup</b><button type="button" class="btn ghost sm" data-a="rcClose">Fechar</button></div><div id="rcb">${body}</div></div>`;m.classList.add('on')}
+Object.assign(A,{
+ rcOpen(){U.rc={data:null,scope:'all',mode:'fill',sel:new Set(),q:'',bk:true};rcRender()},
+ rcClose(){rcClose()},
+ async rcLoad(){const f=$('#rcf').files[0],p=$('#rcp').value;if(!f||!p){toast('Escolha o arquivo e digite a senha do backup.');return}
+  try{const r=await Vault.readBackup(await f.text(),p);U.rc.data=r.data;U.rc.created=r.created;rcRender()}
+  catch(e){toast(e.name==='OperationError'?'Senha do backup incorreta (ou arquivo danificado).':(e.message||'Não consegui abrir o backup.'))}},
+ rcAllCh(){U.rc.sel=new Set((U.rc.data.churches||[]).map(c=>c.id));rcRender()},
+ rcNoCh(){U.rc.sel=new Set();rcRender()},
+ async rcApply(){const rc=U.rc,R=rcCompute();if(!R||!R.LOG.length){toast('Nada a recuperar com estas opções.');return}
+  const go=async()=>{try{if(rc.bk)await doBackup(false);
+   const out=R.out;let cfgDone=false;
+   Object.keys(out).forEach(k=>{if(Array.isArray(out[k])&&rcIsArr(out[k])&&k!=='anexos'){const old=S[k]||[];out[k].forEach(n=>{const o=old.find(x=>x.id===n.id);if(o&&n!==o)verKeep(k,o,n,'recuperação de backup')})}
+    else if(k!=='anexos'&&!cfgDone&&!RC_COLL.includes(k)){cfgDone=true;try{verKeepCfg()}catch(e){}}
+    S[k]=out[k]});
+   commit();rcClose();toast('Recuperado: '+R.LOG.length+' alteração(ões).')}catch(e){toast('Não consegui aplicar: '+(e.message||e))}};
+  ask('Aplicar '+R.LOG.length+' alteração(ões) recuperadas do backup? '+(rc.mode==='repl'?'Os registros escolhidos serão trocados pelos do backup. ':'O que você digitou depois do backup é mantido. ')+(S.sync&&S.sync.on?'Com a sincronia ligada, o outro aparelho recebe o resultado.':''),go)},
+ async rcExport(){const rc=U.rc;if(!rc||!rc.data)return;const o=rcOpts(),sc=o.inScope,d={};
+  const keys=rc.scope==='sel'?RC_COLL.filter(x=>x!=='anexos'):Object.keys(rc.data).filter(x=>!RC_SKIP.has(x));
+  keys.forEach(k=>{const v=rc.data[k];d[k]=rc.scope==='sel'&&Array.isArray(v)?v.filter(r=>sc(k,r)):v});
+  const txt=await Vault.backup(d),f=new File([txt],'elo-itens-recuperados-'+TODAY+'.elo',{type:'application/octet-stream'}),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Arquivo baixado.')}});
+Object.assign(C,{rcscope(el){U.rc.scope=el.value;rcRender()},rcmode(el){U.rc.mode=el.value;rcRender()},rcsel(el){el.checked?U.rc.sel.add(el.value):U.rc.sel.delete(el.value);rcRender()},rcbk(el){U.rc.bk=el.checked}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='rcq'&&U.rc){U.rc.q=e.target.value;const pos=e.target.selectionStart;rcRender();const n=$('#rcq');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
+{const _st=window.securityTab;window.securityTab=function(){return _st()+`<div class="card" style="margin-top:12px"><h3>${ic('undo')} Recuperar de um backup</h3><div class="sml mut" style="margin:4px 0 8px">Compara um backup antigo com o que está no app e traz de volta só o que sumiu: o backup inteiro, ou apenas algumas igrejas. Nada do que você digitou depois é apagado, a menos que você escolha trocar.</div>${btn('rcOpen','Abrir recuperador','','soft')}</div>`}}
+{const _bt=window.BLOCK_TEST;if(Array.isArray(_bt)){['rcApply'].forEach(n=>{const o=A[n];A[n]=function(){if(U.test){toast('Não disponível no Ambiente Teste.');return}return o.apply(this,arguments)}})}}
+const A162CSS=`.hero2{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'g r' 's r';column-gap:16px;align-items:start}.hgreet{grid-area:g}.hsc{grid-area:s}.hring{grid-area:r;align-self:stretch;aspect-ratio:1/1;max-width:170px;min-width:96px;display:flex}.hring svg{width:100%;height:100%}
+@media(max-width:700px){.hero2{grid-template-areas:'g r' 's s'}.hring{align-self:start;width:92px;height:92px;min-width:0}}
+.sceb{margin-top:8px;display:flex;align-items:center;gap:8px}.scpen{opacity:.7}
+.shc{position:relative}.shb{position:relative}.shx{position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#B24A62;color:#fff;display:flex;align-items:center;justify-content:center;z-index:2;cursor:pointer}.shx .ic{width:13px;height:13px}
+.shc.sce .shb{touch-action:none;cursor:grab;animation:scw .3s ease-in-out infinite;user-select:none}.shc.sce .shb:nth-child(2n){animation-delay:-.12s}.shc.sce .shb:nth-child(3n){animation-delay:-.2s}
+.shb.scdrag{animation:none!important;z-index:5;box-shadow:0 8px 20px rgba(0,0,0,.25);opacity:.92}
+@keyframes scw{0%,100%{transform:rotate(-1.8deg)}50%{transform:rotate(1.8deg)}}
+.scp{position:fixed;left:0;right:0;bottom:0;z-index:70;background:#fff;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding:12px 14px calc(12px + env(safe-area-inset-bottom));max-height:46vh;overflow:auto}
+.scph{display:flex;align-items:center;gap:8px;margin-bottom:8px}.scph .sp{flex:1}#scq{width:100%;margin-bottom:8px}
+.scg{margin-top:6px}.scl{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.scpi{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:13px;font-weight:600}.scpi .ic{width:16px;height:16px}.scpi:disabled{opacity:.4}
+.rcr{display:flex;gap:8px;align-items:flex-start;padding:6px 4px;cursor:pointer}.rcr input{margin-top:3px;flex:none}.rcch{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+.rclog{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-top:6px}.rcl{padding:4px 0;border-bottom:1px solid #f0ece4;font-size:13px}`;
+{const st=document.createElement('style');st.textContent=A162CSS;document.head.appendChild(st)}
