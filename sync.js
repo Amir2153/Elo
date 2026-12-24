@@ -99,13 +99,13 @@ async function syncNow(manual){
    for(const rec of j.recs){try{const o=await unpack(K,rec.b);if(applyRemote(o))changed=true}catch(e){}}
    sy.seq=j.seq}
   sy.last=Date.now();sy.err=skipped?skipped+' registro(s) grande(s) demais (fotos?) não foram enviados.':'';
-  await Vault.save(S);
-  if(changed){renew2();try{if(typeof alCheck==='function')alCheck();if(typeof pushSoon==='function')pushSoon()}catch(e){}const rr=()=>{if(!U.auth||$('#modal').innerHTML)return;if(Date.now()-(window.__lt||0)<1500)return setTimeout(rr,900);render()};rr()}
+  if(changed)renew2();await Vault.save(S);
+  if(changed){try{if(typeof alCheck==='function')alCheck();if(typeof pushSoon==='function')pushSoon()}catch(e){}const rr=()=>{if(!U.auth||$('#modal').innerHTML)return;if(Date.now()-(window.__lt||0)<1500)return setTimeout(rr,900);render()};rr()}
   else if(manual&&U.view==='config')render();
   if(manual)toast(changed||sent?'Sincronizado.':'Já estava tudo igual.');
  }catch(e){sy.err=(e&&e.name==='AbortError')?'Sem resposta do relé.':(e.message||'Falha ao sincronizar.');if(manual)toast(sy.err);if(U.view==='config'&&U.sub.config==='sincronia'&&!$('#modal').innerHTML)render()}
  finally{syncing=false}}
-function renew2(){/* depois de receber dados, garante que tarefas apagadas por engano não dependam daqui */}
+function renew2(){try{if(typeof dupRelink==='function')dupRelink()}catch(e){}/* depois de receber dados, garante que tarefas apagadas por engano não dependam daqui */}
 
 function queueSync(){clearTimeout(qT);qT=setTimeout(()=>syncNow(),2000)}
 function startSync(){stopSync();if(!(S&&S.sync&&S.sync.on))return;syncNow();pollT=setInterval(()=>{if(document.visibilityState==='visible')syncNow()},30000)}

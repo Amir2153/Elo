@@ -198,7 +198,7 @@ function optList(d){
  if(d.src==='churches')return S.churches.slice().sort(byNm).map(c=>({v:c.id,l:c.name+' · '+c.city}));
  if(d.src==='phases')return S.phases.filter(p=>!p.partner).map(p=>({v:p.id,l:p.name})).concat([{v:'__parc',l:'Parceiro'}]);
  if(d.src==='partnerPhases')return S.phases.filter(p=>p.partner).map(p=>({v:p.id,l:p.name}));
- if(d.src==='contacts')return S.contacts.map(c=>({v:c.id,l:c.nome})).concat(S.churches.map(c=>({v:c.id,l:'Igreja: '+c.name})));
+ if(d.src==='contacts')return pplAZ().map(c=>({v:c.id,l:c.nome})).concat(S.churches.slice().sort(byNm).map(c=>({v:c.id,l:'Igreja: '+c.name})));
  if(d.src==='accounts')return S.accounts.map(c=>({v:c.id,l:c.name}));
  if(d.src==='campaigns')return S.campaigns.map(c=>({v:c.id,l:c.name}));
  const a=d.src?S[d.src]:d.opts||[];return a.map(x=>typeof x==='string'?{v:x,l:x}:x)}
@@ -281,7 +281,7 @@ function churchForm(id){
 function societyForm(chId,sid){
  const ch=chById(chId),s=sid?ch.societies.find(x=>x.id===sid):null;
  const sel=new Set(s?s.leaders:[]);
- const extra=`<div class="fld" style="margin-top:10px"><label>Responsáveis (marque um ou mais)</label><div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px">${S.contacts.map(c=>`<label class="chk" style="padding:4px 0"><input type="checkbox" name="ld" value="${c.id}"${sel.has(c.id)?' checked':''}> ${esc(c.nome)}${c.igrejaId===chId?'':' <span class="mut sml">('+esc(chById(c.igrejaId)?.name||'sem igreja')+')</span>'}</label>`).join('')}</div><div class="sml mut" style="margin-top:6px">Quem ainda não tem cadastro: salve e use “+ Novo responsável”.</div></div>`;
+ const extra=`<div class="fld" style="margin-top:10px"><label>Responsáveis (marque um ou mais)</label><div style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px">${pplAZ().map(c=>`<label class="chk" style="padding:4px 0"><input type="checkbox" name="ld" value="${c.id}"${sel.has(c.id)?' checked':''}> ${esc(c.nome)}${c.igrejaId===chId?'':' <span class="mut sml">('+esc(chById(c.igrejaId)?.name||'sem igreja')+')</span>'}</label>`).join('')}</div><div class="sml mut" style="margin-top:6px">Quem ainda não tem cadastro: salve e use “+ Novo responsável”.</div></div>`;
  openForm({title:s?'Editar sociedade interna':'Nova sociedade interna',vals:s||{},defs:[{k:'name',label:'Nome (ex.: SAF, UMP, Conselho, Diaconia, Escola Dominical)',type:'text',full:1}],extra,
   save:(v,frm)=>{const leaders=[...frm.querySelectorAll('input[name=ld]:checked')].map(i=>i.value);if(s){s.name=v.name;s.leaders=leaders}else ch.societies.push({id:'s'+uid(),name:v.name,leaders});commit()},
   del:s?()=>{ch.societies=ch.societies.filter(x=>x.id!==sid);commit()}:null})}
@@ -539,16 +539,16 @@ function vPessoas(){
  const q=U.q.toLowerCase();
  const _sc=new Map();let list=S.contacts.filter(c=>{if(typeof pfOk==='function'?!pfOk(c):(U.pf&&!inPhase(c,S.phases.find(p=>p.id===U.pf)||{})))return false;if(!q)return true;const v=fzScore(q,c.nome+' '+(c.conjuge||'')+' '+(chById(c.igrejaId)?.name||'')+' '+(c.cidade||''));_sc.set(c.id,v);return v>0}).sort((a,b)=>q?((_sc.get(b.id)-_sc.get(a.id))||a.nome.localeCompare(b.nome)):a.nome.localeCompare(b.nome));
  const sel=U.cid&&S.contacts.find(c=>c.id===U.cid);
- return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="row" style="margin-bottom:8px"><div style="flex:1;position:relative"><input id="q" placeholder="Buscar nome, igreja, cidade" value="${esc(U.q)}"></div>${btn('newContact',ic('plus')+' Novo')}</div>
+ return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="lph"><div class="row" style="margin-bottom:8px"><div style="flex:1;position:relative"><input id="q" placeholder="Buscar nome, igreja, cidade" value="${esc(U.q)}"></div>${btn('newContact',ic('plus')+' Novo')}</div>
  ${typeof pfSelect==='function'?pfSelect():''}
- <div class="sml mut" style="margin:6px 2px">${list.length} contato(s)</div>
- ${list.map(c=>`<div class="li clk ${U.cid===c.id?'sel':''}" data-a="selP" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}${c.conjuge?' & '+esc(c.conjuge):''}</b><span class="mut sml">${esc(chById(c.igrejaId)?.name||'Sem igreja')}</span></div><div style="text-align:right">${phChipS(c)}${pm(c)?`<div class="sml mut">${R$(pm(c))}/mês</div>`:''}</div></div>`).join('')||empty('Nenhum contato encontrado.')}</div>
+ <div class="sml mut" style="margin:6px 2px 0">${list.length} contato(s)${dupTag()}</div></div>
+ ${list.map(c=>`<div class="li clk ${U.cid===c.id?'sel':''}" data-a="selP" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}${c.conjuge?' & '+esc(c.conjuge):''}</b><span class="mut sml">${esc(chById(c.igrejaId)?.name||'Sem igreja')}</span>${kinLine(c,'up')}</div><div style="text-align:right">${phChipS(c)}${pm(c)?`<div class="sml mut">${R$(pm(c))}/mês</div>`:''}</div></div>`).join('')||empty('Nenhum contato encontrado.')}</div>
  <div class="detail-pane">${sel?contactDetail(sel):`<div class="card empty">${ic('users')}<br>Escolha um contato na lista ou toque em “Novo”.</div>`}</div></div>`}
 const TABS=[['endereco','Endereço'],['parceria','Parceria'],['tarefas','Tarefas'],['historico','Histórico'],['grupos','Grupos'],['familia','Família'],['notas','Notas'],['fotos','Fotos']];
 function contactDetail(c){
  const ch=chById(c.igrejaId);
  return `<div class="card"><button class="btn ghost sm back" data-a="back" style="margin-bottom:10px">${ic('chev')} Voltar</button>
- <div class="row" style="gap:14px">${avatar(c,'lg')}<div style="flex:1;min-width:180px"><div class="h2">${esc(c.nome)}${spLink(c)}</div><div class="row" style="margin-top:4px">${phChip(c)}${c.userStatus?chip(c.userStatus,'var(--sky)'):''}${ch?`<span class="tag" data-a="openChurch" data-id="${ch.id}">${ic('church')} ${esc(ch.name)}</span>`:''}</div></div>
+ <div class="row" style="gap:14px">${avatar(c,'lg')}<div style="flex:1;min-width:180px"><div class="h2 hk">${headKin(c)}</div><div class="row" style="margin-top:10px">${phChip(c)}${c.userStatus?chip(c.userStatus,'var(--sky)'):''}${ch?`<span class="tag" data-a="openChurch" data-id="${ch.id}">${ic('church')} ${esc(ch.name)}</span>`:''}</div></div>
  <div class="row">${c.telefone?`<a class="ib" href="tel:${esc(c.telefone)}" title="Ligar" aria-label="Ligar">${ic('phone')}</a>`:''}${c.email?`<a class="ib" href="mailto:${esc(c.email)}" title="E-mail" aria-label="E-mail">${ic('mail')}</a>`:''}${btn('editContact',ic('edit')+' Editar','data-id="'+c.id+'"','soft')}</div></div>
  ${(c.parceiroDesde||c.proxPedidoData)?`<div class="note" style="margin-top:12px">Parceiro desde: ${fd(c.parceiroDesde||c.proxPedidoData)}</div>`:''}
  <div class="tabs" role="tablist">${TABS.map(t=>`<button class="${U.tab===t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>
@@ -585,7 +585,7 @@ function tFotos(c){return `<div class="row" style="justify-content:space-between
 function vIgrejas(){
  const q=U.q.toLowerCase();const _sc=new Map();const list=S.churches.filter(c=>{if(!q)return true;const v=fzScore(q,c.name+' '+(c.city||'')+' '+(c.pastor||''));_sc.set(c.id,v);return v>0}).sort((a,b)=>q?((_sc.get(b.id)-_sc.get(a.id))||a.name.localeCompare(b.name)):a.name.localeCompare(b.name));
  const sel=U.chid&&chById(U.chid);
- return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="row" style="margin-bottom:8px"><div style="flex:1"><input id="q" placeholder="Buscar igreja ou cidade" value="${esc(U.q)}"></div>${btn('newChurch',ic('plus')+' Nova')}</div>
+ return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="lph"><div class="row" style="margin-bottom:8px"><div style="flex:1"><input id="q" placeholder="Buscar igreja ou cidade" value="${esc(U.q)}"></div>${btn('newChurch',ic('plus')+' Nova')}</div></div>
  ${list.map(c=>`<div class="li clk ${U.chid===c.id?'sel':''}" data-a="selC" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.name)}</b><span class="mut sml">${esc(c.city)}/${esc(c.state)} · ${S.contacts.filter(p=>p.igrejaId===c.id).length} contato(s)</span></div>${ic('chev')}</div>`).join('')||empty('Nenhuma igreja.')}</div>
  <div class="detail-pane">${sel?churchDetail(sel):`<div class="card empty">${ic('church')}<br>Escolha uma igreja.</div>`}</div></div>`}
 function churchDetail(ch){
@@ -759,7 +759,7 @@ function csvCard(){
  const rows=U.csv;
  return `<div class="note blue" style="margin-bottom:10px">Envie o arquivo do extrato (colunas data, descrição e valor). O app reconhece o parceiro pelo nome e ignora saídas. Você confere tudo antes de importar. Dados bancários continuam só no seu aparelho.</div>
  <div class="row"><label class="btn soft sm" style="cursor:pointer">${ic('upload')} Escolher arquivo CSV<input type="file" accept=".csv,text/csv,text/plain" hidden data-c="csvfile"></label></div>
- ${rows?`<div class="scroll-x" style="margin-top:10px"><table class="tbl"><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Parceiro</th></tr>${rows.map((r,i)=>`<tr><td>${fd(r.date)}</td><td>${esc(r.desc)}</td><td>${R$(r.amount)}</td><td><select data-c="csvc" data-i="${i}"><option value="">— ignorar —</option>${S.contacts.map(p=>`<option value="${p.id}"${r.contactId===p.id?' selected':''}>${esc(p.nome)}</option>`).join('')}</select></td></tr>`).join('')}</table></div><div class="row" style="margin-top:10px">${btn('csvImport','Importar '+rows.filter(r=>r.contactId).length+' oferta(s)')}${btn('csvClear','Limpar','','ghost')}</div>`:''}`}
+ ${rows?`<div class="scroll-x" style="margin-top:10px"><table class="tbl"><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Parceiro</th></tr>${rows.map((r,i)=>`<tr><td>${fd(r.date)}</td><td>${esc(r.desc)}</td><td>${R$(r.amount)}</td><td><select data-c="csvc" data-i="${i}"><option value="">— ignorar —</option>${pplAZ().map(p=>`<option value="${p.id}"${r.contactId===p.id?' selected':''}>${esc(p.nome)}</option>`).join('')}</select></td></tr>`).join('')}</table></div><div class="row" style="margin-top:10px">${btn('csvImport','Importar '+rows.filter(r=>r.contactId).length+' oferta(s)')}${btn('csvClear','Limpar','','ghost')}</div>`:''}`}
 function pProgresso(){
  const {show,per}=U.pg,goal=S.goal,pl=totalPledge();
  const ser=monthsSeries(+per);const labels=ser.map(s=>s.l);
