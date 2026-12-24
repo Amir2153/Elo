@@ -55,7 +55,7 @@ function verKeep(cn,local,next,why){try{if(!local||cn==='anexos')return;if(next&
 function verKeepCfg(){try{(S.vers||(S.vers=[])).push({id:uid(),c:'cfg',rid:'cfg',at:Date.now(),why:'configurações substituídas por outro aparelho',x:JSON.parse(JSON.stringify(cfgObj()))});verTrim()}catch(e){}}
 function applyRemote(o){
  const sy=S.sync;
- if(o.c==='cfg'){if(o.u>(sy.cfgU||0)){verKeepCfg();Object.assign(S,o.x);sy.cfgU=o.u;sy.h.cfg=hashCfg();return true}return false}
+ if(o.c==='cfg'){if(o.u>(sy.cfgU||0)){verKeepCfg();Object.assign(S,o.x);try{if(typeof cfg172==='function')cfg172()}catch(e){}sy.cfgU=o.u;sy.h.cfg=hashCfg();return true}return false}
  if(!SYNC_COLL.includes(o.c))return false;
  const arr=S[o.c]||(S[o.c]=[]),key=o.c+':'+o.i,i=arr.findIndex(x=>x.id===o.i),local=i>=0?arr[i]:null;
  const lu=local?(local.u||0):(sy.tomb[key]||0);

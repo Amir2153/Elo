@@ -181,7 +181,7 @@ function churchForm(id){
 function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:h||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset),
-  defs:[{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias',type:'textarea',rows:6}],
+  defs:[{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias',type:'textarea',rows:6}],
   save:v=>{if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit()},
   del:h?()=>{S.history=S.history.filter(x=>x.id!==id);commit()}:null})}
 
@@ -213,7 +213,7 @@ function churchHist(ch){
  return `<div class="stack"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${ic('clock')} Histórico desta igreja</h3>${btn('newHist','Registrar','data-cid="'+ch.id+'"','soft sm')}</div>
  <div class="row" style="margin-bottom:10px">${opts.map(o=>`<button class="chip chipb ${st.r===o[0]?'on':''}" style="--c:var(--sky)" data-a="hrange" data-id="${ch.id}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>
  <div class="kpis"><div class="kpi" style="--c:var(--mint)"><b>${visitasN}</b><span>Visitas presenciais (${lab})</span></div><div class="kpi" style="--c:var(--sky)"><b>${hs.length}</b><span>Contatos oficiais registrados</span></div><div class="kpi" style="--c:var(--lav)"><b>${pessoas.size}</b><span>Pessoas cadastradas contactadas</span></div><div class="kpi" style="--c:var(--peach)"><b>${qtd||'—'}</b><span>Pessoas contactadas (informado)</span></div><div class="kpi" style="--c:var(--sun)"><b>${ago==null?'—':ago===0?'hoje':ago+' d'}</b><span>Último contato${lastD?' · '+fd(lastD):''}</span></div><div class="kpi" style="--c:var(--rose)"><b>${R$(sumG(gs))}</b><span>Ofertas no período (${gs.length})</span></div></div></div>
- <div class="grid2" style="align-items:start"><div class="card"><h3>Interações por mês</h3>${chart}</div><div class="card"><h3>Por tipo de contato</h3>${byType.length?`<div class="row" style="gap:16px">${donut(byType,{center:hs.length+' contatos'})}${legend(byType)}</div>`:empty('Sem registros no período.')}</div>
+ <div class="grid2" style="align-items:start"><div class="card"><h3>Interações por mês</h3>${chart}</div><div class="card"><h3>Por canal</h3>${byType.length?`<div class="row" style="gap:16px">${donut(byType,{center:hs.length+' contatos'})}${legend(byType)}</div>`:empty('Sem registros no período.')}</div>
  <div class="card"><h3>Quem conversou</h3>${byWho.length?hbars(byWho):empty('Sem registros.')}</div><div class="card"><h3>Com quem da igreja</h3>${byP.length?hbars(byP):empty('Sem registros.')}</div></div>
  <div class="card"><h3>Visitas presenciais</h3>${pres.map(h=>histRow(h,true)).join('')}${evs.map(e=>`<div class="li"><div class="av" style="--c:var(--mint);border-radius:14px;font-size:11px;line-height:1.1;text-align:center">${fdm(e.date)}</div><div class="grow"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind)} · agenda</span></div></div>`).join('')||''}${!pres.length&&!evs.length?empty('Nenhuma visita presencial no período.'):''}</div>
  <div class="card"><h3>Histórico dos contatos oficiais</h3>${hs.map(h=>histRow(h,true)).join('')||empty('Nada registrado no período.')}</div></div>`}
@@ -523,7 +523,7 @@ function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  const base=h?Object.assign({},h):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset);const md=h?modoOf(base):(preset.modo||'online');base.modo=md;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:base,
-  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
+  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'date',label:'Data',type:'date'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
   extra:'<div class="sml mut" style="margin-top:6px">Marque “Tarefa” para abrir a tela de Nova tarefa logo depois de salvar. Sem marcar, só fecha.</div>',
   save:v=>{const mk=v.mkTask;delete v.mkTask;const _f=$('#frm'),_p=!!(_f&&_f.elements['f_mPres']&&_f.elements['f_mPres'].checked);v.modo=_p?'presencial':'online';v.presencial=_p;if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
    if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose}),0)},
@@ -534,7 +534,7 @@ function histForm(id,preset={}){
 function taskForm(id,preset={}){
  const t=id?S.tasks.find(x=>x.id===id):null;
  openForm({title:t?'Editar tarefa':'Nova tarefa',vals:t||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],rec:'',resp:me()},preset),
-  defs:[{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'resp',label:'Responsável',type:'select',src:'responsaveis'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Data',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'rec',label:'Repetir',type:'select',opts:['Semanal','Mensal','Anual']},{k:'desc',label:'Descrição',type:'textarea'}],
+  defs:[{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'resp',label:'Responsável',type:'select',src:'responsaveis'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Data',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'rec',label:'Repetir',type:'select',opts:['Semanal','Mensal','Anual']},{k:'desc',label:'Descrição',type:'textarea'}],
   save:v=>{if(t)Object.assign(t,v);else S.tasks.push(Object.assign({id:uid(),done:false},v));commit()},
   del:t?()=>{S.tasks=S.tasks.filter(x=>x.id!==id);commit()}:null})}
 function taskRow(t,showName){
@@ -544,7 +544,7 @@ function taskRow(t,showName){
 /* --- grupos de opções --- */
 function gruposCards(){
  const lab=new Set();[S.fields,S.fieldsIgr].forEach(F2=>Object.values(F2||{}).forEach(a=>a.forEach(f=>lab.add(nrmG(f.label)))));
- ['Parceiro','Tipo','Propósito','Resultado','Campanha','Forma','Repetir','Responsável','Quem conversou'].forEach(x=>lab.add(nrmG(x)));
+ ['Parceiro','Tipo','Canal','Propósito','Resultado','Campanha','Forma','Repetir','Responsável','Quem conversou'].forEach(x=>lab.add(nrmG(x)));
  return S.grupos.map((g,i)=>`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${esc(g.name)}</h3><span>${ibtn('grpEdit','edit','data-i="'+i+'"','Editar lista')}${ibtn('grpDel','trash','data-i="'+i+'"','Apagar lista')}</span></div>
  <div class="row" style="margin-bottom:6px">${lab.has(nrmG(g.name))?chip('ligada a um campo de mesmo nome','var(--mint)'):chip('nenhum campo com este nome ainda','#EFEAE0')}</div>
  ${g.opts.map(o=>`<div class="li"><div class="grow"><b>${esc(o)}</b></div></div>`).join('')||'<div class="mut sml">Sem opções.</div>'}</div>`).join('')}
@@ -733,7 +733,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 17.1',APP_DATE='24/12/2026';
+const APP_VER='Atualização 17.2',APP_DATE='24/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -845,13 +845,13 @@ function vTarefas(){
  const kp=(k,c,l)=>`<div class="kpi lnk ${U.tf===k?'on':''}" style="--c:var(--${c})" data-a="tf" data-s="${k}"><b>${cnt[k]}</b><span>${l}</span></div>`;
  const byType=S.taskTypes.map((t,i)=>({l:t,v:S.tasks.filter(x=>!x.done&&x.type===t).length,c:pc(i),a:`data-a="ttype" data-t="${esc(t)}"`})).filter(x=>x.v);
  return `<div class="kpis">${kp('atrasadas','rose','Atrasadas')}${kp('hoje','sun','Hoje')}${kp('prox7','sky','Próximos 7 dias')}${kp('feitas','mint','Concluídas')}</div>
- <div class="md wide" style="margin-top:12px"><div class="card list-pane tcl" style="max-height:none;position:static"><div class="row" style="margin-bottom:6px"><select data-c="tt" style="flex:1"><option value="">Todos os tipos</option>${S.taskTypes.map(t=>`<option${U.tt===t?' selected':''}>${esc(t)}</option>`).join('')}</select><select data-c="tp" style="flex:1"><option value="">Todos os propósitos</option>${S.purposes.map(t=>`<option${U.tp===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+ <div class="md wide" style="margin-top:12px"><div class="card list-pane tcl" style="max-height:none;position:static"><div class="row" style="margin-bottom:6px"><select data-c="tt" style="flex:1"><option value="">Todos os canais</option>${S.taskTypes.map(t=>`<option${U.tt===t?' selected':''}>${esc(t)}</option>`).join('')}</select><select data-c="tp" style="flex:1"><option value="">Todos os propósitos</option>${S.purposes.map(t=>`<option${U.tp===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
  <div class="row" style="margin-bottom:6px">${btn('newTask',ic('plus')+' Nova tarefa','','soft sm')}${btn('tf','Todas pendentes','data-s="todas"','ghost sm')}${U.tdate?`<span class="chip" style="--c:var(--sun)">Dia ${fdm(U.tdate)} ${btn('tday','✕','data-d="'+U.tdate+'"','ghost sm')}</span>`:''}</div>
  <div>${base.map(t=>`<div class="li clk" data-a="taskOpen" data-id="${t.id}"><div class="av" style="--c:${pc(Math.max(0,S.taskTypes.indexOf(t.type)))};border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(t.date)}</div><div class="grow"><b>${esc(t.type)} · ${nmLink(t.contactId)}</b><span class="mut sml">${t.resp?esc(t.resp)+' · ':''}${esc(t.purpose||'')}${t.time?' · '+esc(t.time):''}</span></div>${t.done?chip('feita','var(--mint)'):(t.date<T?chip('atrasada','var(--rose)'):'')}</div>`).join('')||empty('Nenhuma tarefa neste filtro.')}</div></div>
- <div class="stack">${miniCal()}<div class="card"><h3>Pendentes por tipo</h3>${byType.length?`<div class="row" style="gap:20px;align-items:flex-start">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+' tarefas'})}<div style="flex:1;min-width:150px">${hbars(byType)}</div></div><div class="sml mut">Toque num tipo para ver as tarefas dele.</div>`:empty('Tudo em dia.')}</div>${loadCard()}</div></div>`}
+ <div class="stack">${miniCal()}<div class="card"><h3>Pendentes por canal</h3>${byType.length?`<div class="row" style="gap:20px;align-items:flex-start">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+' tarefas'})}<div style="flex:1;min-width:150px">${hbars(byType)}</div></div><div class="sml mut">Toque num canal para ver as tarefas dele.</div>`:empty('Tudo em dia.')}</div>${loadCard()}</div></div>`}
 
 /* --- Agenda › Histórico --- */
-const CHD=[['tipo','Interações por tipo'],['mes','Interações por mês'],['quem','Quem conversou'],['sem60','Sem contato há mais de 60 dias'],['resultado','Resultado dos contatos'],['proposito','Interações por propósito'],['dow','Dia da semana'],['mais','Parceiros mais contatados'],['igreja','Contatos por igreja'],['pres','Visitas presenciais por mês'],['tarefas','Tarefas'],['campanha','Interações por campanha']];
+const CHD=[['tipo','Interações por canal'],['mes','Interações por mês'],['quem','Quem conversou'],['sem60','Sem contato há mais de 60 dias'],['resultado','Resultado dos contatos'],['proposito','Interações por propósito'],['dow','Dia da semana'],['mais','Parceiros mais contatados'],['igreja','Contatos por igreja'],['pres','Visitas presenciais por mês'],['tarefas','Tarefas'],['campanha','Interações por campanha']];
 let CHL=8;
 const cntBy=(L,fn,fk,lab)=>{const m=new Map();L.forEach(h=>{const k=fn(h);if(k==null||k==='')return;m.set(k,(m.get(k)||0)+1)});return [...m].sort((a,b)=>b[1]-a[1]).slice(0,CHL).map(([k,v],i)=>({l:lab?lab(k):k,v,c:pc(i),a:`data-a="hflt" data-k="${fk}" data-v="${esc(k)}"`}))};
 function chartItems(k,L){
@@ -882,7 +882,7 @@ function vHist(){
  const sel=U.hsel&&S.history.find(x=>x.id===U.hsel);
  const charts=chs.length?`<div class="grid3">${chs.map(k=>{const it=chartItems(k,L);return `<div class="card hchart"><b style="font-size:13px">${CHD.find(c=>c[0]===k)[1]}</b><div class="hcb">${it.length?hbars(it.slice(0,5)):empty('Sem dados.')}</div><button class="btn soft sm hview" data-a="hview" data-k="${k}">Visualizar</button></div>`}).join('')}</div>`:'<div class="mut sml">Nenhum gráfico escolhido. Toque em Editar gráficos.</div>';
  return `<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Interações</h3>${btn('hcharts',ic('edit')+' Editar gráficos','','soft sm')}</div>${charts}<div class="sml mut" style="margin-top:6px">Toque numa barra para filtrar a lista abaixo.</div></div>
- <div class="md wide ${sel?'has-sel':''}"><div class="card list-pane" style="position:static;max-height:none"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:140px"><input id="q" data-k="hq" placeholder="Buscar no histórico" value="${esc(U.hq)}"></div><select data-c="hp" style="width:auto"><option value="7"${U.hp==='7'?' selected':''}>7 dias</option><option value="31"${U.hp==='31'?' selected':''}>31 dias</option><option value="365"${U.hp==='365'?' selected':''}>12 meses</option><option value="tudo"${U.hp==='tudo'?' selected':''}>Tudo</option></select><select data-c="ht" style="width:auto"><option value="">Todos os tipos</option>${S.taskTypes.map(t=>`<option${U.ht===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
+ <div class="md wide ${sel?'has-sel':''}"><div class="card list-pane" style="position:static;max-height:none"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:140px"><input id="q" data-k="hq" placeholder="Buscar no histórico" value="${esc(U.hq)}"></div><select data-c="hp" style="width:auto"><option value="7"${U.hp==='7'?' selected':''}>7 dias</option><option value="31"${U.hp==='31'?' selected':''}>31 dias</option><option value="365"${U.hp==='365'?' selected':''}>12 meses</option><option value="tudo"${U.hp==='tudo'?' selected':''}>Tudo</option></select><select data-c="ht" style="width:auto"><option value="">Todos os canais</option>${S.taskTypes.map(t=>`<option${U.ht===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
  <div class="row">${btn('newHist',ic('plus')+' Registrar histórico','','soft sm')}${U.hfk?`<span class="chip" style="--c:var(--sun)">Filtro: ${esc(U.hfk)} ${btn('hfclear','✕','','ghost sm')}</span>`:''}</div><div class="sml mut" style="margin:6px 0">${list.length} registro(s)</div>
  ${list.map(h=>`<div class="li clk ${U.hsel===h.id?'sel':''}" data-a="hsel" data-id="${h.id}"><div class="av" style="--c:var(--sky);border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(h.date)}</div><div class="grow"><b>${esc(hName(h))}</b><span class="mut sml">${esc(h.type)}${h.by?' · '+esc(h.by):''}</span></div></div>`).join('')||empty('Nenhum registro neste filtro.')}</div>
  <div class="detail-pane">${sel?`<div class="card"><button class="btn ghost sm back" data-a="hback" style="margin-bottom:8px">${ic('chev')} Voltar</button><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${esc(hName(sel))}</h3>${btn('editHist',ic('edit')+' Editar','data-id="'+sel.id+'"','soft sm')}</div><div class="row" style="margin-bottom:8px">${chip(sel.type,'var(--sky)')}${sel.by?chip(sel.by,'var(--peach)'):''}<span class="sml mut">${fd(sel.date)} ${esc(sel.time||'')}</span>${sel.result?chip(sel.result,'var(--mint)'):''}${sel.purpose?chip(sel.purpose,'var(--lav)'):''}</div>${histBody(sel)}</div>`:`<div class="card empty">${ic('clock')}<br>Toque numa interação para abrir aqui.</div>`}</div></div>`}
@@ -938,10 +938,12 @@ function miniCal2(w){
  const dots=ds=>{const ts=S.tasks.filter(t=>t.date===ds&&!t.done),es=S.events.filter(x=>x.date===ds&&!x.done);const tp=[...new Set(ts.map(t=>t.type))].slice(0,4).map(t=>`<i style="background:${pc(Math.max(0,S.taskTypes.indexOf(t)))}"></i>`).join('');return `<div class="dots">${tp}${es.length?'<i style="background:var(--pri)"></i>':''}</div>`};
  return `<div class="card tbox"><div class="row" style="justify-content:space-between;margin-bottom:4px;flex-wrap:nowrap"><span class="row" style="gap:3px;flex-wrap:nowrap"><button class="ib sm" data-a="cnav" data-w="${w}" data-d="-1" aria-label="Mês anterior">${ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"')}</button><button class="btn ghost sm hoje" data-a="chj">Hoje</button></span><b style="font-size:14px">Calendário · ${MESL[m].toLowerCase()} ${y}</b><span class="row" style="gap:2px;flex-wrap:nowrap"><button class="ib sm ${U.calLink?'lnkon':''}" data-a="clink" title="${U.calLink?'Calendários sincronizados (toque para desligar)':'Calendários independentes (toque para sincronizar)'}" aria-label="Sincronizar calendários">${CHAIN}</button><button class="ib sm" data-a="cnav" data-w="${w}" data-d="1" aria-label="Próximo mês">${ic('chev')}</button></span></div>
  <div class="mini">${['D','S','T','Q','Q','S','S'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.map(c=>c?`<button class="d ${c===TODAY?'t':''} ${c===U.tdate?'s':''} ${isHolV(c)?'hol':''}" data-a="tday" data-d="${c}"${isHolV(c)?' title="Feriado: '+esc(holNm(c))+'"':''}>${+c.slice(8)}${dots(c)}</button>`:'<div></div>').join('')}</div></div>`}
-function taskPanel(t){
- return `<div class="card"><button class="btn ghost sm back" data-a="tback" style="margin-bottom:8px">${ic('chev')} Voltar</button><h3 style="margin:0 0 8px">${esc(t.type)} · ${nmLink(t.contactId)}</h3>
- <div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(t.rec||'—')}</div></div>
- <div class="fld full" style="margin-top:10px"><label>Descrição e anotações</label><textarea id="tdesc" rows="7" data-rte="1" data-rk="tdesc:${t.id}">${esc(t.desc||'')}</textarea></div>
+function taskPanel(t){const s=tkS(t);
+ return `<div class="card"><button class="btn ghost sm back" data-a="tback" style="margin-bottom:8px">${ic('chev')} Voltar</button><h3 style="margin:0 0 2px;overflow-wrap:anywhere">${esc(s.title)}</h3><div style="margin-bottom:8px">${nmLink(t.contactId)}</div>
+ <div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Frente</small>${esc(frOf(t).name)}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Canal</small>${esc(t.type||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(tkRep(t)||'—')}</div></div>
+ ${t.auto==='freq'&&!t.done?fqRem(t):''}
+ <div class="fld full" style="margin-top:10px"><label>Descrição (contexto e por que fazer)</label><textarea id="tdesc" rows="5" data-rte="1" data-rk="tdesc:${t.id}">${esc(s.desc)}</textarea></div>
+ <div class="fld full" style="margin-top:10px"><label>Mensagem pronta (só o texto a enviar)</label><textarea id="tmsg" rows="7" class="msgta">${esc(tkMsg(t))}</textarea><div class="row" style="margin-top:6px"><button type="button" class="btn soft sm" data-a="tkCp">${ic('copy')} Copiar mensagem</button>${t.auto==='freq'&&!t.done&&!s.msg&&fqList(t).length>1?btn('fqNext','Outra sugestão','data-id="'+t.id+'"','ghost sm'):''}</div></div>
  <div class="row" style="margin-top:10px"><button class="btn danger" data-a="delTask" data-id="${t.id}" aria-label="Apagar">${ic('trash')}</button><span class="grow"></span><button class="btn soft" data-a="editTask" data-id="${t.id}">Editar tudo</button>${t.done?'':`<button class="btn soft" data-a="taskDone" data-id="${t.id}">Concluído</button>`}<button class="btn" data-a="taskSave" data-id="${t.id}">Salvar</button></div></div>`}
 function vTarefas(){
  const T=TODAY,w=addD(7);
@@ -952,16 +954,16 @@ function vTarefas(){
  const kp=(k,c,l)=>`<div class="kpi lnk ${U.tf===k?'on':''}" style="--c:var(--${c})" data-a="tf" data-s="${k}"><b>${cnt[k]}</b><span>${l}</span></div>`;
  const byType=S.taskTypes.map((t,i)=>({l:t,v:S.tasks.filter(x=>!x.done&&x.type===t).length,c:pc(i),a:`data-a="ttype" data-t="${esc(t)}"`})).filter(x=>x.v);
  const sel=U.tsel&&S.tasks.find(x=>x.id===U.tsel);
- const filt=`<div class="card tfilt"><select data-c="tt" style="width:100%;margin-bottom:6px"><option value="">Todos os tipos</option>${S.taskTypes.map(t=>`<option${U.tt===t?' selected':''}>${esc(t)}</option>`).join('')}</select><select data-c="tp" style="width:100%;margin-bottom:6px"><option value="">Todos os propósitos</option>${S.purposes.map(t=>`<option${U.tp===t?' selected':''}>${esc(t)}</option>`).join('')}</select><div class="row" style="flex-wrap:nowrap">${btn('newTask',ic('plus')+' Nova tarefa','','soft sm')}${btn('tf','Todas pendentes','data-s="todas"','ghost sm')}</div>${U.tdate?`<div class="row" style="margin-top:6px"><span class="chip" style="--c:var(--sun)">Dia ${fdm(U.tdate)} ${btn('tday','✕','data-d="'+U.tdate+'"','ghost sm')}</span></div>`:''}</div>`;
- const chart=`<div class="card tbox"><b style="font-size:14px">Pendentes por tipo</b>${byType.length?`<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap;margin-top:4px"><div style="flex:none;transform:scale(.7);transform-origin:top left;width:105px;height:105px">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+''})}</div><div style="flex:1;min-width:0">${hbars(byType)}</div></div>`:empty('Tudo em dia.')}</div>`;
- const list=`<div class="card list-pane tcl" style="max-height:none;position:static">${base.map(t=>`<div class="li clk ${U.tsel===t.id?'sel':''}" data-a="taskOpen" data-id="${t.id}"><div class="av" style="--c:${pc(Math.max(0,S.taskTypes.indexOf(t.type)))};border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(t.date)}</div><div class="grow"><b>${esc(t.type)} · ${nmLink(t.contactId)}</b><span class="mut sml">${t.resp?esc(t.resp)+' · ':''}${esc(t.purpose||'')}${t.time?' · '+esc(t.time):''}</span></div>${t.done?chip('feita','var(--mint)'):(t.date<T?chip('atrasada','var(--rose)'):'')}</div>`).join('')||(U.tdate&&S.events.some(e=>e.date===U.tdate&&!e.done)?'':empty('Nenhuma tarefa neste filtro.'))}${U.tdate?S.events.filter(e=>e.date===U.tdate&&!e.done).map(e=>`<div class="li clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><div class="av" style="--c:var(--pri);border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(e.date)}</div><div class="grow"><b>${esc(e.kind||'Compromisso')} · ${esc(e.title||'')}</b></div></div>`).join(''):''}</div>`;
+ const filt=`<div class="card tfilt"><select data-c="tt" style="width:100%;margin-bottom:6px"><option value="">Todos os canais</option>${S.taskTypes.map(t=>`<option${U.tt===t?' selected':''}>${esc(t)}</option>`).join('')}</select><select data-c="tp" style="width:100%;margin-bottom:6px"><option value="">Todos os propósitos</option>${S.purposes.map(t=>`<option${U.tp===t?' selected':''}>${esc(t)}</option>`).join('')}</select><div class="row" style="flex-wrap:nowrap">${btn('newTask',ic('plus')+' Nova tarefa','','soft sm')}${btn('tf','Todas pendentes','data-s="todas"','ghost sm')}</div>${U.tdate?`<div class="row" style="margin-top:6px"><span class="chip" style="--c:var(--sun)">Dia ${fdm(U.tdate)} ${btn('tday','✕','data-d="'+U.tdate+'"','ghost sm')}</span></div>`:''}</div>`;
+ const chart=`<div class="card tbox"><b style="font-size:14px">Pendentes por canal</b>${byType.length?`<div class="row" style="gap:10px;align-items:flex-start;flex-wrap:nowrap;margin-top:4px"><div style="flex:none;transform:scale(.7);transform-origin:top left;width:105px;height:105px">${donut(byType,{center:byType.reduce((a,b)=>a+b.v,0)+''})}</div><div style="flex:1;min-width:0">${hbars(byType)}</div></div>`:empty('Tudo em dia.')}</div>`;
+ const list=`<div class="card list-pane tcl" style="max-height:none;position:static">${base.map(t=>`<div class="li clk ${U.tsel===t.id?'sel':''}" data-a="taskOpen" data-id="${t.id}"><div class="av" style="--c:${pc(Math.max(0,S.taskTypes.indexOf(t.type)))};border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(t.date)}</div><div class="grow"><b class="tkt">${esc(tkTitle(t))}</b>${tkSub(t,'l')}</div><span class="mut sml" style="flex:none">${esc(t.time||'')}</span>${t.done?chip('feita','var(--mint)'):(t.date<T?chip('atrasada','var(--rose)'):'')}</div>`).join('')||(U.tdate&&S.events.some(e=>e.date===U.tdate&&!e.done)?'':empty('Nenhuma tarefa neste filtro.'))}${U.tdate?S.events.filter(e=>e.date===U.tdate&&!e.done).map(e=>`<div class="li clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><div class="av" style="--c:var(--pri);border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(e.date)}</div><div class="grow"><b>${esc(e.kind||'Compromisso')} · ${esc(e.title||'')}</b></div></div>`).join(''):''}${fqDay(U.tdate)}</div>`;
  return `<div class="kpis">${kp('atrasadas','rose','Atrasadas')}${kp('hoje','sun','Hoje')}${kp('prox7','sky','Próximos 7 dias')}${kp('feitas','mint','Concluídas')}</div>
  <div class="trow">${filt}${chart}${miniCal2('a')}${loadCard2()}</div>
  <div class="md wide ${sel?'has-sel':''}" style="margin-top:12px">${list}<div class="detail-pane">${sel?taskPanel(sel):`<div class="card empty">${ic('check')}<br>Toque numa tarefa para abrir aqui.</div>`}</div></div>`}
 Object.assign(A,{
  taskOpen(d){U.tsel=d.id;render();if(innerWidth<900)scrollTo(0,0)},
  tback(){U.tsel=null;render()},
- taskSave(d){const t=S.tasks.find(x=>x.id===d.id),el=$('#tdesc');if(t&&el){t.desc=el.value;commit();toast('Salvo')}},
+ taskSave(d){const t=S.tasks.find(x=>x.id===d.id),el=$('#tdesc');if(t&&el){Object.assign(t,tkDiff(t,{title:tkS(t).title,desc:el.value,msg:($('#tmsg')||{value:tkMsg(t)}).value}));commit();toast('Salvo')}},
  delTask(d){ask('Apagar esta tarefa?',()=>{U.tsel=null;S.tasks=S.tasks.filter(x=>x.id!==d.id);commit()})},
  chj(){U.calA=new Date(TODAY.slice(0,4),+TODAY.slice(5,7)-1,1);U.calB=new Date(U.calA.getTime());render()},
  cnav(d){const k=d.w==='a'?'calA':'calB',o=d.w==='a'?'calB':'calA';calMonth('a');calMonth('b');const f=x=>new Date(x.getFullYear(),x.getMonth()+ +d.d,1);U[k]=f(U[k]);if(U.calLink!==false)U[o]=f(U[o]);render()},
@@ -1060,7 +1062,7 @@ function homeDay(){
  const hd=U.hd||TODAY,isT=hd===TODAY;
  const tk=S.tasks.filter(t=>!t.done&&(isT?t.date<=TODAY:t.date===hd)).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
  const ev=S.events.filter(e=>e.date===hd&&!e.done).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b></div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div>${t.purpose?chip(t.purpose,'var(--lav)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
+ const trow=t=>{const late=t.date<TODAY;return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluir">${t.done?ic('check'):''}</button><div class="grow clk" data-a="homeOpen" data-k="t" data-id="${t.id}"><b class="tkt">${esc(tkTitle(t))}</b>${tkSub(t,'n')}</div><div class="clk" data-a="homeOpen" data-k="t" data-id="${t.id}" style="text-align:right;flex:none"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${late?'Atrasada ':''}${fdm(t.date)} ${esc(t.time||'')}</div></div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}</div>`};
  const erow=e=>`<div class="li"><div class="av" style="--c:var(--sun);border-radius:14px;font-size:12px;line-height:1.1;text-align:center;flex:none">${esc(e.time||'--')}</div><div class="grow clk" data-a="homeOpen" data-k="e" data-id="${e.id}"><b>${esc(e.title)}</b><span class="mut sml">${esc(e.kind||'')}${e.place?' · '+esc(e.place):''}</span></div>${ibtn('editEvent','edit','data-id="'+e.id+'"','Editar evento')}</div>`;
  const arrow=(d,l)=>`<button class="ib sm" data-a="hday" data-d="${d}" aria-label="${l}">${d<0?ic('chev').replace('<svg','<svg style="transform:rotate(180deg)"'):ic('chev')}</button>`;
  return `<div class="card hday"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px">${arrow(-1,'Dia anterior')}<h3 class="clk" data-a="goTarefasHoje" title="Abrir Agenda › Tarefas" style="margin:0;text-align:center;flex:1">${ic('task')} ${isT?'Para fazer hoje':'Para fazer · '+fd(hd)}</h3>${arrow(1,'Próximo dia')}</div>${isT?'':`<div class="row" style="justify-content:center;margin-bottom:6px">${btn('hdayToday','Voltar para hoje','','soft sm')}</div>`}
@@ -1082,7 +1084,7 @@ function vInicio(){
 function bigView(k,id){
  const m=$('#modal');let body='',acts='';
  if(k==='t'){const t=S.tasks.find(x=>x.id===id);if(!t)return;
-  body=`<h2 style="margin:0 0 8px">${esc(t.type)} · ${esc(nameOf(t.contactId))}</h2><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(t.rec||'—')}</div></div><h4 class="fsec">Descrição</h4>${txBlock(t.desc,'',{empty:'Sem descrição.'})}`;
+  body=`<h2 style="margin:0 0 2px;overflow-wrap:anywhere">${esc(tkTitle(t))}</h2><div style="margin-bottom:8px"><b>${esc(nameOf(t.contactId))}</b></div><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Frente</small>${esc(frOf(t).name)}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Canal</small>${esc(t.type||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(tkRep(t)||'—')}</div></div>${tkBody(t)}`;
   acts=`<button type="button" class="btn danger" data-a="bigDel" data-k="t" data-id="${id}" aria-label="Apagar">${ic('trash')}</button><span class="sp"></span>${t.done?'':`<button type="button" class="btn soft" data-a="bigDone" data-k="t" data-id="${id}">Concluído</button>`}<button type="button" class="btn" data-a="bigEdit" data-k="t" data-id="${id}">${ic('edit')} Editar</button>`}
  else{const e=S.events.find(x=>x.id===id);if(!e)return;
   body=`<h2 style="margin:0 0 8px">${esc(e.title)}</h2><div class="kv"><div><small>Data</small>${fd(e.date)} ${esc(e.time||'')}</div><div><small>Tipo</small>${esc(e.kind||'—')}</div><div><small>Parceiro</small>${esc(e.contactId?nameOf(e.contactId):'—')}</div><div><small>Local ou link</small>${esc(e.place||'—')}</div></div><h4 class="fsec">Notas</h4>${txBlock(e.notes,'',{empty:'Sem notas.'})}`;
@@ -1385,6 +1387,7 @@ const alCopy=f=>(f.al||[]).map(a=>({id:'a'+uid(),m:a.m}));
 function autoFields(au,c,date,old){
  const fr=frById(au.frente)||frById('fr_outros')||{},dur=+au.dur||+fr.dur||15;
  const r={frente:fr.id||au.frente,dur,resp:respFor(au,c)};
+ if(old&&(old.title||old.msg))['title','msg','desc'].forEach(k=>{if(old[k]!==undefined)r[k]=old[k]});
  if(old&&old.time!==undefined&&old.frente){r.time=old.time;r.dur=old.dur||dur;r.resp=old.resp||r.resp;r.al=old.al||alCopy(fr)}
  else{r.time=freeSlot(date,au.time||fr.time||'',dur);r.al=alCopy(fr)}
  return r}
@@ -1497,15 +1500,16 @@ function conflicts(date,time,dur,ignoreId){
  const st=tmin(time);if(st===null)return[];const en=st+(+dur||30);
  const L=[];S.tasks.forEach(t=>{if(t.date===date&&t.time&&!t.done&&t.id!==ignoreId&&tmin(t.time)<en&&tmin(t.time)+(+t.dur||30)>st)L.push(t)});
  S.events.forEach(e=>{if(e.date===date&&e.time&&!e.done&&e.id!==ignoreId&&tmin(e.time)<en&&tmin(e.time)+(+e.dur||60)>st)L.push(e)});return L}
-function taskDefs(){return [{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'resp',label:'Responsável',type:'select',opts:respOpts()},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'desc',label:'Descrição',type:'textarea'}]}
+function taskDefs(){return [{k:'title',label:'Título da tarefa',type:'text',full:1},{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'resp',label:'Responsável',type:'select',opts:respOpts()},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'desc',label:'Descrição (contexto e por que fazer)',type:'textarea'},{k:'msg',label:'Mensagem pronta (só o texto a enviar)',type:'msgt'}]}
 function taskForm(id,preset={}){
  const t=id?S.tasks.find(x=>x.id===id):null;
- const base=t?Object.assign({},t):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],resp:me(),frente:(preset.frente||'fr_outros')},preset);
+ const base=t?Object.assign({},t,tkForm(t),preset.__v||{}):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],resp:me(),frente:(preset.frente||'fr_outros')},preset);
  if(!t){const f=frById(base.frente);if(!base.dur)base.dur=durOf(base.type);if(!base.time)base.time=freeSlot(base.date,(f&&f.time)||'09:00',+base.dur)}
  const s=t&&serOf(t),al=t?(t.al||[]):(preset.al||alCopy(frById(base.frente)||{}));
  openForm({title:t?'Editar tarefa':'Nova tarefa',vals:base,defs:taskDefs(),extra:repEd(s?s.rep:null)+alEd(al),saveLabel:'Salvar',
   save:(v,frm)=>{
-   if(!v.date||!v.time){toast('Toda tarefa precisa de dia e hora.');setTimeout(()=>taskForm(id,Object.assign({},preset,v,{al:readAl(frm)})),120);return}
+   if(!v.date||!v.time){toast('Toda tarefa precisa de dia e hora.');setTimeout(()=>taskForm(id,t?{__v:v}:Object.assign({},preset,v,{al:readAl(frm)})),120);return}
+   if(t)tkDiff(t,v);
    v.dur=Math.max(5,+v.dur||durOf(v.type));v.al=readAl(frm);const rep=readRep(frm,v.date);
    saveTaskA13(t,v,rep)},
   del:t?()=>{askDelTask(t)}:null});
@@ -1528,7 +1532,7 @@ function makeSeries(t,rep){
 function askScope(title,opts,cb){
  const d=$('#dlg');d.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>${esc(title)}</b></div><div class="stack" style="margin:10px 0">${opts.map(o=>`<button class="btn soft scp" data-k="${o[0]}">${o[1]}</button>`).join('')}</div><div class="sh-f"><span class="sp"></span><button class="btn ghost" data-a="closeD">Cancelar</button></div></div>`;d.classList.add('on');
  d.querySelectorAll('.scp').forEach(b=>b.onclick=()=>{closeD();cb(b.dataset.k)})}
-const SERF=['contactId','type','purpose','desc','time','dur','resp','frente','al'];
+const SERF=['contactId','title','type','purpose','desc','msg','time','dur','resp','frente','al'];
 function futureInst(s,from){return S.tasks.filter(t=>t.ser===s.id&&!t.done&&(t.od||t.date)>=from)}
 function applySeriesEdit(t,s,v,rep,sc){
  const od=t.od||t.date,tplOf=x=>{const o={};SERF.forEach(k=>{o[k]=x[k]});return o};
@@ -1582,7 +1586,7 @@ function frForm(id){
 function auForm(id){
  const a=id?S.autos.find(x=>x.id===id):null;
  openForm({title:a?'Editar automação':'Nova automação',vals:a||{on:1,trig:'aniv',frente:'fr_aniv',type:'Ligar',purpose:'Parabenizar',dur:15,off:0,desc:'',time:''},
-  defs:[{k:'name',label:'Nome da automação',type:'text',full:1},{k:'trig',label:'Quando acontece',type:'select',opts:Object.keys(TRIG_PT).map(k=>({v:k,l:TRIG_PT[k]}))},{k:'on',label:'Ligada',type:'check'},{k:'frente',label:'Frente da tarefa',type:'select',opts:frOpts()},{k:'type',label:'Tipo da tarefa (vazio = o do contato)',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'time',label:'Hora (vazio = a da Frente)',type:'time'},{k:'dur',label:'Duração (min)',type:'number'},{k:'off',label:'Dias de diferença (ex.: -1 = um dia antes)',type:'number'},{k:'resp',label:'Responsável (vazio = regra geral)',type:'select',opts:S.respRules.map(r=>({v:r.id,l:r.name}))},{k:'desc',label:'Texto da tarefa (use {nome}, {conjuge}, {valor})',type:'textarea',full:1}],
+  defs:[{k:'name',label:'Nome da automação',type:'text',full:1},{k:'trig',label:'Quando acontece',type:'select',opts:Object.keys(TRIG_PT).map(k=>({v:k,l:TRIG_PT[k]}))},{k:'on',label:'Ligada',type:'check'},{k:'frente',label:'Frente da tarefa',type:'select',opts:frOpts()},{k:'type',label:'Canal (vazio = o do contato)',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'time',label:'Hora (vazio = a da Frente)',type:'time'},{k:'dur',label:'Duração (min)',type:'number'},{k:'off',label:'Dias de diferença (ex.: -1 = um dia antes)',type:'number'},{k:'resp',label:'Responsável (vazio = regra geral)',type:'select',opts:S.respRules.map(r=>({v:r.id,l:r.name}))},{k:'desc',label:'Texto da tarefa (use {nome}, {conjuge}, {valor})',type:'textarea',full:1}],
   save:v=>{v.dur=Math.max(5,+v.dur||15);v.off=+v.off||0;if(a)Object.assign(a,v);else S.autos.push(Object.assign({id:'au_'+uid()},v));commit()},
   del:a?()=>{S.autos=S.autos.filter(x=>x.id!==id);commit()}:null})}
 function rrForm(id){
@@ -1600,7 +1604,7 @@ function frentesTab(){
  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Frentes</h3>${btn('frNew','+ Nova Frente','','soft sm')}</div>${frs}</div>
  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Automações de tarefas</h3>${btn('auNew','+ Nova','','soft sm')}</div><div class="sml mut" style="margin:4px 0">Tarefas que o Elo cria sozinho (parabéns, agradecimento, retorno periódico).</div>${aus}</div>
  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Responsável pelas tarefas automáticas</h3>${btn('rrNew','+ Nova regra','','soft sm')}</div><div class="sml mut" style="margin:4px 0">Marque a regra em uso. Hoje: tudo com ${esc(respFor(null,{}))}.</div>${rrs}</div>
- <div class="card"><h3>Duração padrão por tipo de tarefa</h3><div class="sml mut" style="margin:4px 0">Múltiplos de 15 minutos, mas você pode digitar qualquer valor.</div>${durs}</div></div>`}
+ <div class="card"><h3>Duração padrão por canal</h3><div class="sml mut" style="margin:4px 0">Múltiplos de 15 minutos, mas você pode digitar qualquer valor.</div>${durs}</div></div>`}
 Object.assign(A,{
  alAdd(d,e){const b=e.target.closest('#alBox')||document.querySelector('#alBox');const box=document.querySelector('#frm #alBox');if(!box)return;box.insertAdjacentHTML('beforeend',alRow(+d.m<0?30:+d.m))},
  alDel(d,e){const r=e.target.closest('.alrow');if(r)r.remove()},
@@ -1639,7 +1643,7 @@ function calItems(from,to){
  ensureSeries(to);
  const off=frOffSet(),mine=devGet('who','todas')==='minhas',out=[];
  S.tasks.forEach(t=>{if(t.date<from||t.date>to||!t.time)return;if(off.has(t.frente||'fr_outros'))return;if(mine&&!whoMine(t))return;
-  const f=frOf(t);out.push({k:'t',id:t.id,o:t,date:t.date,start:tmin(t.time),dur:+t.dur||30,color:f.color,title:t.type+(t.contactId?' · '+nameOf(t.contactId):''),done:!!t.done,late:!t.done&&t.date<TODAY})});
+  const f=frOf(t);out.push({k:'t',id:t.id,o:t,date:t.date,start:tmin(t.time),dur:+t.dur||30,color:f.color,title:tkTitle(t)+(t.contactId?' · '+nameOf(t.contactId):''),done:!!t.done,late:!t.done&&t.date<TODAY})});
  S.events.forEach(e=>{if(e.date<from||e.date>to||!e.time)return;if(off.has(e.frente||'fr_outros'))return;
   const f=frById(e.frente)||frById('fr_outros')||{color:'#C9B5EA'};out.push({k:'e',id:e.id,o:e,date:e.date,start:tmin(e.time),dur:+e.dur||60,color:f.color,title:e.title||e.kind||'Compromisso',done:!!e.done,late:false})});
  return out}
@@ -1662,8 +1666,8 @@ function vCal(){
  const byDay={};days.forEach(d=>byDay[d]=[]);items.forEach(it=>byDay[it.date].push(it));days.forEach(d=>layoutDay(byDay[d]));
  const od=overdueList(),ut=untimedList(),mine=devGet('who','todas')==='minhas';
  const strip=(key,label,list,rowf)=>list.length?`<div class="card gc-strip"><button class="btn ghost sm" data-a="calStrip" data-s="${key}">${U['gs_'+key]?'▾':'▸'} ${label} (${list.length})</button>${U['gs_'+key]?`<div class="gc-sl">${list.slice(0,40).map(rowf).join('')}${list.length>40?'<div class="mut sml">…e mais '+(list.length-40)+'.</div>':''}</div>`:''}</div>`:'';
- const odRow=t=>`<div class="li"><div class="grow"><b>${esc(t.type)}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml" style="color:#B24A62">${fdm(t.date)} ${esc(t.time||'')}</span></div>${btn('cmDone','Concluir','data-k="t" data-id="'+t.id+'"','soft sm')}${btn('cmMove','Reagendar','data-k="t" data-id="'+t.id+'"','ghost sm')}</div>`;
- const utRow=t=>`<div class="li"><div class="grow"><b>${esc(t.type)}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${fdm(t.date)} · sem horário</span></div>${btn('editTask','Marcar horário','data-id="'+t.id+'"','soft sm')}</div>`;
+ const odRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml" style="color:#B24A62">${fdm(t.date)} ${esc(t.time||'')}</span></div>${btn('cmDone','Concluir','data-k="t" data-id="'+t.id+'"','soft sm')}${btn('cmMove','Reagendar','data-k="t" data-id="'+t.id+'"','ghost sm')}</div>`;
+ const utRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${fdm(t.date)} · sem horário</span></div>${btn('editTask','Marcar horário','data-id="'+t.id+'"','soft sm')}</div>`;
  const utAll=ut.length?`<div class="row" style="margin:6px 0">${btn('calAutoTime','Agendar todas automaticamente','','soft sm')}<span class="sml mut">usa a hora padrão da Frente</span></div>`:'';
  const head=`<div class="gc-head"><div class="row" style="flex-wrap:nowrap;gap:2px">${ibtn('calNav','chev','data-d="-1"','Anterior').replace('<svg','<svg style="transform:rotate(180deg)"')}${ibtn('calNav','chev','data-d="1"','Próximo')}</div><b class="gc-ttl">${calTitle(from,sp.n)}</b><span class="sp"></span><button class="gc-tday" data-a="calToday" title="Voltar para hoje" aria-label="Hoje">${+TODAY.slice(8)}</button><div class="gc-vw"><button class="btn soft sm" data-a="calViewMenu">${vl} ▾</button>${U.calVM?`<div class="gc-pop">${CALV.map(x=>`<button data-a="calSetView" data-v="${x[0]}"${v===x[0]?' class="on"':''}>${x[1]}</button>`).join('')}</div>`:''}</div></div>`;
  const tools=`<div class="gc-tools"><div class="row" style="gap:6px">${btn('newTask',ic('plus')+' Tarefa','','soft sm')}${btn('newEvent',ic('plus')+' Compromisso','','ghost sm')}<span class="sp"></span><div class="seg gc-seg"><button class="${mine?'':'on'}" data-a="calWho" data-w="todas">Todas</button><button class="${mine?'on':''}" data-a="calWho" data-w="minhas">Minhas</button></div><button class="ib sm" data-a="calDens" title="Tamanho das linhas" aria-label="Densidade">${ic('sliders')}</button></div>
@@ -1761,10 +1765,10 @@ function moveItem(k,id,date,time){
 function calMenu(k,id){
  const o=k==='t'?S.tasks.find(x=>x.id===id):S.events.find(x=>x.id===id);if(!o)return;
  const f=k==='t'?frOf(o):(frById(o.frente)||{name:'',color:'#ccc'}),who=o.contactId&&cById(o.contactId),ch=(o.churchId&&chById(o.churchId))||(o.contactId&&chById(o.contactId));
- const title=k==='t'?o.type+(o.contactId?' · '+nameOf(o.contactId):''):(o.title||o.kind);
- const m=$('#modal'),s=k==='t'?serOf(o):serOfE(o),tx=k==='t'?o.desc:o.notes,d=`data-k="${k}" data-id="${id}"`;
+ const title=k==='t'?tkTitle(o)+(o.contactId?' · '+nameOf(o.contactId):''):(o.title||o.kind);
+ const m=$('#modal'),s=k==='t'?serOf(o):serOfE(o),tx=k==='t'?'':o.notes,d=`data-k="${k}" data-id="${id}"`;
  m.innerHTML=`<div class="ov" data-a="closeM"></div><div class="sheet"><div class="sh-h"><b>${esc(title)}</b><button type="button" class="ib sm" data-a="closeM" aria-label="Fechar">${ic('x')}</button></div>
- <div class="sml mut" style="margin-bottom:8px"><i class="frd" style="background:${esc(f.color)}"></i> ${esc(f.name)} · ${fd(o.date)} ${esc(o.time||'')}${o.dur?' · '+o.dur+' min':''}${o.resp?' · '+esc(o.resp):''}${s?' · ↻ '+repLabel(s.rep):''}${o.done?' · concluída':''}</div>${tx?`<div style="margin-bottom:8px;max-height:40vh;overflow:auto">${txBlock(tx,'sml')}</div>`:''}
+ <div class="sml mut" style="margin-bottom:8px"><i class="frd" style="background:${esc(f.color)}"></i> ${esc(f.name)} · ${fd(o.date)} ${esc(o.time||'')}${o.dur?' · '+o.dur+' min':''}${o.resp?' · '+esc(o.resp):''}${s?' · ↻ '+repLabel(s.rep):''}${o.done?' · concluída':''}</div>${k==='t'?`<div class="sml mut" style="margin-bottom:6px">${[o.type,o.purpose].filter(Boolean).map(esc).join(' · ')}</div><div style="margin-bottom:8px;max-height:45vh;overflow:auto">${tkBody(o,'sml')}</div>`:tx?`<div style="margin-bottom:8px;max-height:40vh;overflow:auto">${txBlock(tx,'sml')}</div>`:''}
  <div class="stack">${btn('cmEdit',ic('edit')+' Editar',d,'soft')}${o.done?'':btn('cmDone',ic('check')+' Concluir e registrar no histórico',d,'soft')}${btn('cmDup',ic('copy')+' Duplicar',d,'soft')}${btn('cmMove',ic('clock')+' Mover / Adiar…',d,'soft')}${who||ch?btn('cmOpen',ic('users')+' Abrir '+(who&&!chById(who.id)?'o contato':'a igreja'),d,'soft'):''}${btn('cmDel',ic('trash')+' Excluir',d,'ghost')}</div></div>`;m.classList.add('on')}
 Object.assign(A,{
  cmEdit(d){closeM();d.k==='t'?taskForm(d.id):eventForm(d.id)},
@@ -1784,7 +1788,7 @@ const alSave=o=>{const lim=Date.now()-10*864e5;['dis','snz','fired'].forEach(k=>
 const atMs=(date,time)=>new Date(date+'T'+(time||'00:00')+':00').getTime();
 function alarmAll(from,to){
  const out=[],add=(k,o,title)=>{if(o.done||!o.time||!(o.al||[]).length)return;const base=atMs(o.date,o.time);o.al.forEach(a=>{const at=base-(+a.m||0)*60000;if(at>=from&&at<=to)out.push({key:k+':'+o.id+':'+(+a.m||0),k,id:o.id,at,m:+a.m||0,title,o})})};
- S.tasks.forEach(t=>add('t',t,t.type+(t.contactId?' · '+nameOf(t.contactId):'')));
+ S.tasks.forEach(t=>add('t',t,tkTitle(t)+(t.contactId?' · '+nameOf(t.contactId):'')));
  S.events.forEach(e=>add('e',e,e.title||e.kind||'Compromisso'));
  return out}
 function alarmPending(){
@@ -2425,7 +2429,7 @@ function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  const base=h?Object.assign({},h):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me()},preset);const md=h?modoOf(base):(preset.modo||'online');base.modo=md;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:base,
-  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'iniciou',label:'Quem iniciou a conversa',type:'select',opts:iniOpts(base.contactId)},{k:'date',label:'Data',type:'date'},{k:'type',label:'Tipo',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
+  defs:[{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'iniciou',label:'Quem iniciou a conversa',type:'select',opts:iniOpts(base.contactId)},{k:'date',label:'Data',type:'date'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
   extra:'<div class="sml mut" style="margin-top:6px">Marque “Tarefa” para abrir a tela de Nova tarefa logo depois de salvar. Sem marcar, só fecha.</div>',
   save:v=>{const mk=v.mkTask;delete v.mkTask;const _f=$('#frm'),_p=!!(_f&&_f.elements['f_mPres']&&_f.elements['f_mPres'].checked);v.modo=_p?'presencial':'online';v.presencial=_p;if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
    if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose}),0)},
@@ -2433,10 +2437,10 @@ function histForm(id,preset={}){
  const fr=$('#frm');if(fr)['mOnline','mPres'].forEach(k=>{const e=fr.elements['f_'+k];if(e)e.onchange=()=>{if(e.checked){const o=fr.elements['f_'+(k==='mOnline'?'mPres':'mOnline')];if(o)o.checked=false}}})}
 
 /* ---------- tarefas: nome clicável e abrir o conteúdo ---------- */
-function taskDetail(t){return `<div class="texp"><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(t.rec||'—')}</div></div>${t.desc?`<div style="margin-top:8px">${txBlock(t.desc,'')}</div>`:'<div class="mut sml" style="margin-top:8px">Sem descrição.</div>'}${t.doneDate?`<div class="sml mut" style="margin-top:6px">Feito em ${fd(t.doneDate)} ${esc(t.doneTime||'')}</div>`:''}<div class="row" style="margin-top:8px">${btn('editTask','Editar','data-id="'+t.id+'"','soft sm')}${t.done?'':btn('taskDone','Concluído','data-id="'+t.id+'"','soft sm')}</div></div>`}
+function taskDetail(t){return `<div class="texp"><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(tkRep(t)||'—')}</div><div><small>Frente</small>${esc(frOf(t).name)}</div><div><small>Canal</small>${esc(t.type||'—')}</div></div>${tkBody(t)}${t.doneDate?`<div class="sml mut" style="margin-top:6px">Feito em ${fd(t.doneDate)} ${esc(t.doneTime||'')}</div>`:''}<div class="row" style="margin-top:8px">${btn('editTask','Editar','data-id="'+t.id+'"','soft sm')}${t.done?'':btn('taskDone','Concluído','data-id="'+t.id+'"','soft sm')}</div></div>`}
 function taskRow(t,showName){
  const late=!t.done&&t.date<TODAY,open=!!(U.texp&&U.texp[t.id]);
- return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluído">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''} clk" data-a="taskExp" data-id="${t.id}"><b>${esc(t.type)}${showName||!t.contactId?' · '+nmLink(t.contactId):''}</b><span class="mut sml" style="display:block">${open?'Toque para recolher':(t.desc?(p=>esc(p.slice(0,70))+(p.length>70?'…':''))(txPlain(t.desc).replace(/\s+/g,' ')):'Toque para ver os detalhes')}</span></div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${t.done&&t.doneDate?'Feito '+fdm(t.doneDate)+' '+esc(t.doneTime||''):(late?'Atrasada ':'')+fdm(t.date)+' '+esc(t.time||'')}</div>${t.resp?chip(t.resp,'var(--sky)'):''}${t.purpose?chip(t.purpose,'var(--lav)'):''}${t.rec?chip('↻ '+t.rec,'var(--sun)'):''}</div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}${ibtn('delTask','trash','data-id="'+t.id+'"','Apagar tarefa')}</div>${open?taskDetail(t):''}`}
+ return `<div class="li"><button class="chkbox ${t.done?'on':''}" data-a="toggleTask" data-id="${t.id}" aria-label="Concluído">${t.done?ic('check'):''}</button><div class="grow ${t.done?'done':''} clk" data-a="taskExp" data-id="${t.id}"><b class="tkt">${esc(tkTitle(t))}</b>${tkSub(t,showName?'l':'')}</div><div style="text-align:right"><div class="sml" style="color:${late?'#B24A62':'var(--mut)'};font-weight:700">${t.done&&t.doneDate?'Feito '+fdm(t.doneDate)+' '+esc(t.doneTime||''):(late?'Atrasada ':'')+fdm(t.date)+' '+esc(t.time||'')}</div></div>${ibtn('editTask','edit','data-id="'+t.id+'"','Editar tarefa')}${ibtn('delTask','trash','data-id="'+t.id+'"','Apagar tarefa')}</div>${open?taskDetail(t):''}`}
 
 /* ---------- cadastrar várias pessoas ---------- */
 function bRow(){return `<div class="bt"><input name="b_n" placeholder="Nome"><input name="b_c" placeholder="Cônjuge (opcional)"><input name="b_w" type="tel" placeholder="WhatsApp"><input name="b_s" list="dlBS" placeholder="Sociedade"><button type="button" class="ib sm" data-a="bDel" aria-label="Remover">${ic('x')}</button></div>`}
@@ -2555,7 +2559,7 @@ function relPerson(p,R,rg,isMain){
  const gs=S.gifts.filter(g=>g.contactId===p.id&&relIn(g.date,rg)),sp=spOf(p),tels=telsOf(p,false);
  return `<div class="relp"><div class="row" style="gap:10px;flex-wrap:nowrap">${avatar(p)}<div class="grow"><b class="clk" ${isMain?'':`data-a="openEnt" data-id="${p.id}"`}>${esc(p.nome)}</b>${kinLine(p)}<div class="sml mut">${esc(phOf(p)&&!isPartner(p)?phOf(p).name:(isPartner(p)?'Parceiro · '+tipoNames(p).join(', '):''))}${p.userStatus?' · '+esc(p.userStatus):''}${tels.length?' · '+esc(tels.map(x=>x.n).join(' / ')):''}</div></div><div class="sml" style="text-align:right">${hs.length} interação(ões)${gs.length?'<br>Ofertas '+R$(gs.reduce((a,g)=>a+(+g.amount||0),0)):''}</div></div>
  ${hs.length?hs.map(relHist).join(''):'<div class="mut sml" style="margin-top:6px">Nenhuma interação registrada neste período.</div>'}
- ${ts.length?`<div class="sml" style="margin-top:8px"><b>Tarefas abertas:</b> ${ts.map(t=>`${esc(t.type)} em ${fd(t.date)}${t.date<TODAY?' (atrasada)':''}`).join(' · ')}</div>`:''}</div>`}
+ ${ts.length?`<div class="sml" style="margin-top:8px"><b>Tarefas abertas:</b> ${ts.map(t=>`${esc(tkTitle(t))} em ${fd(t.date)}${t.date<TODAY?' (atrasada)':''}`).join(' · ')}</div>`:''}</div>`}
 function relView(e,R){
  const isC=!!chById(e.id),rg=relRange(R),ids=relGroupIds(e),people=isC?S.contacts.filter(p=>p.igrejaId===e.id):[e];
  const allH=S.history.filter(h=>ids.has(h.contactId)),hs=allH.filter(h=>relIn(h.date,rg)),last=allH.map(h=>h.date).sort().pop()||'';
@@ -2582,7 +2586,7 @@ function relView(e,R){
  <div class="card" style="margin-top:12px"><h3>Campanhas</h3>${camps.map(k=>`<div class="li"><div class="grow"><b>${esc(k.name)}</b><span class="mut sml">${k.sent&&k.sent[e.id]?'Enviada em '+fd(k.sent[e.id]):'Mencionada em interações'}</span></div></div>`).join('')||'<div class="mut sml">Nenhuma campanha.</div>'}</div>
  <div class="card" style="margin-top:12px"><h3>Visitas</h3>${pres.map(h=>`<div class="li"><div class="grow"><b>${fd(h.date)} · ${esc(h.type||'')} · ${esc(nameOf(h.contactId))}</b></div></div>`).join('')}${evs.map(v=>`<div class="li"><div class="grow"><b>${fd(v.date)} · ${esc(v.title||v.kind||'')}</b><span class="mut sml">${esc(v.kind||'')} · agenda${v.done?' · feita':''}</span></div></div>`).join('')}${!pres.length&&!evs.length?'<div class="mut sml">Nenhuma visita no período.</div>':''}</div>
  ${isC?`<div class="card" style="margin-top:12px"><h3>Pedidos desta igreja</h3>${reqs.map(r=>`<div class="li"><div class="grow ${r.done?'done':''}"><b>${esc(r.type)}</b><span class="mut sml">${esc(r.text||'')} · até ${fdm(r.due)}${r.done?' · atendido':''}</span></div></div>`).join('')||'<div class="mut sml">Nenhum pedido.</div>'}</div>`:''}
- <div class="card" style="margin-top:12px"><h3>Tarefas abertas (${opens.length})</h3>${opens.map(t=>`<div class="li"><div class="grow"><b>${esc(t.type)} · ${esc(nameOf(t.contactId))}</b><span class="mut sml">${fd(t.date)} ${esc(t.time||'')}${t.date<TODAY?' · atrasada':''}${t.resp?' · '+esc(t.resp):''}${t.desc?' · '+esc(txPlain(t.desc).slice(0,100)):''}</span></div></div>`).join('')||'<div class="mut sml">Nenhuma tarefa aberta.</div>'}</div></div>`;
+ <div class="card" style="margin-top:12px"><h3>Tarefas abertas (${opens.length})</h3>${opens.map(t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))} · ${esc(nameOf(t.contactId))}</b><span class="mut sml">${fd(t.date)} ${esc(t.time||'')}${t.date<TODAY?' · atrasada':''}${t.resp?' · '+esc(t.resp):''}${t.type?' · '+esc(t.type):''}${(d=>d?' · '+esc(txPlain(d).slice(0,100)):'')(tkS(t).desc)}</span></div></div>`).join('')||'<div class="mut sml">Nenhuma tarefa aberta.</div>'}</div></div>`;
  return doc}
 Object.assign(A,{
  relOpen(d){const R=RELS();R.id=d.id;render();scrollTo(0,0)},
@@ -3004,7 +3008,7 @@ function silentRehash(){const sy=S.sync;if(!sy||!sy.h)return;SYNC_COLL.forEach(c
  if(on){try{silentRehash()}catch(e){}}
  return r}}
 /* 2) tela de versões substituídas */
-const verName=e=>{const x=e.x||{};return e.c==='cfg'?'Configurações do app (campos, fases, listas…)':e.c==='churches'?'Igreja: '+(x.name||'?'):e.c==='contacts'?'Contato: '+(x.nome||'?'):e.c==='tasks'?'Tarefa: '+(txPlain(x.desc)||x.type||'?').slice(0,60):e.c==='history'?'Histórico: '+String(txPlain(x.desc)||x.type||'?').slice(0,60):e.c==='events'?'Evento: '+(x.title||x.name||'?'):e.c==='gifts'?'Oferta de '+(x.date||''):e.c==='prayers'?'Pedido de oração: '+(x.title||'?'):e.c==='praySess'?'Tempo de oração de '+(x.date||''):e.c==='evSeries'?'Compromisso que se repete: '+((x.tpl||{}).title||'?'):e.c};
+const verName=e=>{const x=e.x||{};return e.c==='cfg'?'Configurações do app (campos, fases, listas…)':e.c==='churches'?'Igreja: '+(x.name||'?'):e.c==='contacts'?'Contato: '+(x.nome||'?'):e.c==='tasks'?'Tarefa: '+tkTitle(x).slice(0,60):e.c==='history'?'Histórico: '+String(txPlain(x.desc)||x.type||'?').slice(0,60):e.c==='events'?'Evento: '+(x.title||x.name||'?'):e.c==='gifts'?'Oferta de '+(x.date||''):e.c==='prayers'?'Pedido de oração: '+(x.title||'?'):e.c==='praySess'?'Tempo de oração de '+(x.date||''):e.c==='evSeries'?'Compromisso que se repete: '+((x.tpl||{}).title||'?'):e.c};
 {const _v=window.versionCard;window.versionCard=function(){
  const L=(S.vers||[]).slice().reverse().slice(0,40);
  const card=`<div class="card" style="margin-top:12px"><h3>Versões substituídas pela sincronia</h3><div class="sml mut" style="margin:4px 0 8px">Quando outro aparelho troca uma informação daqui, o app guarda por 14 dias a cópia que existia neste aparelho. Se algo sumiu ou voltou ao que era antes, procure aqui e restaure. Isso fica só neste aparelho e não é sincronizado.</div>${L.length?L.map(e=>`<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;gap:8px"><div style="min-width:0"><b>${esc(verName(e))}</b><div class="sml mut">${new Date(e.at).toLocaleString('pt-BR')} · ${esc(e.why)}</div></div>${btn('verBack','Restaurar','data-id="'+e.id+'"','soft sm')}</div>`).join(''):'<div class="sml mut">Nada foi substituído nos últimos 14 dias.</div>'}</div>`;
@@ -3675,8 +3679,9 @@ window.eventForm=function(id,preset={}){
 /* ---------- 17 · concluir com arquivo; tudo o que é concluído vai para o Histórico ---------- */
 const attJoin=(a,b)=>{const o=(a||[]).map(x=>({...x}));(b||[]).forEach(x=>{if(!o.some(y=>y.id===x.id))o.push({...x})});return o};
 window.finishTask=function(t,v){
+ fqDone(t,v);
  t.done=true;t.doneDate=v.date;t.doneTime=v.time||'';if(v.ini)t.realIni=v.ini;else delete t.realIni;if(v.fim)t.realFim=v.fim;else delete t.realFim;
- const h={id:uid(),contactId:t.contactId||'',date:v.date,time:v.time||'',type:t.type,purpose:t.purpose||'',by:t.resp||me(),desc:(v.narr&&v.narr.trim())?v.narr:(t.desc||''),result:'Concluído',fromTask:t.id,modo:modoByType(t.type),presencial:modoByType(t.type)==='presencial',realIni:v.ini||'',realFim:v.fim||''};
+ const h={id:uid(),contactId:t.contactId||'',date:v.date,time:v.time||'',type:t.type,purpose:t.purpose||'',by:t.resp||me(),desc:(v.narr&&v.narr.trim())?v.narr:tkHist(t),result:'Concluído',fromTask:t.id,modo:modoByType(t.type),presencial:modoByType(t.type)==='presencial',realIni:v.ini||'',realFim:v.fim||''};
  const at=attJoin(t.att,v.att);if(at.length)h.att=at;S.history.push(h);
  if(t.rec){const n=new Date(t.date+'T12:00');t.rec==='Semanal'?n.setDate(n.getDate()+7):t.rec==='Mensal'?n.setMonth(n.getMonth()+1):n.setFullYear(n.getFullYear()+1);S.tasks.push({...t,id:uid(),done:false,doneDate:undefined,doneTime:undefined,realIni:undefined,realFim:undefined,date:iso(n)});toast('Próxima repetição agendada.')}
  commit();if(!t.rec)toast('Concluída e registrada no histórico.')};
@@ -4017,7 +4022,8 @@ const mtMd=t=>mdLooks(t)?TXM+mdNorm(t):t;
 const mtIn=(L,v)=>(L||[]).find(x=>nrmG(x)===nrmG(v));
 /* textos iguais aos campos que a importação grava; servem para saber se alguém editou depois */
 const MT_F={h:['contactId','date','time','type','purpose','by','desc'],t:['contactId','type','purpose','frente','date','time','dur','resp','desc'],e:['title','kind','contactId','churchId','frente','date','time','dur','notes'],p:['title','text','contactId','socId','who','grau','date','time']};
-const mtSig=(k,o)=>mtHash(JSON.stringify(MT_F[k].map(f=>o[f]===undefined||o[f]===null?'':String(o[f]))));
+/* 17.2: título e mensagem entram na conta só quando existem, para as tarefas antigas não parecerem editadas */
+const mtSig=(k,o)=>mtHash(JSON.stringify((k==='t'&&(o.title||o.msg)?MT_F.t.concat('title','msg'):MT_F[k]).map(f=>o[f]===undefined||o[f]===null?'':String(o[f]))));
 function mtFind(name,o={}){/* só nome igual (sem acento e maiúsculas); o resto filtra quando há mais de um */
  const n=nrmG(name).replace(/^(rev|pr|pastor|reverendo|dona|sr|sra)\.?\s+/,'').trim();if(!n)return[];
  const ck=x=>o.ch?x.replace(/^igreja presbiteriana\b/,'ip').replace(/\bd[oae]s?\b/g,' ').replace(/\s+/g,' ').trim():x,n1=ck(n),same=x=>ck(nrmG(x).replace(/^(rev|pr|pastor|reverendo|dona|sr|sra)\.?\s+/,'').trim())===n1;
@@ -4025,12 +4031,12 @@ function mtFind(name,o={}){/* só nome igual (sem acento e maiúsculas); o resto
  [['ig',o.ig],['ci',o.ci],['es',o.es]].forEach(([k,v])=>{if(!v||L.length<2)return;const M=L.filter(c=>{const l=prLoc(c);return k==='ig'?nrmG((chById(l.ig)||{}).name)===nrmG(v):nrmG(l[k])===nrmG(v)});if(M.length)L=M});return L}
 function mtLoad(txt,file){
  const R=mtCsv(txt);if(!R.length)throw Error('O arquivo está vazio.');
- const hd=R[0].map(x=>nrmG(x).trim()),miss=MT_COLS.filter(c=>!hd.includes(c));
+ const hd=R[0].map(x=>nrmG(x).trim()).map(x=>x==='canal'?'tipo':x),miss=MT_COLS.filter(c=>!hd.includes(c));
  if(miss.length)throw Error(hd.includes('registro')?'Este arquivo é de um formato antigo ou incompleto (falta: '+miss.join(', ')+'). Gere de novo com as instruções atuais.':'Este não é um arquivo de reunião do Elo.');
- const rows=R.slice(1).map(r=>{const o={};MT_COLS.forEach(c=>o[c]=String(r[hd.indexOf(c)]||'').trim());o.reg=nrmG(o.registro).toUpperCase();return o});
+ const rows=R.slice(1).map(r=>{const o={};MT_COLS.concat('mensagem','repetir').forEach(c=>{const j=hd.indexOf(c);o[c]=j<0?'':String(r[j]||'').trim()});o.reg=nrmG(o.registro).toUpperCase();return o});
  const id={};rows.filter(r=>r.reg==='IDENTIFICACAO').forEach(r=>id[nrmG(r.titulo)]=r.texto);
  ['igreja','cidade','estado'].forEach(k=>{if(id[k])id[k]=id[k].replace(/^a confirmar\s*:?\s*/i,'')});
- if(id.formato!=='elo-reuniao-2')throw Error('Formato não reconhecido ('+(id.formato||'sem a linha “formato”')+'). O Elo espera elo-reuniao-2.');
+ if(!/^elo-reuniao-[23]$/.test(id.formato||''))throw Error('Formato não reconhecido ('+(id.formato||'sem a linha “formato”')+'). O Elo espera elo-reuniao-3 (o elo-reuniao-2 também serve).');
  if(!id.contato_principal)throw Error('O arquivo não diz quem é o contato principal.');
  if(!mtDate(id.data_reuniao))throw Error('A data da reunião está vazia ou inválida.');
  const loc={ig:id.igreja,ci:id.cidade,es:id.estado},isC=/igreja/.test(nrmG(id.tipo_contato));
@@ -4047,19 +4053,32 @@ function mtLoad(txt,file){
  const modo=/presenc/.test(nrmG(id.modalidade))?'presencial':'online';
  M.it.push({k:'h',key:'h',on:true,w:'@p',v:{date:M.date,time:M.time,type:id.tipo_registro||'Encontro',purpose:mtIn(S.purposes,id.proposito)||id.proposito||'',by:mtIn(S.users,id.quem_conversou)||id.quem_conversou||me(),desc:TXM+md,result:'Concluído',modo,presencial:modo==='presencial'}});
  const seen={},ky=(a,r)=>{let k=a+':'+mtHash(nrmG(r.titulo));seen[k]=(seen[k]||0)+1;return seen[k]>1?k+'-'+seen[k]:k};
- rows.filter(r=>r.reg==='TAREFA').forEach(r=>{const w=who(r.com_quem),ev=mtIn(MT_EV,r.tipo),fr=(S.frentes||[]).find(f=>nrmG(f.name)===nrmG(r.frente))||frById('fr_outros')||{},dt=mtDate(r.data),pz=mtDate(r.prazo),un=[];
-  const v={title:r.titulo,text:r.texto,type:ev?ev:(mtIn(S.taskTypes,r.tipo)||''),purpose:mtIn(S.purposes,r.proposito)||'',frente:fr.id||'fr_outros',date:dt||pz||'',time:mtTime(r.hora),dur:Math.max(5,+r.duracao_min||(ev?60:durOf(r.tipo))||15),resp:mtIn(S.responsaveis,r.responsavel)||r.responsavel||me(),pz,com:w[1],org:r.origem};
-  if(!v.type){un.push('tipo “'+(r.tipo||'vazio')+'”');v.type=mtIn(S.taskTypes,'A Fazer')||S.taskTypes[0]}if(!v.purpose){if(r.proposito)un.push('propósito “'+r.proposito+'”');v.purpose=mtIn(S.purposes,'Pessoal/Outros')||S.purposes[0]}if(r.frente&&nrmG(fr.name)!==nrmG(r.frente))un.push('frente “'+r.frente+'”');
-  M.it.push({k:'t',key:ky('t',r),on:!!v.date,w:w[0],soc:w[2],v,un,auto:!v.time})});
+ rows.filter(r=>r.reg==='TAREFA').forEach(r=>{const w=who(r.com_quem),ev=mtIn(MT_EV,r.tipo),fr=(S.frentes||[]).find(f=>nrmG(f.name)===nrmG(r.frente))||(/expans|novos parceiros/.test(nrmG(r.frente))&&(S.frentes||[]).find(f=>/expans|novos parceiros/.test(nrmG(f.name))))||frById('fr_outros')||{},sp=r.mensagem?{text:r.texto,msg:r.mensagem}:msgSplit(r.texto),dt=mtDate(r.data),pz=mtDate(r.prazo),un=[];
+  const v={title:r.titulo,text:sp.text,msg:sp.msg,type:ev?ev:(mtIn(S.taskTypes,r.tipo)||''),purpose:mtIn(S.purposes,r.proposito)||'',frente:fr.id||'fr_outros',date:dt||pz||'',time:mtTime(r.hora),dur:Math.max(5,+r.duracao_min||(ev?60:durOf(r.tipo))||15),resp:mtIn(S.responsaveis,r.responsavel)||r.responsavel||me(),pz,com:w[1],org:r.origem};
+  if(!v.type){un.push('canal “'+(r.tipo||'vazio')+'”');v.type=mtIn(S.taskTypes,'A Fazer')||S.taskTypes[0]}if(!v.purpose){if(r.proposito)un.push('propósito “'+r.proposito+'”');v.purpose=mtIn(S.purposes,'Pessoal/Outros')||S.purposes[0]}if(r.frente&&nrmG(fr.name)!==nrmG(r.frente)&&!(/expans|novos parceiros/.test(nrmG(r.frente))&&/expans|novos parceiros/.test(nrmG(fr.name))))un.push('frente “'+r.frente+'”');
+  const rp=repParse(r.repetir,v.date);if(rp&&v.date)v.date=repFirst(rp,v.date);
+  M.it.push({k:'t',key:ky('t',r),on:!!v.date,w:w[0],soc:w[2],v,un,auto:!v.time,rep:rp||null,rbad:rp===undefined?r.repetir:''})});
+ rows.filter(r=>r.reg==='RESOLVIDA').forEach(r=>{const w=who(r.com_quem);M.it.push({k:'r',key:ky('r',r),w:w[0],v:{title:r.titulo,text:r.texto,com:w[1],org:r.origem,key:'t:'+mtHash(nrmG(r.titulo))}})});
+ rows.filter(r=>r.reg==='ASSUNTO').forEach(r=>{const w=who(r.com_quem);M.it.push({k:'a',key:ky('a',r),on:true,w:w[0],v:{title:r.titulo,text:r.texto,msg:r.mensagem,date:mtDate(r.data),com:w[1]}})});
  rows.filter(r=>r.reg==='ORACAO').forEach(r=>{const w=who(r.com_quem),tp=nrmG(r.tipo),v={title:r.titulo,text:r.texto,grau:mtIn(PR_G,r.grau)||'Importante',date:mtDate(r.data),time:mtTime(r.hora),who:w[1]};
   M.it.push({k:'p',key:ky('p',r),on:true,w:w[0],soc:w[2]||'',v,md:/^atual/.test(tp)?'upd':/^resp/.test(tp)?'ans':'new',lk:''})});
  rows.filter(r=>r.reg==='CADASTRO').forEach(r=>{const w=who(r.com_quem);M.it.push({k:'c',key:ky('c',r),w:w[0],v:{label:r.titulo,val:r.texto,com:w[1],who:w[0]==='@p'&&!w[1]||w[0]==='@c'?'':r.com_quem}})});
  mtPrev(M);return M}
 /* o que já foi trazido deste mesmo arquivo */
 const mtColl=k=>({h:S.history,t:S.tasks,e:S.events,p:S.prayers||[]})[k];
-function mtOld(M,i){const ks=i.k==='t'?['t','e','h']:i.k==='c'?[]:[i.k];for(const k of ks){const r=(mtColl(k)||[]).find(x=>x.cod===M.cod&&x.cok===i.key);if(r)return{k,r}}return null}
+function mtOld(M,i){
+ if(i.k==='a'){for(const c of allEnts()){const L=(c.assuntos||[]).filter(x=>x.cod===M.cod),r=L.find(x=>x.cok===i.key);if(r)return{k:'a',r,c:c.id}}return null}
+ if(i.k==='r'){const h=S.history.find(x=>x.cod===M.cod&&x.cok===i.key);return h?{k:'h',r:h}:null}
+ const ks=i.k==='t'?['t','e','h']:i.k==='c'?[]:[i.k];for(const k of ks){const r=(mtColl(k)||[]).find(x=>x.cod===M.cod&&x.cok===i.key);if(r)return{k,r}}
+ /* mesmo título com outra grafia (Thales / Tales): é a mesma tarefa */
+ if(i.k==='t'||i.k==='p'){const us=new Set(M.it.map(x=>x.key)),nm=(k,r)=>k==='t'?tkTitle(r):r.title;for(const k of ks){if(k==='h')continue;const r=(mtColl(k)||[]).find(x=>x.cod===M.cod&&x.cok&&!us.has(x.cok)&&mtLike(nm(k,x),i.v.title));if(r)return{k,r}}}
+ return null}
 function mtPrev(M){M.dup=[...S.history,...S.tasks,...S.events,...(S.prayers||[])].some(x=>x.cod===M.cod);
- M.it.forEach(i=>{const o=mtOld(M,i);i.old=o;if(o){const dn=i.k==='t'&&(o.k==='h'||o.r.done);i.ed=o.r.coh!==mtSig(o.k,o.r);i.dn=dn;i.on=!dn&&!i.ed;
+ M.it.forEach(i=>{const o=mtOld(M,i);i.old=o;
+  if(i.k==='a'){if(o){i.ed=o.r.coh!==asSig(o.r);i.on=!i.ed;i.w=o.c}return}
+  if(i.k==='r'){if(o){i.dn=true;i.on=false;return}const x=mtRes(M,i);i.op=x.op.map(t=>t.id);i.dn=x.dn;i.tk=x.hit?x.hit.id:'';i.on=!!x.hit;return}
+  if(o){const dn=i.k==='t'&&(o.k==='h'||o.r.done);i.ed=o.r.coh!==mtSig(o.k,o.r);i.dn=dn;i.on=!dn&&!i.ed;
+   if(i.ed&&!dn&&o.k==='t'){const s=tkS(o.r),f={};if(i.v.msg&&!s.msg)f.msg='mensagem pronta';if(i.v.text&&!s.desc)f.desc='descrição';if(i.rep&&!o.r.ser)f.rep='repetição';i.fl=Object.keys(f).length?f:null;i.fo=!!i.fl}
    if(!dn&&i.k!=='h')i.w=o.r.contactId||o.r.churchId||i.w}});}
 const mtWho=(M,w)=>w==='@p'?M.p:w==='@c'?M.c:w;
 const mtNm=(M,w)=>{const id=mtWho(M,w);return id==='+'?(w==='@c'?M.ig:M.id.contato_principal)+' (novo)':id?nameOf(id):'escolher'};
@@ -4072,27 +4091,31 @@ function mtSheet(){
  const opE=(v,L,x='')=>`<option value="">Escolher…</option>${x}${L.map(c=>`<option value="${esc(c.id)}"${c.id===v?' selected':''}>${esc(c.nome||c.name)}${isCh(c)?' ('+esc([c.city,c.state].filter(Boolean).join('/')||'igreja')+')':c.igrejaId&&chById(c.igrejaId)?' ('+esc(chById(c.igrejaId).name)+')':''}</option>`).join('')}`;
  const wSel=(i,n)=>{const sp=['@p'].concat(M.isC||!M.ig?[]:['@c']);return `<select data-c="mtF" data-i="${n}" data-f="w" aria-label="De quem é">${sp.map(s=>`<option value="${s}"${i.w===s?' selected':''}>${esc(mtNm(M,s)==='escolher'?(s==='@p'?M.id.contato_principal:M.ig):mtNm(M,s))}</option>`).join('')}${ents.map(c=>`<option value="${esc(c.id)}"${i.w===c.id?' selected':''}>${esc(c.nome||c.name)}</option>`).join('')}</select>`};
  const sel=(n,f,L,v)=>`<select data-c="mtF" data-i="${n}" data-f="${f}">${(L.some(o=>(o.v??o)===v)?L:[v].concat(L)).map(o=>`<option value="${esc(o.v??o)}"${(o.v??o)===v?' selected':''}>${esc(o.l??o)}</option>`).join('')}</select>`,inp=(n,f,t,v,x='')=>`<input type="${t}" data-c="mtF" data-i="${n}" data-f="${f}" value="${esc(v)}" ${x}>`;
- const st=i=>i.dn?'<div class="note sml">Já concluída no Elo. Não será mexida.</div>':i.old?`<div class="sml ${i.ed?'mtw':'mut'}">${i.ed?'Já está no Elo e foi editado depois. Se marcar, o texto do arquivo substitui o que está lá.':'Já está no Elo. Será atualizado, sem duplicar.'}</div>`:'';
+ const st=i=>i.dn?'<div class="note sml">Já concluída no Elo. Não será mexida.</div>':i.old?`<div class="sml ${i.ed?'mtw':'mut'}">${i.ed?'Já está no Elo e foi editado depois. Desmarcado, o que você escreveu fica como está. Se marcar, o texto do arquivo substitui o que está lá.':'Já está no Elo. Será atualizado, sem duplicar.'}</div>${i.fl&&!i.on?`<label class="chk sml"><input type="checkbox" data-c="mtFo" data-i="${M.it.indexOf(i)}"${i.fo?' checked':''}> <span>Acrescentar só o que falta: ${esc(Object.values(i.fl).join(', '))}</span></label>`:''}`:'';
+ const lb=(t,h)=>`<label class="mtl"><small>${t}</small>${h}</label>`,ms=v=>v.msg?`<details><summary class="sml">Ver a mensagem pronta</summary><div class="tkmt sml">${esc(v.msg)}</div></details>`:'';
  const row=(i,n,h,b)=>`<div class="mti${i.on?'':' off'}"><label class="chk mtk"><input type="checkbox" data-c="mtOn" data-i="${n}"${i.on?' checked':''}${i.dn?' disabled':''} aria-label="Trazer"></label><div class="grow">${h}${st(i)}${b}</div></div>`;
  const by=k=>M.it.map((i,n)=>[i,n]).filter(x=>x[0].k===k);
- const hi=M.it[0],T=by('t'),P=by('p'),Cd=by('c');
+ const hi=M.it[0],T=by('t'),P=by('p'),Cd=by('c'),As=by('a'),Rs=by('r');
  d.innerHTML=`<div class="ov"></div><div class="sheet mts"><div class="sh-h"><b>Informação da reunião</b><button type="button" class="ib sm" data-a="mtClose" aria-label="Fechar">${ic('x')}</button></div>
  <div class="sml mut" style="margin-bottom:8px">${esc(M.file||'')} · reunião de ${fd(M.date)}${M.time?' às '+M.time:''}. Nada é gravado antes de você tocar em Salvar no Elo.</div>
  ${M.dup?'<div class="note" style="margin-bottom:8px">Esta reunião já foi trazida antes. O que estiver marcado será atualizado no lugar, sem duplicar.</div>':''}
  <div class="mtb"><h4 class="fsec">De quem é</h4><div class="fgrid"><div class="fld"><label>${M.isC?'Igreja':'Contato'}: ${esc(M.id.contato_principal)}</label><select data-c="mtP" data-f="p">${opE(M.p,M.isC?chs:pplAZ(),`<option value="+"${M.p==='+'?' selected':''}>+ Criar “${esc(M.id.contato_principal)}”</option>`)}</select>${M.pn===1&&M.p!=='+'?'':`<div class="sml ${M.p?'mut':'mtw'}">${M.pn>1?'Há '+M.pn+' com este nome. Escolha o certo.':M.p?'':'Não achei este nome no Elo. Escolha quem é ou crie.'}${M.pn||M.isC?'':(L=>L.length?' Parecido(s): '+esc(L.join(', '))+'.':'')(S.contacts.filter(x=>nmSame(x.nome,M.id.contato_principal)).map(x=>x.nome+(chById(x.igrejaId)?' ('+chById(x.igrejaId).name+')':'')).slice(0,4))}</div>`}</div>
  ${!M.isC&&M.ig?`<div class="fld"><label>Igreja: ${esc(M.ig)}</label><select data-c="mtP" data-f="c">${opE(M.c,chs,`<option value="+"${M.c==='+'?' selected':''}>+ Criar “${esc(M.ig)}”</option>`)}</select>${M.c?'':'<div class="sml mtw">Não achei esta igreja no Elo. Escolha, crie ou deixe em branco.</div>'}</div>`:''}</div></div>
  <div class="mtb"><h4 class="fsec">Relatório, vai para o Histórico</h4>${row(hi,0,`<b>${esc(hi.v.type)} em ${fd(hi.v.date)}</b>`,`<details><summary class="sml">Ver o texto</summary><div class="mtx">${txHtml(hi.v.desc)}</div></details>`)}</div>
- ${T.length?`<div class="mtb"><h4 class="fsec">Tarefas e compromissos (${T.length}), vão para a Agenda</h4>${T.map(([i,n])=>{const v=i.v,ev=MT_EV.includes(v.type);return row(i,n,`<b>${esc(v.title)}</b>${v.text?`<div class="sml mut">${esc(txPlain(mtMd(v.text)))}</div>`:''}${v.com?`<div class="sml">Com ${esc(v.com)}</div>`:''}${i.un&&i.un.length?`<div class="sml mtw">Não existe no Elo: ${esc(i.un.join(', '))}. Confira a escolha abaixo.</div>`:''}${v.date?'':'<div class="sml mtw">Sem data no arquivo. Preencha para poder trazer.</div>'}`,
-  `<div class="mtg">${inp(n,'date','date',v.date)}${inp(n,'time','time',v.time)}${sel(n,'type',S.taskTypes.concat(MT_EV.filter(x=>!S.taskTypes.includes(x))),v.type)}${sel(n,'purpose',S.purposes,v.purpose)}${sel(n,'frente',frOpts(),v.frente)}${sel(n,'resp',respOpts(),v.resp)}${wSel(i,n)}</div><div class="sml mut">${ev?'Compromisso':'Tarefa'} · ${v.dur} min${v.pz?' · prazo '+fd(v.pz):''}${v.time?'':' · sem hora: entra no primeiro horário livre'}</div>`)}).join('')}</div>`:''}
+ ${T.length?`<div class="mtb"><h4 class="fsec">Tarefas e compromissos (${T.length}), vão para a Agenda</h4>${T.map(([i,n])=>{const v=i.v,ev=MT_EV.includes(v.type);return row(i,n,`<b>${esc(v.title)}</b>${v.text?`<div class="sml mut">${esc(txPlain(mtMd(v.text)))}</div>`:''}${ms(v)}${v.com?`<div class="sml">Com ${esc(v.com)}</div>`:''}${i.un&&i.un.length?`<div class="sml mtw">Não existe no Elo: ${esc(i.un.join(', '))}. Confira a escolha abaixo.</div>`:''}${v.date?'':'<div class="sml mtw">Sem data no arquivo. Preencha para poder trazer.</div>'}`,
+  `<div class="mtg">${lb('Parceiro',wSel(i,n))}${lb('Frente (objetivo maior)',sel(n,'frente',frOpts(),v.frente))}${lb('Responsável',sel(n,'resp',respOpts(),v.resp))}${lb('Canal',sel(n,'type',S.taskTypes.concat(MT_EV.filter(x=>!S.taskTypes.includes(x))),v.type))}${lb('Propósito (o que fazer)',sel(n,'purpose',S.purposes,v.purpose))}${lb('Dia',inp(n,'date','date',v.date))}${lb('Hora',inp(n,'time','time',v.time))}<div class="mtl"><small>Repetir</small>${mtRepB(i,n)}</div></div><div class="sml mut">${ev?'Compromisso':'Tarefa'} · ${v.dur} min${v.pz?' · prazo '+fd(v.pz):''}${v.time?'':' · sem hora: entra no primeiro horário livre'}</div>`)}).join('')}</div>`:''}
+ ${Rs.length?`<div class="mtb"><h4 class="fsec">Tarefas que já podem ser concluídas (${Rs.length})</h4><div class="sml mut" style="margin-bottom:4px">A resposta veio nesta reunião. O que estiver marcado será concluído ao salvar.</div>${Rs.map(([i,n])=>{const v=i.v,L=(i.op||[]).map(id=>S.tasks.find(t=>t.id===id)).filter(t=>t&&!t.done),t=L.find(x=>x.id===i.tk);return row(i,n,`<b>${t?'Concluir: '+esc(tkTitle(t)):esc(v.title)}</b>`,`${v.text?`<div class="sml">Motivo: ${esc(v.text)}</div>`:''}${i.dn?'':`${t?`<div class="sml mut">${esc(nameOf(t.contactId))} · ${fd(t.date)}</div>`:'<div class="sml mtw">Não achei esta tarefa em aberto no Elo. Ela pode já ter saído. Se quiser, escolha qual é.</div>'}${L.length?`<select data-c="mtF" data-i="${n}" data-f="tk" aria-label="Qual tarefa"><option value="">Nenhuma</option>${L.map(x=>`<option value="${esc(x.id)}"${x.id===i.tk?' selected':''}>${esc(nameOf(x.contactId)+': '+tkTitle(x))}</option>`).join('')}</select>`:''}`}`)}).join('')}</div>`:''}
+ ${As.length?`<div class="mtb"><h4 class="fsec">Assuntos para retomar (${As.length}), para as próximas conversas</h4><div class="sml mut" style="margin-bottom:4px">Ficam na ficha, em Parceria. O Elo usa um de cada vez na tarefa de Manter contato.</div>${As.map(([i,n])=>{const v=i.v,rs=RESV.test(v.title);return row(i,n,`<b>${esc(v.title)}</b>${v.text?`<div class="sml mut">${esc(v.text)}</div>`:''}`,rs?'<div class="sml mtw">Reservado: fica guardado, mas nunca entra em mensagem.</div>':`${lb('Pergunta pronta',`<textarea rows="2" data-c="mtF" data-i="${n}" data-f="msg">${esc(v.msg)}</textarea>`)}<div class="mtg">${lb('Retomar a partir de (opcional)',inp(n,'date','date',v.date))}${lb('De quem',wSel(i,n))}</div>`)}).join('')}</div>`:''}
  ${P.length?`<div class="mtb"><h4 class="fsec">Pedidos de oração (${P.length})</h4>${P.map(([i,n])=>{const v=i.v,op=prOpenL().filter(p=>{const w=mtWho(M,i.w);return p.contactId===w||p.contactId===M.p||p.contactId===M.c});return row(i,n,`<b>${esc(v.title)}</b>${v.text?`<div class="sml mut">${esc(txPlain(mtMd(v.text)))}</div>`:''}${v.who?`<div class="sml">Por ${esc(v.who)}</div>`:''}`,
   `${i.md!=='new'?`<div class="sml">${i.md==='ans'?'O arquivo diz que foi respondido':'É a atualização de um pedido'}. Ligar ao pedido: <select data-c="mtF" data-i="${n}" data-f="lk"><option value="">Guardar como pedido ${i.md==='ans'?'respondido novo':'novo'}</option>${op.map(p=>`<option value="${esc(p.id)}"${i.lk===p.id?' selected':''}>${esc(p.title)}</option>`).join('')}</select></div>`:''}<div class="mtg">${sel(n,'grau',PR_G,v.grau)}${inp(n,'date','date',v.date)}${wSel(i,n)}</div>`)}).join('')}</div>`:''}
  ${Cd.length?`<div class="mtb"><h4 class="fsec">Dados para a ficha (${Cd.length})</h4>${Cd.map(([i,n])=>{const o=i.o;if(i.on===undefined)i.on=o.mode==='fill'||o.mode==='kids'||o.mode==='note';const val=i.v.val;if(o.mode==='same')return `<div class="mti off"><label class="chk mtk"><input type="checkbox" disabled></label><div class="grow"><b>${esc(i.v.label)}</b><div class="sml mut">${esc(i.v.val)}: já está igual na ficha.</div></div></div>`;
   return row(i,n,`<b>${esc(i.v.label)}</b>`,`${o.mode==='kids'?mtKids(o,n):`<div>${esc(val)}</div>`}${o.mode==='fill'&&o.sp?mtAskP(o.sp):''}${o.mode==='diff'?`<div class="sml mtw">Na ficha está: ${esc(txPlain(o.cur))}. Só marque se quiser trocar.</div>`:o.mode==='note'?'<div class="sml mut">Não há um campo certo para isto. Será acrescentado no fim das Notas.</div>':''}<div class="sml mut">Ficha de ${esc(mtLab(M,i))}</div>`)}).join('')}</div>`:''}
  <div class="sh-f">${M.p?'':'<span class="sml mtw">Escolha primeiro de quem é.</span>'}<span class="sp"></span><button type="button" class="btn ghost" data-a="mtClose">Cancelar</button><button type="button" class="btn" data-a="mtSave"${M.p?'':' disabled'}>Salvar no Elo</button></div></div>`;
  d.classList.add('on');const sh=d.querySelector('.sheet');if(sh)sh.scrollTop=y}
-C.mtOn=el=>{U.mt.it[+el.dataset.i].on=el.checked;el.closest('.mti').classList.toggle('off',!el.checked)};
+C.mtOn=el=>{const i=U.mt.it[+el.dataset.i];i.on=el.checked;el.closest('.mti').classList.toggle('off',!el.checked);if(i.fl)mtSheet()};
 C.mtP=el=>{const M=U.mt;M[el.dataset.f]=el.value;if(M.isC&&el.dataset.f==='p')M.c=el.value;if(el.dataset.f==='p'&&!M.isC&&el.value&&el.value!=='+'&&!M.c)M.c=cById(el.value).igrejaId||'';M.it.forEach(i=>{if(i.k==='c')i.on=undefined});M.kc={};M.kr={};mtSheet()};
-C.mtF=el=>{const i=U.mt.it[+el.dataset.i],f=el.dataset.f;if(f==='w'){i.w=el.value;i.soc='';if(i.k==='c')i.on=undefined}else if(f==='lk'){i.lk=el.value;return}else{const was=i.v.date;i.v[f]=el.value;if(f==='date'&&!was&&el.value)i.on=true}mtSheet()};
+C.mtFo=el=>{U.mt.it[+el.dataset.i].fo=el.checked};
+C.mtF=el=>{const i=U.mt.it[+el.dataset.i],f=el.dataset.f;if(f==='w'){i.w=el.value;i.soc='';if(i.k==='c')i.on=undefined}else if(f==='lk'){i.lk=el.value;return}else if(f==='tk'){i.tk=el.value;i.on=!!el.value}else if(f==='msg'){i.v.msg=el.value.trim();return}else{const was=i.v.date;i.v[f]=el.value;if(f==='date'&&!was&&el.value)i.on=true}mtSheet()};
 /* prazo e responsável entram antes da mensagem pronta, para ela poder ser copiada até o fim */
 function mtDesc(L,tx,ex){const i=String(tx||'').search(/(?:^|\n)[*_#\s]*(mensagem pronta|roteiro da liga[cç][aã]o)\s*[*_]*:/i);return (i<0?L.concat(tx,ex):L.concat(tx.slice(0,i).trim(),ex,tx.slice(i).trim())).filter(Boolean).join('\n\n')}
 function mtSave(){
@@ -4104,20 +4127,22 @@ function mtSave(){
   if(o){Object.assign(o,v);o.coh=mtSig(k,o);n.u++;return o}
   const r=Object.assign({id:(k==='p'?'pr':'')+uid(),cod:M.cod,cok:i.key},v);r.coh=mtSig(k,r);mtColl(k).push(r);n[k]++;return r};
  prL();
- M.it.forEach(i=>{if(!i.on||i.dn)return;const w=mtWho(M,i.w)||M.p,v=i.v;
+ const mkRep=(k,o,i)=>{if(!i.rep||!o||o.ser)return;if(k==='e')evSer();makeSeries17(k,o,PJ(i.rep))};
+ M.it.forEach(i=>{if(i.k==='t'&&!i.on&&!i.dn&&i.fl&&i.fo){const o=S.tasks.find(x=>x.id===i.old.r.id);if(o){if(i.fl.desc){if(!o.title)o.title=tkTitle(o);o.desc=mtMd(i.v.text)}if(i.fl.msg){if(!o.title)o.title=tkTitle(o);o.msg=i.v.msg}if(i.fl.rep)mkRep('t',o,i);n.u++}return}
+  if(!i.on||i.dn||i.k==='a'||i.k==='r')return;const w=mtWho(M,i.w)||M.p,v=i.v;
   if(i.k==='h')put('h',i,Object.assign({contactId:w},v));
   else if(i.k==='t'){if(!v.date)return;const ev=MT_EV.includes(v.type)&&!S.taskTypes.includes(v.type)||MT_EV.includes(v.type)&&!(i.old&&i.old.k==='t'),fr=frById(v.frente)||{},dur=+v.dur||15;
    const time=v.time||(i.old&&i.old.r.time)||freeSlot(v.date,fr.time||'09:00',dur)||'09:00',ex=[v.com?'Com: '+v.com:'',v.pz&&v.pz!==v.date?'Prazo: '+fd(v.pz):'',ev&&v.resp?'Responsável: '+v.resp:''].filter(Boolean).join('\n');
    if(i.old&&i.old.k!==(ev?'e':'t')){const A0=i.old.k==='e'?'events':'tasks';S[A0]=S[A0].filter(x=>x.id!==i.old.r.id);i.old=null}
-   if(ev){const isC=!!chById(w);put('e',i,Object.assign({title:v.title,kind:v.type,contactId:isC?'':w,churchId:isC?w:((cById(w)||{}).igrejaId||''),frente:v.frente,date:v.date,time,dur,notes:mtMd(mtDesc([],v.text,ex))},i.old?{}:{place:'',al:alCopy(fr)}))}
-   else put('t',i,Object.assign({contactId:w,type:v.type,purpose:v.purpose,frente:v.frente,date:v.date,time,dur,resp:v.resp,desc:mtMd(mtDesc([v.title],v.text,ex))},i.old?{}:{done:false,rec:'',al:alCopy(fr)}))}
+   if(ev){const isC=!!chById(w);mkRep('e',put('e',i,Object.assign({title:v.title,kind:v.type,contactId:isC?'':w,churchId:isC?w:((cById(w)||{}).igrejaId||''),frente:v.frente,date:v.date,time,dur,notes:mtMd([v.text,ex,v.msg?'Mensagem pronta:\n'+v.msg:''].filter(Boolean).join('\n\n'))},i.old?{}:{place:'',al:alCopy(fr)})),i)}
+   else mkRep('t',put('t',i,Object.assign({contactId:w,title:v.title,msg:v.msg||'',type:v.type,purpose:v.purpose,frente:v.frente,date:v.date,time,dur,resp:v.resp,desc:mtMd([v.text,ex].filter(Boolean).join('\n\n'))},i.old?{}:{done:false,rec:'',al:alCopy(fr)})),i)}
   else if(i.k==='p'){const tx=mtMd(v.text),lk=i.lk&&S.prayers.find(p=>p.id===i.lk);
    if(lk){if(i.md==='ans'){lk.st='respondido';lk.ans=M.date;lk.ansT=[v.title,v.text].filter(Boolean).join('\n')}else{const u=lk.upd||(lk.upd=[]);if(!u.some(x=>x.cod===M.cod&&x.cok===i.key))u.push({d:M.date,t:mtMd([v.title,v.text].filter(Boolean).join('\n\n')),cod:M.cod,cok:i.key});if(v.date)lk.date=v.date}n.u++}
    else put('p',i,Object.assign({title:v.title,text:tx,contactId:w,socId:i.soc||'',who:v.who,grau:v.grau,date:v.date,time:v.time},i.old?{}:{req:M.date,by:me(),st:i.md==='ans'?'respondido':'aberto',ans:i.md==='ans'?M.date:'',al:v.date?(v.grau==='Urgente'?[{id:'a'+uid(),m:0},{id:'a'+uid(),m:1440}]:[{id:'a'+uid(),m:0}]):[]}))}
   });
- mtSaveC(M,n);
+ mtSaveC(M,n);mtSaveX(M,n);
  const p=M.p,isC=M.isC;U.mt=null;closeM();U.view='contatos';U.sub.contatos=isC?'igrejas':'pessoas';U.cid=isC?null:p;U.chid=isC?p:null;U.ctab='historico';U.tab='historico';try{const st=HS(),h=S.history.find(x=>x.cod===M.cod&&x.cok==='h');if(h){st.v=isPres(h)?'pres':'out';st.open[h.id]=true}}catch(e){}commit();scrollTo(0,0);
- const L=[n.h?'relatório':'',n.t?n.t+' tarefa(s)':'',n.e?n.e+' compromisso(s)':'',n.p?n.p+' pedido(s) de oração':'',n.c?n.c+' dado(s) da ficha':'',n.u?n.u+' atualizado(s)':''].filter(Boolean);toast(L.length?'Guardado: '+L.join(', ')+'.':'Nada foi marcado.')}
+ const L=[n.h?'relatório':'',n.t?n.t+' tarefa(s)':'',n.e?n.e+' compromisso(s)':'',n.p?n.p+' pedido(s) de oração':'',n.a?n.a+' assunto(s) para retomar':'',n.r?n.r+' tarefa(s) concluída(s)':'',n.c?n.c+' dado(s) da ficha':'',n.u?n.u+' atualizado(s)':''].filter(Boolean);toast(L.length?'Guardado: '+L.join(', ')+'.':'Nada foi marcado.')}
 Object.assign(A,{
  mtgUp(){let i=$('#mtFile');if(!i){i=document.createElement('input');i.type='file';i.id='mtFile';i.hidden=true;i.accept='.csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain';document.body.appendChild(i);
    i.addEventListener('change',async()=>{const f=i.files[0];i.value='';if(!f)return;try{if(f.size>4e6)throw Error('Arquivo grande demais para uma reunião.');const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('windows-1252').decode(b)}U.mt=mtLoad(t,f.name);mtSheet()}catch(e){U.mt=null;dlgOpts('Não deu para ler o arquivo',e.message||String(e),[])}})}i.click()},
@@ -4725,3 +4750,179 @@ function mtSaveC(M,n){M.pc=new Map();KIN=null;const both=[];
 .spq .chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0}.spq .chk input{width:19px;height:19px;flex:none}
 @media(max-width:640px){.fxr .fxm,.fxr.fp .fxm{grid-template-columns:minmax(0,1fr) auto auto}.fxr .fxm input[name=fx_n]{order:1;grid-column:auto}.fxm .fxph{order:2}.fxm .fxx{order:3}.fxm select,.fxm .fxd{order:4;grid-column:1/-1}.fxgr{grid-template-columns:minmax(0,1fr) auto;margin-left:0}.fxgr .fxd{order:3;grid-column:1/-1}}
 `;document.head.appendChild(st)}
+
+/* ================= ATUALIZAÇÃO 17.2 ================= */
+/* ---------- 17.2 · tarefa: título, descrição e mensagem pronta ----------
+   Tarefas antigas não são regravadas: título e mensagem são separados só na leitura. */
+const MSG_LAB=/(?:^|\n)[*_#\s]*(?:mensagem pronta|roteiro da liga[cç][aã]o)[ \t]*[*_]*[ \t]*(?::|\n|$)/i;
+const lnPl=l=>txPlain(TXM+l).replace(/[\u200B\u2060]/g,'').replace(/^\s*(?:[-•*]|\d+\.)\s+/,'').trim();
+const FQ_DEF='Oi, como você está?';
+/* separa um texto em antes / mensagem */
+function msgSplit(s){s=String(s||'');const rich=isRich(s),b=(rich?s.slice(TXM.length):s).replace(/\r\n?/g,'\n'),m=MSG_LAB.exec(b),x=m?msgOf(s):'';if(!x)return{text:s,msg:''};const a=b.slice(0,m.index).trim();return{text:a?(rich?TXM:'')+a:'',msg:x}}
+function tkS(t){
+ let raw=String((t&&t.desc)||''),msg=String((t&&t.msg)||''),title=String((t&&t.title)||'').trim(),fq=t&&t.auto==='freq';
+ if(!msg){const p=msgSplit(raw);raw=p.text;msg=p.msg}
+ if(fq&&fqDefD(t,raw))raw='';
+ const own=!!title;if(!title&&fq)title='Manter contato';
+ const rich=isRich(raw),L=(rich?raw.slice(TXM.length):raw).replace(/\r\n?/g,'\n').split('\n'),i=L.findIndex(l=>l.trim()),f=i<0?'':lnPl(L[i]);
+ if(f&&(title?nrmG(f)===nrmG(title):true)){
+  if(title||f.length<=90){if(!title)title=f;L.splice(0,i+1);const r=L.join('\n').replace(/^\n+/,'');raw=r.trim()?(rich?TXM:'')+r:''}
+  else title=f.slice(0,87).trim()+'…'}
+ return{title:title||(t&&(t.purpose||t.type))||'Tarefa',desc:raw,msg,own}}
+const tkTitle=t=>tkS(t).title;
+const tkRep=t=>{const s=serOf(t);return s?repLabel(s.rep):t.rec||''};
+/* o que ainda não foi feito em um contato regular ganha a sugestão do momento */
+const tkMsg=t=>{const m=tkS(t).msg;return m||(t.auto==='freq'&&!t.done?fqSug(t).msg:'')};
+const tkForm=t=>{const s=tkS(t);return{title:s.title,desc:s.desc,msg:tkMsg(t)}};
+/* só grava o que mudou de verdade; o resto continua como estava */
+function tkDiff(t,v){const f=tkForm(t),n=s=>String(s||'').replace(/\r\n?/g,'\n').trim(),eq=k=>n(v[k])===n(f[k]);
+ if(eq('title')&&eq('desc')&&eq('msg')){delete v.title;delete v.desc;delete v.msg;return v}
+ if(t.auto==='freq'&&!tkS(t).msg){const g=fqSug(t);if(n(v.msg)===n(g.msg)){delete v.msg}else v.sa=g.aid||''}
+ if(t.auto==='freq'){if(!t.title&&eq('title'))delete v.title;if(eq('desc'))delete v.desc}
+ return v}
+const cpBtn=m=>m?`<button type="button" class="btn soft sm" style="margin-top:8px" data-a="cpMsg" data-m="${esc(m)}">${ic('copy')} Copiar mensagem</button>`:'';
+const msgBox=m=>m?`<div class="tkm"><h4 class="fsec">Mensagem pronta</h4><div class="tkmt">${esc(m)}</div>${cpBtn(m)}</div>`:'';
+/* leitura da tarefa: descrição, o que lembrar e a mensagem, cada um no seu lugar */
+function tkBody(t,cls=''){const s=tkS(t),m=tkMsg(t),r=t.auto==='freq'&&!t.done?fqRem(t):'';
+ return (s.desc?`<h4 class="fsec">Descrição</h4>${txBlock(s.desc,cls)}`:m||r?'':'<div class="mut sml" style="margin-top:8px">Sem descrição.</div>')+r+msgBox(m)+(t.auto==='freq'&&!t.done&&!s.msg&&fqList(t).length>1?`<div style="margin-top:6px">${btn('fqNext','Outra sugestão','data-id="'+t.id+'"','ghost sm')}</div>`:'')}
+const tkSub=(t,nm)=>`<span class="mut sml tks">${[nm||!t.contactId?(nm==='l'?nmLink(t.contactId):esc(nameOf(t.contactId))):'',esc(frOf(t).name),esc(t.resp||'')].filter(Boolean).join(' · ')}</span><span class="mut sml tks tks2">${[t.type,t.purpose,tkRep(t)?'↻ '+tkRep(t):''].filter(Boolean).map(esc).join(' · ')}</span>`;
+/* texto que vai para o Histórico quando a tarefa é concluída sem relato */
+function tkHist(t){const s=tkS(t);if(!t.title&&!t.msg&&t.auto!=='freq')return t.desc||'';const rich=isRich(s.desc),b=rich?s.desc.slice(TXM.length):s.desc;
+ return (rich?TXM:'')+[s.title,b,s.msg?'Mensagem pronta:\n'+s.msg:''].filter(Boolean).join('\n\n')}
+FT.msgt=(d,v)=>`<div class="fld full"><label>${esc(d.label)}</label><textarea name="f_${d.k}" rows="6" class="msgta">${esc(v||'')}</textarea><div class="row" style="margin-top:6px"><button type="button" class="btn soft sm" data-a="tkCp">${ic('copy')} Copiar mensagem</button><span class="sml mut">Copia só este campo, inteiro.</span></div></div>`;
+A.tkCp=(d,e)=>{const b=e&&e.target.closest('.fld'),x=b&&b.querySelector('textarea'),v=x?x.value.trim():'';v?cpMsg(v):toast('Não há mensagem neste campo.')};
+{const _w=window.wireTaskForm;window.wireTaskForm=function(frm){const r=_w.apply(this,arguments);if(!frm)return r;const h=(n,s)=>{const e=frm.elements[n],b=e&&e.closest('.fld');if(b&&!b.querySelector('.fhint'))b.insertAdjacentHTML('beforeend',`<div class="sml mut fhint">${s}</div>`)};
+ h('f_frente','O objetivo maior: a que esta tarefa serve.');h('f_purpose','O que você vai fazer neste contato.');h('f_type','Por onde ou como: WhatsApp, ligação, encontro.');return r}}
+
+/* ---------- 17.2 · contato regular: as datas ficam agendadas, em Tarefas aparece só a próxima ---------- */
+function fqDefD(t,s){const d=nrmG(txPlain(s));return !d||d===nrmG(FQ_DEF)}
+const fqOpen=id=>S.tasks.filter(t=>t.contactId===id&&t.auto==='freq'&&!t.done).sort((a,b)=>a.date.localeCompare(b.date));
+/* alguém escreveu nesta tarefa? então ela nunca some da lista nem é apagada */
+function fqEd(t,L){if(t.title||t.msg||t.cod||(t.att&&t.att.length))return true;const c=cById(t.contactId),d=String(t.desc||'');return !fqDefD(t,d)&&!(c&&c.freq&&c.freq.desc===d)&&!autosOf('freq').some(a=>a.desc===d)&&L.filter(x=>x.desc===d).length<2}
+function fqPlan(all){const by=new Map(),H=new Set();(all||S.tasks).forEach(t=>{if(t.auto==='freq'&&!t.done){const L=by.get(t.contactId);L?L.push(t):by.set(t.contactId,[t])}});
+ by.forEach(L=>{if(L.length<2)return;L.sort((a,b)=>a.date.localeCompare(b.date));L.slice(1).forEach(t=>{if(!fqEd(t,L))H.add(t.id)})});return H}
+let FQALL=null;
+const noPlan=f=>function(){const all=S.tasks,H=fqPlan(all);if(!H.size)return f.apply(this,arguments);const cut=all.filter(t=>!H.has(t.id)),p=FQALL;FQALL=p||all;S.tasks=cut;try{return f.apply(this,arguments)}finally{if(S.tasks===cut)S.tasks=all;FQALL=p}};
+['vTarefas','homeDay','vInicio','tTarefas','alarmAll','overdueList','untimedList','relPerson','relView'].forEach(k=>{window[k]=noPlan(window[k])});
+{const _l=window.loadMap;window.loadMap=function(){if(!FQALL)return _l();const c=S.tasks;S.tasks=FQALL;try{return _l()}finally{S.tasks=c}}}
+/* no dia escolhido em Tarefas: contatos já agendados que ainda não são a próxima tarefa */
+const fqDay=d=>{const H=d&&FQALL?fqPlan(FQALL):null,L=H?FQALL.filter(t=>t.date===d&&H.has(t.id)):[];return L.length?`<div class="note sml" style="margin-top:8px">Contatos regulares já agendados para este dia: ${L.map(t=>nmLink(t.contactId)).join(', ')}. Cada um vira tarefa quando o contato anterior for concluído.</div>`:''};
+/* Balancear e Agendar mudam as datas, mas levam junto o que foi escrito na tarefa */
+const FQ_K=['title','msg','desc','type','purpose','frente','sg','sa','att','cod','cok','coh'];
+const fqKeep=c=>{const L=fqOpen(c.id);return L.filter(t=>fqEd(t,L)).map(PJ)};
+function fqBack(c,K){if(!K.length)return;const N=fqOpen(c.id),us=new Set();K.forEach(o=>{const n=N.find(x=>x.id===o.id&&!us.has(x))||N.find(x=>!us.has(x));if(!n){S.tasks.push(o);return}us.add(n);FQ_K.forEach(k=>{if(o[k]!==undefined)n[k]=o[k]})})}
+{const _s=window.schedule;window.schedule=function(c,b){const K=fqKeep(c),r=_s(c,b);fqBack(c,K);return r};
+ const _r=window.rebalAll;window.rebalAll=function(){const M=allEnts().filter(c=>c.freq&&c.freq.mode).map(c=>[c,fqKeep(c)]),n=_r();M.forEach(([c,K])=>fqBack(c,K));return n}}
+/* ao concluir: guarda a mensagem usada, marca o assunto como usado e pula datas que já passaram */
+function fqDone(t,v){if(t.auto!=='freq')return;const s=tkS(t);let aid=t.sa||'';if(!s.msg){const g=fqSug(t);t.msg=g.msg;aid=g.aid||''}
+ const c=cById(t.contactId),a=aid&&c&&(c.assuntos||[]).find(x=>x.id===aid);if(a){t.sa=aid;a.pl=a.last||'';a.last=v.date||TODAY;a.n=(+a.n||0)+1}
+ const H=fqPlan(),rm=S.tasks.filter(x=>x!==t&&x.contactId===t.contactId&&H.has(x.id)&&x.date<=(v.date||TODAY)).map(x=>x.id);if(rm.length)S.tasks=S.tasks.filter(x=>!rm.includes(x.id))}
+{const _t=A.toggleTask;A.toggleTask=function(d){const t=S.tasks.find(x=>x.id===d.id);if(t&&t.done&&t.auto==='freq'&&t.sa){const c=cById(t.contactId),a=c&&(c.assuntos||[]).find(x=>x.id===t.sa);if(a&&a.last===t.doneDate){a.last=a.pl||'';a.n=Math.max(0,(+a.n||1)-1)}}return _t.apply(this,arguments)}}
+
+/* ---------- 17.2 · assuntos para retomar e sugestão de conversa ---------- */
+const RESV=/\breservad/i,asRes=a=>!!a.res||RESV.test([a.t,a.x,a.q].join(' '));
+const HONT=/^(rev|reverendo|pr|pastor|pastora|presb|dr|dra|missionari[oa])\.?$/i;
+const callOf=c=>{const w=String(c.nome||'').trim().split(/\s+/);return HONT.test(w[0]||'')&&w[1]?w[0]+' '+w[1]:w[0]||''};
+/* a pergunta pronta vira mensagem com saudação; se já vier com saudação, fica como está */
+function msgWrap(c,q){q=String(q||'').trim();if(/^(oi|ol[áa]|bom dia|boa tarde|boa noite|abertura)\b/i.test(nrmG(q)))return q;return (isCh(c)?'Olá, irmãos, tudo bem?':'Oi'+(callOf(c)?', '+callOf(c):'')+', tudo bem?')+'\n\n'+q+'\n\nUm abraço!'}
+/* assuntos que podem entrar numa mensagem nesta data: os nunca usados primeiro, depois o usado há mais tempo */
+function asOpen(c,date){const d=date>TODAY?date:TODAY,lim=addDI(d,-60);return(c.assuntos||[]).filter(a=>a.q&&!asRes(a)&&(!a.de||a.de<=d)&&(!a.last||a.last<=lim)).sort((a,b)=>(a.last?1:0)-(b.last?1:0)||String(a.last||'').localeCompare(String(b.last||''))||String(b.d||'').localeCompare(String(a.d||'')))}
+const lastTalk=c=>S.history.filter(h=>h.contactId===c.id&&h.date<=TODAY&&!h.pray&&h.type!=='Tarefa resolvida').sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')))[0]||null;
+const intOf=c=>txPlain(c.interesses||'').split(/[,;\n]+|\s+e\s+/).map(x=>x.replace(/^[-•\s]+/,'').replace(/\.$/,'').trim()).filter(x=>x&&x.length<=50&&!RESV.test(x)).slice(0,6);
+function fqTpl(c){const L=[],h=lastTalk(c),ch=isCh(c),K=ch?[]:kidsOf(c),s=ch?null:spOf(c);
+ if(ch){L.push('Como vocês têm passado? Há algum motivo de oração em que possamos acompanhar a igreja nestes dias?','Queríamos saber como vai a igreja. O que o Senhor tem feito entre vocês nos últimos tempos?');return L}
+ if(h&&(isPres(h)||h.cod)&&h.date>=addD(-150))L.push('Gostei muito da nossa conversa em '+fdm(h.date)+'. Como você tem passado desde então?');
+ intOf(c).forEach(i=>L.push('Lembrei de você e de um assunto de que você gosta: '+i+'. Tem alguma novidade?'));
+ if(s||K.length)L.push('Como está a família?'+(s?' E '+(gOf(s)==='f'?'a ':gOf(s)==='m'?'o ':'')+callOf(s)+', como vai?':'')+' Há algo em que eu possa orar por vocês?');
+ L.push('Como você está? Há algum motivo de oração em que eu possa acompanhar você nestes dias?','Passei para saber de você. Como foram as últimas semanas?');return L}
+function fqList(t){const c=cById(t.contactId);if(!c)return[];const A1=asOpen(c,t.date),T=fqTpl(c),n=S.tasks.filter(x=>x.contactId===c.id&&x.auto==='freq'&&x.done&&!x.sa).length,k=T.length?n%T.length:0;
+ return A1.map(a=>({aid:a.id,a,q:a.q})).concat(T.slice(k).concat(T.slice(0,k)).map(q=>({q})))}
+function fqSug(t){const c=cById(t.contactId),L=c?fqList(t):[];if(!L.length)return{msg:FQ_DEF};const g=L[(+t.sg||0)%L.length];return{msg:msgWrap(c,g.q),aid:g.aid||'',a:g.a}}
+/* só para quem vai escrever; nada disto entra na mensagem */
+function fqRem(t){const c=cById(t.contactId);if(!c)return '';const g=tkS(t).msg?null:fqSug(t).a,sa=g||(t.sa&&(c.assuntos||[]).find(a=>a.id===t.sa)),h=lastTalk(c),L=[],cut=(s,n)=>{s=txPlain(s).split('\n').filter(x=>!RESV.test(x)).join(' ').replace(/\s+/g,' ').trim();return s.length>n?s.slice(0,n).trim()+'…':s};
+ if(sa)L.push(['Assunto',sa.t+(sa.x?'. '+sa.x:'')]);
+ if(h){let r='';if(h.cod&&isRich(h.desc)){const m=/(?:^|\n)# Resumo\s*\n+([\s\S]*?)(?=\n# |$)/.exec(h.desc.slice(TXM.length));if(m)r=cut(TXM+m[1].trim().split('\n').slice(0,3).join('\n'),260)}else r=cut(txPlain(h.desc).replace(/^\s*Manter contato\s*\n/,'').replace(MSG_LAB,'\n'),160);L.push(['Último contato',fd(h.date)+' ('+(h.type||'')+')'+(r?'. '+r:'')])}
+ if(intOf(c).length)L.push(['Interesses',intOf(c).join(', ')]);const nt=cut(c.notas||c.notes||'',200);if(nt)L.push(['Notas',nt]);
+ const pr=prOpenL().filter(p=>p.contactId===c.id&&!RESV.test(p.title+' '+(p.text||''))).slice(0,3).map(p=>p.title);if(pr.length)L.push(['Orando por',pr.join('; ')]);
+ return L.length?`<div class="tkr"><h4 class="fsec">Para lembrar antes de falar</h4>${L.map(x=>`<div><b>${x[0]}:</b> ${esc(x[1])}</div>`).join('')}<div class="mut sml">Só você vê isto. Não entra na mensagem.</div></div>`:''}
+A.fqNext=d=>{const t=S.tasks.find(x=>x.id===d.id);if(!t)return;t.sg=((+t.sg||0)+1)%Math.max(1,fqList(t).length);const m=$('#modal'),big=m.classList.contains('on')&&m.querySelector('.sheet.full');commit();if(big)bigView('t',t.id)};
+/* lista na ficha */
+function asCard(c){const L=(c.assuntos||[]).slice().sort((a,b)=>String(a.t).localeCompare(String(b.t),'pt'));
+ return `<div class="card asc" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Assuntos para retomar</h3>${btn('asEd','+ Assunto','data-c="'+c.id+'"','soft sm')}</div><div class="sml mut" style="margin:4px 0 6px">O Elo usa estas perguntas, uma de cada vez, nas mensagens de Manter contato. Depois de usada, a pergunta espera pelo menos 60 dias.</div>${L.map(a=>`<div class="li"><div class="grow"><b>${esc(a.t)}</b>${asRes(a)?' '+chip('nunca entra em mensagem','var(--rose)'):''}<span class="mut sml" style="display:block;white-space:normal">${esc(a.q||a.x||'')}</span><span class="mut sml" style="display:block">${[a.de&&a.de>TODAY?'a partir de '+fd(a.de):'',a.last?'usado em '+fd(a.last):'ainda não usado',a.d?'da reunião de '+fd(a.d):''].filter(Boolean).join(' · ')}</span></div>${ibtn('asEd','edit','data-c="'+c.id+'" data-id="'+a.id+'"','Editar assunto')}</div>`).join('')||'<div class="mut sml">Nenhum ainda. Eles chegam pelo arquivo da reunião, ou você acrescenta aqui.</div>'}</div>`}
+A.asEd=d=>{const c=cById(d.c);if(!c)return;const a=d.id&&(c.assuntos||[]).find(x=>x.id===d.id);
+ openForm({title:a?'Editar assunto':'Novo assunto para retomar',vals:a||{},defs:[{k:'t',label:'Assunto',type:'text',full:1},{k:'q',label:'Pergunta pronta, como você escreveria',type:'text',full:1},{k:'x',label:'Contexto (só para você)',type:'text',full:1},{k:'de',label:'Retomar a partir de (opcional)',type:'date'},{k:'res',label:'Reservado: nunca usar em mensagem',type:'check'}],
+  save:v=>{if(!v.t.trim()&&!v.q.trim()){toast('Escreva o assunto.');return}v.t=v.t.trim()||v.q.trim();if(a)Object.assign(a,v);else c.assuntos=(c.assuntos||[]).concat([Object.assign({id:uid(),last:'',d:''},v)]);commit()},
+  del:a?()=>{c.assuntos=c.assuntos.filter(x=>x.id!==a.id);commit()}:null})};
+{const _f=window.freqCard;window.freqCard=function(c){return _f(c)+asCard(c)}}
+/* dois cadastros unificados: os assuntos dos dois ficam */
+{const _d=window.dupMerge;window.dupMerge=function(D){const a=cById(D.x),b=cById(D.y),L=[...((a&&a.assuntos)||[]),...((b&&b.assuntos)||[])].map(PJ),k=D.keep===D.y?D.y:D.x,r=_d.apply(this,arguments),w=cById(k)||cById(D.x)||cById(D.y);if(L.length&&w)w.assuntos=L.filter((x,i)=>L.findIndex(y=>y.id===x.id)===i);return r}}
+
+/* ---------- 17.2 · Frente "Expansão / Novos parceiros" e Propósito "Pedido": só acrescenta, uma vez ---------- */
+function cfg172(){const d=S.taskDur||(S.taskDur={});if(d._v172)return false;
+ if(!(S.frentes||(S.frentes=[])).some(f=>/expans|novos parceiros/.test(nrmG(f.name))))S.frentes.push({id:'fr_expansao',name:'Expansão / Novos parceiros',color:'#F4A987',time:'10:00',dur:30,al:[]});
+ if(!(S.purposes||(S.purposes=[])).some(p=>nrmG(p)==='pedido'))S.purposes.push('Pedido');d._v172=1;return true}
+{const _m=window.migrateModel;window.migrateModel=function(){const r=_m.apply(this,arguments);try{const sy=S.sync,on=!!(sy&&sy.h&&sy.tomb);if(!(S.taskDur&&S.taskDur._v172)){if(on)stamp();cfg172();if(on)silentRehash()}}catch(e){}return r}}
+
+/* ---------- 17.2 · cabeçalho da ficha ---------- */
+window.headKin=function(c){
+ const {P,K,pl,kl}=kinParts(c),s=spOf(c),av=d=>d?`<small class="anv" title="Aniversário ${esc(fd(d))}"><i>Aniv.</i> ${fdm(d)}</small>`:'',cell=(h,d)=>`<span class="kc">${h}${av(d)}</span>`;
+ const hrt=`<span class="hkh" title="Casado(a)">${ic('heart')}</span>`,lk=(x,m)=>`<span class="kn" data-a="selP" data-id="${esc(x.id)}" title="Abrir o cadastro">${esc(x.nome)}</span>${m?hrt:''}`,lo=(n,m)=>`<span class="kn" data-a="tab" data-t="familia" title="Sem cadastro: ver na guia Família">${esc(n)}</span>${m?hrt:''}`;
+ const mf=n=>(c.fam||[]).find(m=>isKid(m)&&nmSame(m.nome,n)===2)||{},wed=x=>!!spOf(x)||!!x.conjuge||(c.fam||[]).some(m=>m.pid===x.id&&m.ec==='Casado(a)');
+ const isN=m=>/^net[oa]/.test(nrmG(m.rel)),G=[...new Set(K.flatMap(kidsOf).concat((c.fam||[]).filter(m=>isN(m)&&m.pid).map(m=>S.contacts.find(x=>x.id===m.pid)).filter(Boolean)))].filter(x=>x!==c&&!K.includes(x));
+ const gl=(c.fam||[]).filter(m=>isN(m)&&!(m.pid&&S.contacts.some(x=>x.id===m.pid))&&!badNm(m.nome)&&!G.some(g=>nmSame(g.nome,m.nome)===2)),pa=P.map(x=>lk(x)).concat(pl.map(n=>lo(n))),p1=h=>`<span class="splink kin">${h}</span>`;
+ const grp=(l,h)=>h?`<span class="hkg"><span class="hkl">${l}</span>${h}</span>`:'';
+ return cell(`<span class="hkn">${esc(c.nome)}</span>`,c.aniv)
+  +(s||c.conjuge?cell(spLink(c),(s&&s.aniv)||c.anivConjuge):'')
+  +(pa.length?cell(p1(`${ic('kid')} ${kidLab(c)} ${joinE(pa)}`),''):'')
+  +grp('Filhos:',K.map(k=>cell(p1(lk(k,wed(k))),k.aniv)).join('')+kl.map(n=>cell(p1(lo(n,mf(n).ec==='Casado(a)')),mf(n).aniv)).join(''))
+  +grp('Netos:',G.map(k=>cell(p1(lk(k)),k.aniv)).join('')+gl.map(m=>cell(p1(lo(m.nome)),m.aniv)).join(''))};
+
+/* ---------- 17.2 · CSV: repetição em texto ---------- */
+const RPD=['dom','seg','ter','qua','qui','sex','sab'],RPN={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6};
+/* null = não repete; undefined = não entendi */
+function repParse(tx,date){let s=nrmG(tx).replace(/\s+/g,' ').replace(/[.\s]+$/,'');if(!s||/^nao( se)? repete/.test(s)||s==='nunca')return null;let until='',m;
+ if(m=/,?\s*(?:\(?ate|termina em)\s+(?:o dia\s+|dia\s+)?(\d{1,2}\/\d{1,2}\/\d{4})\)?$/.exec(s)){until=mtDate(m[1]);if(!until)return undefined;s=s.slice(0,m.index).trim()}
+ const mk=o=>Object.assign({n:1,days:[],until},o),wd=()=>[wdOf(date||TODAY)],num=x=>+x||RPN[x]||0,days=x=>{const L=(String(x||'').match(/[a-z]+/g)||[]).map(w=>RPD.indexOf(w.slice(0,3))).filter(i=>i>=0);return[...new Set(L)].sort()};
+ if(/^(todo dia|todos os dias|diari[oa](mente)?)$/.test(s))return mk({k:'daily'});
+ if(/^(so |em |todos os )?dias uteis$/.test(s))return mk({k:'weekdays'});
+ if(m=/^(semanal(?:mente)?|toda semana)\s*(?::|\(|,| n[ao]s? | tod[ao] )?\s*(.*)$/.exec(s)){const d=days(m[2]);return m[2]&&!d.length?undefined:mk({k:'weekly',days:d.length?d:wd()})}
+ if(/^(mensal(mente)?|todo mes)$/.test(s))return mk({k:'monthly'});
+ if(/^(anual(mente)?|todo ano)$/.test(s))return mk({k:'yearly'});
+ const F={quinzenal:['weekly',2],bimestral:['monthly',2],trimestral:['monthly',3],semestral:['monthly',6]}[s];if(F)return mk({k:F[0],n:F[1],days:F[0]==='weekly'?wd():[]});
+ if(m=/^a cada (\w+) (dia|semana|mes|ano)(?:s|es)?\s*(?::|\()?\s*(.*)$/.exec(s)){const n=num(m[1]);if(!n)return undefined;const d=days(m[3]);if(m[3]&&(m[2]!=='semana'||!d.length))return undefined;return mk({k:{dia:'daily',semana:'weekly',mes:'monthly',ano:'yearly'}[m[2]],n,days:m[2]==='semana'?(d.length?d:wd()):[]})}
+ if(m=/^(?:(\d+|\w+) dias? (antes|depois) d[ao] )?(?:tod[ao] )?(?:(\d)\s*[ªº°ao]?|(ultim[ao])) (domingo|segunda|terca|quarta|quinta|sexta|sabado)(?:[- ]feira)?(?: d[oe] (?:cada )?mes)?(?:,? a cada (\w+) mes(?:es)?)?$/.exec(s)){
+  const o=m[1]?num(m[1]):0,p=m[4]?-1:+m[3]>=5?-1:+m[3];if((m[1]&&!o)||!p||o>27)return undefined;return mk({k:'nth',pos:p,dow:RPD.indexOf(m[5].slice(0,3)),off:m[2]==='antes'?-o:o,n:m[6]?num(m[6])||1:1})}
+ return undefined}
+/* janela com as mesmas opções de Repetir da tarefa */
+A.mtRep=d=>{const i=U.mt&&U.mt.it[+d.i];if(!i)return;const g=$('#dlg');g.innerHTML=`<div class="ov" data-a="closeD"></div><form class="sheet" id="frm"><div class="sh-h"><b>Repetir</b></div><p class="sml">${esc(i.v.title)}</p><div class="fld"><label>Primeira data</label><input type="date" name="f_date" value="${esc(i.v.date||TODAY)}"></div>${repEd(i.rep||null)}<div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeD">Cancelar</button><button class="btn">OK</button></div></form>`;g.classList.add('on');
+ const f=g.querySelector('form');['rp','rpu','rpo'].forEach(n=>{if(f.elements[n])f.elements[n].onchange=()=>repToggle(f)});repToggle(f);
+ f.onsubmit=e=>{e.preventDefault();const dt=f.elements.f_date.value||TODAY,r=readRep(f,dt);i.rep=r;i.rbad='';i.v.date=r?repFirst(r,dt):dt;i.on=true;closeD();mtSheet()}};
+const mtRepB=(i,n)=>{const s=i.old&&i.old.r.ser&&(i.old.k==='e'?serOfE(i.old.r):serOf(i.old.r));return s?`<span class="sml">↻ ${esc(repLabel(s.rep))} <span class="mut">(já se repete no Elo; para mudar, edite a tarefa)</span></span>`:`<button type="button" class="btn ghost sm mtrb" data-a="mtRep" data-i="${n}">${i.rep?'↻ '+esc(repLabel(i.rep)+(i.rep.until?', até '+fd(i.rep.until):'')):'Não repete'} ▾</button>${i.rbad?`<div class="sml mtw">Não entendi “${esc(i.rbad)}”. Toque para escolher.</div>`:''}`};
+/* ---------- 17.2 · CSV: assuntos para retomar e tarefas resolvidas ---------- */
+const asSig=a=>mtHash(JSON.stringify([a.t,a.x,a.q,a.de].map(x=>x||'')));
+const mtLike=(a,b)=>{a=nrmG(a);b=nrmG(b);return !!a&&!!b&&(a===b||(Math.min(a.length,b.length)>=12&&lev(a,b)<=Math.max(1,Math.floor(Math.min(a.length,b.length)*.06))))};
+/* tarefa antiga que o arquivo diz que já foi respondida */
+function mtRes(M,i){const v=i.v,own=t=>mtLike(tkTitle(t),v.title)||(v.key&&t.cok===v.key),byC=v.org?S.tasks.filter(t=>t.cod===v.org&&own(t)):[];
+ const w=mtWho(M,i.w),c=w&&w!=='+'?cById(w):null,ig=(c&&(c.igrejaId||(isCh(c)?c.id:'')))||(M.c!=='+'?M.c:''),P=new Set([w,M.p].concat(ig?[ig,...S.contacts.filter(x=>x.igrejaId===ig).map(x=>x.id)]:[]));
+ const op=S.tasks.filter(t=>!t.done&&t.auto!=='freq'&&P.has(t.contactId)&&t.cod!==M.cod).sort((a,b)=>(b.contactId===w)-(a.contactId===w)||a.date.localeCompare(b.date));
+ const hit=byC.find(t=>!t.done)||op.find(t=>t.contactId===w&&own(t))||op.find(own)||null,dn=!hit&&byC.find(t=>t.done);
+ return{hit,dn:!!dn,op:hit&&!op.includes(hit)?[hit].concat(op):op}}
+function mtSaveX(M,n){
+ M.it.forEach(i=>{const v=i.v;if(!i.on||i.dn)return;
+  if(i.k==='a'){const c=cById(mtWho(M,i.w)||M.p);if(!c)return;const o=i.old&&i.old.r,x={t:v.title,x:v.text,q:v.msg,de:v.date,res:RESV.test(v.title)};if(o&&(cById(i.old.c)||{}).assuntos){Object.assign(o,x);o.coh=asSig(o);if(i.old.c!==c.id){const f=cById(i.old.c);f.assuntos=f.assuntos.filter(y=>y.id!==o.id);c.assuntos=(c.assuntos||[]).concat([o])}n.u++;return}
+   const r=Object.assign({id:uid(),last:'',d:M.date,cod:M.cod,cok:i.key},x);r.coh=asSig(r);c.assuntos=(c.assuntos||[]).concat([r]);n.a=(n.a||0)+1}
+  else if(i.k==='r'){const t=S.tasks.find(x=>x.id===i.tk);if(!t||t.done)return;const s=tkS(t);t.done=true;t.doneDate=M.date;t.doneTime='';
+   S.history.push({id:uid(),contactId:t.contactId||'',date:M.date,time:'',type:'Tarefa resolvida',purpose:'',by:me(),desc:'“'+s.title+'” foi resolvida na reunião com '+(nameOf(M.p)||M.id.contato_principal)+'.'+(v.text?'\n\nMotivo: '+v.text:''),result:'Concluído',fromTask:t.id,modo:'online',presencial:false,cod:M.cod,cok:i.key});n.r=(n.r||0)+1}})}
+{const st=document.createElement('style');st.textContent=`
+.h2.hk{gap:8px 16px;align-items:flex-start}.hk .kc{align-items:center;text-align:center}.hk .hkg{gap:6px 16px}.hk .splink+.anv{padding-left:0;margin-top:2px}
+.hk .anv{font-size:10.5px;font-weight:700;letter-spacing:0;line-height:1.25}.hk .anv i{font-style:normal;font-size:8.5px;font-weight:600}.hk .splink{margin:3px 0 0}.hk .hkl{margin-top:6px;margin-right:-6px}
+.hkh .ic{width:12px;height:12px;vertical-align:-1px;margin-left:3px;color:#C2566F}
+b.tkt{white-space:normal!important;overflow:visible!important}
+.tks{display:block;white-space:normal}.tks2{opacity:.85}.li .grow>b{overflow-wrap:anywhere}
+.tkmt{white-space:pre-wrap;overflow-wrap:anywhere;background:#F2F7F3;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tkr{margin-top:10px;background:#FBFAF5;border-radius:12px;padding:2px 12px 10px;font-size:14px;overflow-wrap:anywhere}.tkr>div{margin-top:3px}
+textarea.msgta{width:100%;line-height:1.45}.fhint{margin-top:3px}
+.mtl{display:block;min-width:0}.mtl small{display:block;font-weight:700;color:var(--mut);font-size:11.5px;margin-bottom:1px}.mtl select,.mtl input,.mtl .mtrb{width:100%}.mtrb{text-align:left;white-space:normal;border:1px solid var(--line);min-height:40px}
+.mts textarea{width:100%}
+`;document.head.appendChild(st)}
+{const _p=C.mtP;C.mtP=el=>{const M=U.mt;_p(el);if(!M)return;M.it.forEach(i=>{if(i.k==='r'&&!i.old){const x=mtRes(M,i);i.op=x.op.map(t=>t.id);i.dn=x.dn;i.tk=x.hit?x.hit.id:'';i.on=!!x.hit}});mtSheet()}}
