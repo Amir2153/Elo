@@ -44,8 +44,8 @@ function migrateModel(){
 function viaCh(c){return c&&c.via==='Parceria via igreja'&&c.viaIgrejaId?chById(c.viaIgrejaId):null}
 const isFinPh=id=>/financ/i.test((S.phases.find(p=>p.id===id)||{}).name||'');
 const MONEYK=['promessaValor','promessaFreq','recebimento','debito'];
-const ctxChurch=()=>U.view==='contatos'&&U.sub.contatos==='igrejas'&&U.chid&&chById(U.chid);
-const ctxEnt=()=>ctxChurch()||S.contacts.find(c=>c.id===U.cid);
+const ctxChurch=()=>U.view==='contatos'&&(U.sub.contatos==='igrejas'||(U.sub.contatos==='campo'&&U.fs==='igrejas'))&&U.chid&&chById(U.chid);
+const ctxEnt=()=>ctxChurch()||pById(U.cid);
 const isCh=c=>!!chById(c.id);
 const FA=()=>(U.cfgEnt==='igreja'?S.fieldsIgr:S.fields)[U.cfgTab]||[];
 const ESSENCIAL={contato:'nome',igreja:'name'};
@@ -98,7 +98,7 @@ function fval(d,c){
  if(d.type==='textarea')return isRich(v)?txHtml(v):esc(ftxt(d,c));
  return esc(ftxt(d,c))}
 function fieldsView(tab,c){
- const ch=isCh(c),fs=(ch?S.fieldsIgr:S.fields)[tab]||[],partner=isPartner(c);
+ const ch=isCh(c),fs=fsOf(c,tab),partner=isPartner(c);
  const vc=viaCh(c);const list=fs.filter(f=>f.vis!==false&&f.k!=='tipos'&&!(f.prospect&&partner)&&!(vc&&tab==='parceria'&&!['via','viaIgrejaId','informe'].includes(f.k))&&!(f.k==='viaIgrejaId'&&!vc));
  return `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="mut sml">Os campos desta aba podem ser mudados em Configurações.</span>${btn('editTab',ic('edit')+' Editar','data-t="'+tab+'"','soft sm')}</div>${blkHtml(tab,list,d=>`<div class="fcell"${['fam','filhos','parentes','conj'].includes(d.type)?' style="grid-column:1/-1"':''} data-fk="${esc(d.k)}" data-ft="${tab}" data-fe="${ch?'ig':'ct'}"><small><span class="fdh" title="Arraste para mudar a ordem do campo">⋮⋮</span>${esc(d.label)}</small>${fval(d,c)}</div>`)}${tab==='familia'?famExtra(c):''}`}
 
@@ -120,33 +120,7 @@ function viaMembers(ch){const m=S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c
  return `<h3 style="margin:18px 0 6px">Parceiros via esta igreja</h3>${m.length?`<table class="tbl"><thead><tr><th>Nome</th><th>Promessa mensal</th><th>Recebimento</th></tr></thead><tbody>${m.map(p=>`<tr class="clk" data-a="selP" data-id="${p.id}"><td>${esc(p.nome)}</td><td>${pm(p)?R$(pm(p)):''}</td><td>${esc((S.accounts.find(a=>a.id===p.recebimento)||{}).name||'')}</td></tr>`).join('')}</tbody></table><div class="sml mut" style="margin-top:6px">Total mensal via igreja: <b>${R$(m.reduce((a,p)=>a+pm(p),0)+pm(ch))}</b> (inclui o que a própria igreja promete).</div>`:'<div class="mut sml">Nenhum parceiro marcado como “via igreja” aponta para esta igreja.</div>'}`}
 
 /* ---------- ofertas: gráfico 3 / 6 / 12 / completo / personalizado ---------- */
-function giftPanel(c){
- const st=U.gr[c.id]||(U.gr[c.id]={r:'6',from:addD(-90),to:TODAY});
- const ids=new Set([c.id].concat(isCh(c)?S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c.id).map(p=>p.id):[]));
- const gs=S.gifts.filter(g=>ids.has(g.contactId)).sort((a,b)=>b.date.localeCompare(a.date));
- const cur=TODAY.slice(0,7);let chart='',per=[],title='';
- if(['3','6','12'].includes(st.r)){
-  const n=+st.r,ms=Array.from({length:n},(_,i)=>ymAdd(cur,i-n+1));
-  chart=giftChart(gMes(gs,ms),{avg:true,end:gEnd(ms[n-1])});
-  per=gs.filter(g=>ymOf(g.date)>=ms[0]);title='nos últimos '+n+' meses'}
- else if(st.r==='all'){
-  if(!gs.length)chart=empty('Nenhuma oferta registrada.');
-  else{const first=gs[gs.length-1].date.slice(0,7),ms=[];for(let m=first;m<=cur;m=ymAdd(m,1))ms.push(m);
-   chart=giftChart(gMes(gs,ms),{avg:true,end:gEnd(ms[ms.length-1])})}
-  per=gs;title='no período completo'}
- else{
-  let a=st.from||addD(-90),b=st.to||TODAY;if(a>b)[a,b]=[b,a];
-  per=gs.filter(g=>g.date>=a&&g.date<=b);title='de '+fd(a)+' a '+fd(b);
-  const days=Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)+1;
-  if(days<=31){const ds=Array.from({length:days},(_,i)=>addDI(a,i)).filter(d=>per.some(g=>g.date===d));chart=ds.length?giftChart(ds.map(d=>({l:fdm(d),t:fd(d),v:sumG(per.filter(g=>g.date===d)),y:d.slice(0,4)}))):''}
-  else{const ms=[];for(let m=a.slice(0,7);m<=b.slice(0,7);m=ymAdd(m,1))ms.push(m);chart=giftChart(gMes(gs,ms,per),{avg:true,end:gEnd(ms[ms.length-1])})}}
- const opts=[['3','3 meses'],['6','6 meses'],['12','12 meses'],['all','Período completo'],['custom','Personalizado']];
- return `<h3 style="margin:18px 0 6px">${ic('coin')} Ofertas ${isCh(c)?'desta igreja':'deste parceiro'} ${btn('newGift','+ Oferta','data-cid="'+c.id+'"','soft sm')}</h3>
- <div class="row" style="margin-bottom:8px">${opts.map(o=>`<button class="chip chipb ${st.r===o[0]?'on':''}" style="--c:var(--sky)" data-a="grange" data-id="${c.id}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>
- ${st.r==='custom'?`<div class="fgrid" style="margin-bottom:8px"><div class="fld"><label>De</label><input type="date" data-c="grfrom" data-id="${c.id}" value="${st.from||''}"></div><div class="fld"><label>Até</label><input type="date" data-c="grto" data-id="${c.id}" value="${st.to||''}"></div></div>`:''}
- <div class="note blue" style="margin-bottom:8px">${per.length?`${per.length} oferta(s) ${title}: <b>${R$(sumG(per))}</b>`:`Nenhuma oferta ${title}.`}</div>
- ${chart?`<div style="margin-bottom:8px">${chart}</div>`:''}
- ${advStrip(ids)}<div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,ids.size>1)).join('')}</div>`}
+/* giftPanel: ver Atualização 17.5 */
 
 /* ---------- cabeçalho do contato ---------- */
 /* (banner "Parceiro desde" já vem de app.js) */
@@ -154,19 +128,19 @@ function giftPanel(c){
 /* ---------- igreja: abas, parceria, histórico em painel ---------- */
 const CTABS=[['resumo','Resumo'],['dados','Dados'],['parceria','Parceria'],['tarefas','Tarefas'],['historico','Histórico'],['fotos','Fotos']];
 function churchDetail(ch){
- const people=S.contacts.filter(p=>p.igrejaId===ch.id),reqs=S.requests.filter(r=>r.churchId===ch.id);
- if(!CTABS.some(t=>t[0]===U.ctab))U.ctab='resumo';
+ const people=W.contacts.filter(p=>p.igrejaId===ch.id),reqs=S.requests.filter(r=>r.churchId===ch.id);
+ if(!CTABS.some(t=>t[0]===U.ctab)||(isF(ch.id)&&U.ctab==='parceria'))U.ctab='resumo';
  const resumo=()=>`<div class="stack">
  <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Sociedades internas</h3>${btn('newSociety','+ Sociedade','data-id="'+ch.id+'"','soft sm')}</div>
  <div class="stack">${(ch.societies||[]).map(s=>socCard(ch,s)).join('')||empty('Nenhuma sociedade cadastrada. Ex.: SAF, UMP, Conselho.')}</div></div>
- <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${ic('flag')} Pedidos desta igreja</h3>${btn('newReq','+ Pedido','data-id="'+ch.id+'"','soft sm')}</div>${reqs.map(r=>reqRow(r,false)).join('')||empty('Nenhum pedido.')}</div>
- <div class="card"><h3>Campanhas</h3>${S.campaigns.map(k=>`<div class="li"><div class="grow"><b>${esc(k.name)}</b><span class="mut sml">${k.sent[ch.id]?'Enviada em '+fd(k.sent[ch.id]):'Ainda não enviada'}</span></div>${btn('toggleSent',k.sent[ch.id]?'Desmarcar':'Marcar enviada','data-k="'+k.id+'" data-id="'+ch.id+'"','soft sm')}</div>`).join('')}</div>
- <div class="card"><h3>${ic('users')} Contatos desta igreja</h3>${people.map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(p.nome)}</b>${kinLine(p)}</div>${phChipS(p)}</div>`).join('')||empty('Nenhum contato ligado a esta igreja.')}<div style="margin-top:8px">${btn('newContact','+ Novo contato nesta igreja','data-ch="'+ch.id+'"','soft sm')}</div></div></div>`;
+ ${isF(ch.id)?'':`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${ic('flag')} Pedidos desta igreja</h3>${btn('newReq','+ Pedido','data-id="'+ch.id+'"','soft sm')}</div>${reqs.map(r=>reqRow(r,false)).join('')||empty('Nenhum pedido.')}</div>
+ <div class="card"><h3>Campanhas</h3>${S.campaigns.map(k=>`<div class="li"><div class="grow"><b>${esc(k.name)}</b><span class="mut sml">${k.sent[ch.id]?'Enviada em '+fd(k.sent[ch.id]):'Ainda não enviada'}</span></div>${btn('toggleSent',k.sent[ch.id]?'Desmarcar':'Marcar enviada','data-k="'+k.id+'" data-id="'+ch.id+'"','soft sm')}</div>`).join('')}</div>`}
+ <div class="card"><h3>${ic('users')} Contatos desta igreja</h3>${people.map(p=>`<div class="li clk" data-a="selP" data-id="${p.id}">${avatar(p)}<div class="grow"><b>${esc(nmS(p))}</b>${kinLine(p)}</div>${phChipS(p)}</div>`).join('')||empty('Nenhum contato ligado a esta igreja.')}<div style="margin-top:8px">${btn('newContact','+ Novo contato nesta igreja','data-ch="'+ch.id+'"','soft sm')}</div></div></div>`;
  const body={resumo,dados:()=>`<div class="card">${fieldsView('basico',ch)}<div style="margin-top:12px">${fieldsView('endereco',ch)}</div></div>`,parceria:()=>`<div class="card">${tParceria(ch)}</div>`,tarefas:()=>`<div class="card">${tTarefas(ch)}</div>`,historico:()=>churchHist(ch),fotos:()=>`<div class="card">${tFotos(ch)}</div>`,oracao:()=>`<div class="card">${tOracao(ch)}</div>`}[U.ctab]();
  return `<div class="stack"><div class="card"><button class="btn ghost sm back" data-a="back" style="margin-bottom:10px">${ic('chev')} Voltar</button>
- <div class="row" style="gap:14px">${avatar(ch,'lg')}<div style="flex:1"><div class="h2">${esc(ch.name)}</div><div class="mut">${esc([ch.city,ch.state].filter(Boolean).join('/'))}${ch.pastor?' · Pastor '+esc(ch.pastor):''}</div><div class="row" style="margin-top:4px">${phChip(ch)}</div></div>${btn('editChurch',ic('edit')+' Editar','data-id="'+ch.id+'"','soft')}</div>
+ <div class="row" style="gap:14px">${avatar(ch,'lg')}<div style="flex:1"><div class="h2">${esc(ch.name)}</div><div class="mut">${esc([ch.city,ch.state].filter(Boolean).join('/'))}${isF(ch.id)?fPais(ch):''}${ch.pastor?' · Pastor '+esc(ch.pastor):''}</div><div class="row" style="margin-top:4px">${phChip(ch)}</div></div>${btn('editChurch',ic('edit')+' Editar','data-id="'+ch.id+'"','soft')}</div>
  ${(ch.parceiroDesde)?`<div class="note" style="margin-top:12px">Parceira desde: ${fd(ch.parceiroDesde)}</div>`:''}
- <div class="tabs" role="tablist">${CTABS.map(t=>`<button class="${U.ctab===t[0]?'on':''}" data-a="ctab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div></div>${body}</div>`}
+ <div class="tabs" role="tablist">${CTABS.filter(t=>!isF(ch.id)||t[0]!=='parceria').map(t=>`<button class="${U.ctab===t[0]?'on':''}" data-a="ctab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div></div>${body}</div>`}
 
 function churchForm(id){
  const c=id?chById(id):null;
@@ -186,7 +160,7 @@ function histForm(id,preset={}){
 
 function churchHist(ch){
  const st=U.hr[ch.id]||(U.hr[ch.id]={r:'6'});
- const people=S.contacts.filter(p=>p.igrejaId===ch.id),ids=new Set([ch.id].concat(people.map(p=>p.id)));
+ const people=W.contacts.filter(p=>p.igrejaId===ch.id),ids=new Set([ch.id].concat(people.map(p=>p.id)));
  const cur=TODAY.slice(0,7),n=st.r==='all'?0:+st.r;
  let from='';if(n)from=ymAdd(cur,1-n)+'-01';
  const inP=d=>!from||d>=from;
@@ -377,7 +351,7 @@ function contactForm(id,preset={},onSaved){
  const c=id?cById(id):null;U.pendFoto=null;
  const extra=`<div id="depBox"></div><div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço (para o mapa)</button></div><div class="row" style="margin-top:12px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${c?'Adicionar foto':'Foto do contato'}<input type="file" accept="image/*" hidden id="nfoto"></label><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"></div>`;
  openForm({title:c?'Editar contato':'Novo contato',defs:sectionDefs(['basico','endereco','parceria','familia']),extra,vals:c||Object.assign({fase:(S.phases.find(p=>!p.partner)||{}).id,userStatus:S.userStatuses[0],pais:'Brasil'},preset),
-  save:(v,frm)=>{let tg=c;if(c)Object.assign(c,v);else{const n=Object.assign({id:'p'+uid(),fotos:[],groups:[],notas:''},v);S.contacts.push(n);tg=n;U.cid=n.id;U.view='contatos';U.sub.contatos='pessoas';onSaved&&onSaved(n.id)}
+  save:(v,frm)=>{let tg=c;if(c)Object.assign(c,v);else{const n=Object.assign({id:'p'+uid(),fotos:[],groups:[],notas:''},v);S.contacts.push(n);tg=n;U.cid=n.id;goV('pessoas');onSaved&&onSaved(n.id)}
    if(!tiposOf(tg).some(isFinPh)){tg.via='';tg.viaIgrejaId=''}else if(tg.via!=='Parceria via igreja')tg.viaIgrejaId='';
    if(tiposOf(tg).length&&!tg.parceiroDesde)tg.parceiroDesde=TODAY;
    if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
@@ -438,7 +412,7 @@ Object.assign(A,{
  editVia(){const c=ctxEnt();if(!c)return;askVia({via:c.via,viaIgrejaId:c.viaIgrejaId,igrejaId:c.igrejaId},r=>{if(r){c.via=r.via;c.viaIgrejaId=r.viaIgrejaId;commit()}})},
  sugLeader(d){const L=U.leadCtx;U.leadCtx=null;closeM();const ch=L&&chById(L.chId),x=ch&&ch.societies.find(y=>y.id===L.sid);if(!x){A.selP({id:d.id});return}
   if(!x.leaders.includes(d.id))x.leaders.push(d.id);x.roles=x.roles||{};if(x.roles[d.id]===undefined)x.roles[d.id]='';
-  save();U.chid=L.chId;U.view='contatos';U.sub.contatos='igrejas';societyForm(L.chId,L.sid);toast('Adicionado. Escreva o cargo e salve.')},
+  save();U.chid=L.chId;goV('igrejas');societyForm(L.chId,L.sid);toast('Adicionado. Escreva o cargo e salve.')},
  sugOpen(d){closeM();if(chById(d.id))A.openChurch({id:d.id});else A.selP({id:d.id})},
  sfDel(d,e){const r=e.target.closest('.drow');if(r){r.remove();U.sfFill&&U.sfFill()}},
  sfAdd(){const v=$('#sfPick').value;if(!v)return;const p=cById(v);$('#sfRows').insertAdjacentHTML('beforeend',socRow(p,''));U.sfFill()},
@@ -465,7 +439,7 @@ document.addEventListener('input',e=>{
  let box=frm.querySelector('#sug');if(!box){box=document.createElement('div');box.id='sug';box.className='sug';el.closest('.fld').appendChild(box)}
  const q=noAcc(el.value);if(q.length<1){box.innerHTML='';return}
  const ig=frm.dataset.sug==='igreja',ld=frm.dataset.sug==='lider';
- const hits=(ig?S.churches:S.contacts).map(c=>[c,fzScore(q,ig?c.name:(c.nome+' '+(c.conjuge||'')))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
+ const hits=(ig?W.churches:W.contacts).map(c=>[c,fzScore(q,ig?c.name:(c.nome+' '+(c.conjuge||'')))]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
  box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">${ld?'Já cadastrado: toque para adicionar como responsável desta sociedade':'Já cadastrado: toque para abrir (evita duplicar)'}</div>${hits.map(c=>`<div class="li clk" data-a="${ld?'sugLeader':'sugOpen'}" data-id="${c.id}"><div class="grow"><b>${esc(ig?c.name:c.nome+(c.conjuge?' & '+c.conjuge:''))}</b><span class="mut sml">${esc(ig?c.city||'':(chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`:(q.length>=2?`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum igual: será criado um ${ig?'nova igreja':'novo contato'}.</div>`:'')});
 
 /* arrastar linhas (mouse e toque) */
@@ -533,7 +507,7 @@ function histForm(id,preset={}){
 function taskForm(id,preset={}){
  const t=id?S.tasks.find(x=>x.id===id):null;
  openForm({title:t?'Editar tarefa':'Nova tarefa',vals:t||Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],rec:'',resp:me()},preset),
-  defs:[{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'resp',label:'Responsável',type:'select',src:'responsaveis'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Data',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'rec',label:'Repetir',type:'select',opts:['Semanal','Mensal','Anual']},{k:'desc',label:'Descrição',type:'textarea'}],
+  defs:[{k:'contactId',label:'Parceiro ou contato (vazio = envio em massa)',type:'select',src:'contacts'},{k:'resp',label:'Responsável',type:'select',src:'responsaveis'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Data',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'rec',label:'Repetir',type:'select',opts:['Semanal','Mensal','Anual']},{k:'desc',label:'Descrição',type:'textarea'}],
   save:v=>{if(t)Object.assign(t,v);else S.tasks.push(Object.assign({id:uid(),done:false},v));commit()},
   del:t?()=>{S.tasks=S.tasks.filter(x=>x.id!==id);commit()}:null})}
 function taskRow(t,showName){
@@ -563,7 +537,7 @@ function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
 
 const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
 const SYS_KEYS=['relacoes','frentes','autos','respRules','respSel','taskDur','goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
-const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','anexos','prayers','praySess','evSeries'];
+const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','anexos','prayers','praySess','evSeries','campo','campoIg'];
 function testBars(on){
  ['tbT','tbB'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove()});
  document.body.classList.toggle('test',on);if(!on)return;
@@ -661,7 +635,7 @@ function vGrupos(){
   det=`<div class="card"><button class="btn ghost sm back" data-a="gback" style="margin-bottom:8px">${ic('chev')} Voltar</button><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">${esc(G.st)}${G.ci?' › '+esc(G.ci):''} <span class="mut sml">${list.length} igreja(s)</span></h3><div class="seg"><button class="${(U.gview||'tabela')==='tabela'?'on':''}" data-a="gview" data-v="tabela">Tabela</button><button class="${U.gview==='cards'?'on':''}" data-a="gview" data-v="cards">Cards</button></div></div>${igTable(list)}</div>`}
  else det=`<div class="card empty">${ic('church')}<br>Toque num estado ou numa cidade para ver a lista de igrejas.</div>`;
  return `<div class="md ${sel||G?'has-sel':''}"><div class="list-pane stack"><div class="card"><h3>Por estado, cidade e igreja</h3><div class="tree"><ul>${tree}</ul></div><div class="sml mut" style="margin-top:6px">Toque no nome do estado ou da cidade para ver a tabela. Toque numa igreja para abrir.</div></div>
- <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
+ <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.filter(g=>!g.fld).map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
  <div class="detail-pane">${det}</div></div>`}
 
 /* --- Mapa: pessoas, igrejas ou ambos --- */
@@ -732,13 +706,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 17.3',APP_DATE='24/12/2026';
+const APP_VER='Atualização 17.5',APP_DATE='25/12/2026';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
 function tabForm(tab,c){
  const ch=!!chById(c.id);
- let defs=blkDefs(tab,((ch?S.fieldsIgr:S.fields)[tab]||[]).filter(f=>f.vis!==false));
+ let defs=blkDefs(tab,fsOf(c,tab).filter(f=>f.vis!==false));
  openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:c,save:v=>{Object.assign(c,v);if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c);syncDates(c)}commit()}});
  if(!ch&&tab==='parceria')viaToggle($('#frm'))}
 const MONEYALL=['parceiroDesde','proxPedidoValor','promessaValor','promessaFreq','recebimento','referencia','falecido'];
@@ -823,7 +797,7 @@ function vGrupos(){
   det=`<div class="card"><button class="btn ghost sm back" data-a="gback" style="margin-bottom:8px">${ic('chev')} Voltar</button><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${esc(G.st)}${G.ci?' › '+esc(G.ci):''} <span class="mut sml">${rows.length} ${pe?'pessoa(s)':'igreja(s)'}</span></h3><div class="seg"><button class="${(U.gview||'tabela')==='tabela'?'on':''}" data-a="gview" data-v="tabela">Tabela</button><button class="${U.gview==='cards'?'on':''}" data-a="gview" data-v="cards">Cards</button></div></div>${U.gview==='cards'?cards:xTable(e,rows)}</div>`}
  else det=`<div class="card empty">${ic('church')}<br>Toque num estado ou numa cidade para ver a tabela.</div>`;
  return `<div class="md ${sel||G?'has-sel':''}"><div class="list-pane stack"><div class="card"><div class="seg" style="margin-bottom:8px"><button class="${!pe?'on':''}" data-a="gmode" data-v="igrejas">Igreja</button><button class="${pe?'on':''}" data-a="gmode" data-v="pessoas">Pessoas</button></div><div class="tree"><ul>${tree}</ul></div><div class="sml mut" style="margin-top:6px">Toque no nome do estado ou da cidade para ver a tabela.</div></div>
- <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
+ <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.filter(g=>!g.fld).map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
  <div class="detail-pane">${det}</div></div>`}
 
 /* --- Agenda › Tarefas --- */
@@ -883,7 +857,7 @@ function vHist(){
  return `<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Interações</h3>${btn('hcharts',ic('edit')+' Editar gráficos','','soft sm')}</div>${charts}<div class="sml mut" style="margin-top:6px">Toque numa barra para filtrar a lista abaixo.</div></div>
  <div class="md wide ${sel?'has-sel':''}"><div class="card list-pane" style="position:static;max-height:none"><div class="row" style="margin-bottom:8px"><div style="flex:1;min-width:140px"><input id="q" data-k="hq" placeholder="Buscar no histórico" value="${esc(U.hq)}"></div><select data-c="hp" style="width:auto"><option value="7"${U.hp==='7'?' selected':''}>7 dias</option><option value="31"${U.hp==='31'?' selected':''}>31 dias</option><option value="365"${U.hp==='365'?' selected':''}>12 meses</option><option value="tudo"${U.hp==='tudo'?' selected':''}>Tudo</option></select><select data-c="ht" style="width:auto"><option value="">Todos os canais</option>${S.taskTypes.map(t=>`<option${U.ht===t?' selected':''}>${esc(t)}</option>`).join('')}</select></div>
  <div class="row">${btn('newHist',ic('plus')+' Registrar histórico','','soft sm')}${U.hfk?`<span class="chip" style="--c:var(--sun)">Filtro: ${esc(U.hfk)} ${btn('hfclear','✕','','ghost sm')}</span>`:''}</div><div class="sml mut" style="margin:6px 0">${list.length} registro(s)</div>
- ${list.map(h=>`<div class="li clk ${U.hsel===h.id?'sel':''}" data-a="hsel" data-id="${h.id}"><div class="av" style="--c:var(--sky);border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(h.date)}</div><div class="grow"><b>${esc(hName(h))}</b><span class="mut sml">${esc(h.type)}${h.by?' · '+esc(h.by):''}</span></div></div>`).join('')||empty('Nenhum registro neste filtro.')}</div>
+ ${list.map(h=>`<div class="li clk ${U.hsel===h.id?'sel':''}" data-a="hsel" data-id="${h.id}"><div class="av" style="--c:var(--sky);border-radius:12px;font-size:11px;line-height:1.1;text-align:center;flex:none">${fdm(h.date)}</div><div class="grow"><b>${esc(hName(h))}</b><span class="mut sml">${fTag(h.contactId)} ${esc(h.type)}${h.by?' · '+esc(h.by):''}</span></div></div>`).join('')||empty('Nenhum registro neste filtro.')}</div>
  <div class="detail-pane">${sel?`<div class="card"><button class="btn ghost sm back" data-a="hback" style="margin-bottom:8px">${ic('chev')} Voltar</button><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">${esc(hName(sel))}</h3>${btn('editHist',ic('edit')+' Editar','data-id="'+sel.id+'"','soft sm')}</div><div class="row" style="margin-bottom:8px">${chip(sel.type,'var(--sky)')}${sel.by?chip(sel.by,'var(--peach)'):''}<span class="sml mut">${fd(sel.date)} ${esc(sel.time||'')}</span>${sel.result?chip(sel.result,'var(--mint)'):''}${sel.purpose?chip(sel.purpose,'var(--lav)'):''}</div>${histBody(sel)}</div>`:`<div class="card empty">${ic('clock')}<br>Toque numa interação para abrir aqui.</div>`}</div></div>`}
 
 Object.assign(A,{
@@ -998,7 +972,7 @@ function giftForm(id,preset={}){
  if(g&&g.adv){vals.tipo='Adiantamento';vals.advN=g.adv.n;vals.advStart=mlab(g.adv.start);vals.advBack=mlab(g.adv.back)}
  const opts=monthOpts(base,26);
  openForm({title:g?'Editar oferta':'Nova oferta',vals,
-  defs:[{k:'contactId',label:'Quem deu',type:'select',src:'contacts'},{k:'date',label:'Data',type:'date'},{k:'tipo',label:'Tipo da oferta',type:'select',opts:['Oferta normal','Adiantamento']},{k:'amount',label:'Valor (R$)',type:'number'},{k:'advN',label:'Parcelas adiantadas (opcional)',type:'number'},{k:'advStart',label:'Primeiro mês coberto',type:'select',opts:[''].concat(opts)},{k:'advBack',label:'Mês em que volta a cobrar',type:'select',opts:[''].concat(monthOpts(ymAdd(base,1),40))},{k:'method',label:'Forma',type:'select',opts:['Pix','Transferência','Boleto','Dinheiro','Cartão']},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'Descrição',type:'text'}],
+  defs:[{k:'contactId',label:'Quem deu',type:'select',src:'contacts',np:1},{k:'date',label:'Data',type:'date'},{k:'tipo',label:'Tipo da oferta',type:'select',opts:['Oferta normal','Adiantamento']},{k:'amount',label:'Valor (R$)',type:'number'},{k:'advN',label:'Parcelas adiantadas (opcional)',type:'number'},{k:'advStart',label:'Primeiro mês coberto',type:'select',opts:[''].concat(opts)},{k:'advBack',label:'Mês em que volta a cobrar',type:'select',opts:[''].concat(monthOpts(ymAdd(base,1),40))},{k:'method',label:'Forma',type:'select',opts:['Pix','Transferência','Boleto','Dinheiro','Cartão']},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'Descrição',type:'text'}],
   extra:'<div class="note blue" id="advPrev" style="margin-top:8px;display:none"></div>',
   save:v=>{const o=Object.assign({},v);
    if(v.tipo==='Adiantamento'){const r=advCalc(v,v.contactId);o.amount=r.amount;o.adv=r.n?{n:r.n,start:r.start,back:r.back}:null}else o.adv=null;
@@ -1113,7 +1087,7 @@ function blkDefs(tab,list){
  return [{type:'section',label:n[0]}].concat(a,[{type:'section',label:n[1]}],b)}
 
 /* --- Configurações › Páginas --- */
-const PGTABS={contatos:[['pessoas','Pessoas'],['igrejas','Igrejas'],['grupos','Grupos'],['mapa','Mapa']],agenda:[['tarefas','Tarefas'],['calendario','Calendário'],['historico','Histórico']],campanhas:[['campanhas','Campanhas'],['pedidos','Pedidos das igrejas']],painel:[['visao','Visão geral'],['ofertas','Ofertas'],['analise','Análise'],['progresso','Progresso'],['relatorio','Relatório']]};
+const PGTABS={contatos:[['pessoas','Pessoas'],['igrejas','Igrejas'],['campo','Campo'],['mapa','Mapa']],agenda:[['tarefas','Tarefas'],['calendario','Calendário'],['historico','Histórico']],campanhas:[['campanhas','Campanhas'],['pedidos','Pedidos das igrejas']],painel:[['visao','Visão geral'],['ofertas','Ofertas'],['analise','Análise'],['progresso','Progresso'],['relatorio','Relatório']]};
 const PGNAV=[['contatos','Contatos'],['agenda','Agenda'],['campanhas','Campanhas'],['painel','Painel']];
 const PGCARDS={inicio:[['hero','Saudação e botões','.hero'],['kpis','Números do topo (promessas, recebido…)','.main .kpis'],['hday','Para fazer hoje','.hday'],['hf','Funil de parceiros','.hf'],['prox','Próximos compromissos','h:Próximos compromissos'],['ped','Pedidos das igrejas','h:Pedidos das igrejas']],
  'painel:visao':[['meta','Meta de sustento','h:Meta de sustento'],['rec6','Recebido nos últimos 6 meses','h:Recebido nos últimos 6 meses'],['fase','Contatos por fase','h:Contatos por fase'],['via','Promessa mensal via igreja','h:Promessa mensal via igreja'],['dir','Parceiros diretos por igreja de origem','h:Parceiros diretos por igreja de origem']]};
@@ -1123,7 +1097,7 @@ const pgOrd=(items,c)=>{const o=(c&&c.order)||[];return items.slice().sort((a,b)
 function pgItems(items){
  const v=U.view,P=S&&S.settings&&S.settings.pages,c=P&&P.tabs&&P.tabs[v],K=PGTABS[v];
  if(!c||!K||!items.every(x=>K.some(k=>k[0]===x[0])))return items;
- const cur=U.sub[v],out=pgOrd(items,c),vis=out.filter(x=>!(c.hide||[]).includes(x[0])||x[0]===cur);return vis.length?vis:out}
+ const cur=U.sub[v],out=pgOrd(items,c),vis=out.filter(x=>!(c.hide||[]).includes(x[0])||x[0]===cur||(x[0]==='mapa'&&(cur==='grupos'||!(c.hide||[]).includes('grupos'))));return vis.length?vis:out}
 function navList(){
  const P=S&&S.settings&&S.settings.pages,c=P&&P.nav;if(!c)return NAV;
  const base=NAV.filter(Boolean),out=pgOrd(base,c).filter(x=>!(c.hide||[]).includes(x[0]));
@@ -1199,7 +1173,7 @@ function vGrupos(){
  return `<div class="md ${sel||G?'has-sel':''}"><div class="list-pane stack"><div class="card"><div class="seg" style="margin-bottom:8px"><button class="${!pe?'on':''}" data-a="gmode" data-v="igrejas">Igreja</button><button class="${pe?'on':''}" data-a="gmode" data-v="pessoas">Pessoas</button></div>
  <div class="row" style="justify-content:space-between;margin-bottom:6px"><span class="sml mut">${lv.map(k=>GLV[k]).join(' › ')}</span>${btn('gLevels','Agrupar por…','','soft sm')}</div>
  <div class="tree">${tree}</div><div class="sml mut" style="margin-top:6px">Toque no nome de um grupo para ver a tabela.</div></div>
- <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
+ <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:6px"><h3 style="margin:0">Meus grupos</h3>${btn('newGroup','+ Novo','','soft sm')}</div>${S.groupsCustom.filter(g=>!g.fld).map(g=>{const m=S.contacts.filter(c=>(c.groups||[]).includes(g.id));return `<div class="li"><div class="grow"><b>${esc(g.name)}</b><span class="mut sml">${m.map(x=>esc(x.nome.split(' ')[0])).join(', ')||'Sem membros'}</span></div>${chip(m.length+'', 'var(--lav)')}${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</div>`}).join('')}</div></div>
  <div class="detail-pane">${det}</div></div>`}
 Object.assign(A,{
  gsel(d){let p=[];try{p=JSON.parse(d.p||'[]')}catch(e){}if(!d.p&&d.st)p=[d.st].concat(d.t==='c'&&d.ci?[d.ci]:[]);const pe=(U.gmode||'igrejas')==='pessoas';U.gsel={p,lv:gLevels(pe)};U.chid=null;U.cid=null;render();scrollTo(0,0)},
@@ -1217,7 +1191,7 @@ function socRef(s){const cy=CY(),ys=Object.keys(s.yrs||{}).map(Number).sort((a,b
 function socMirror(s){const y=socRef(s),e=(s.yrs&&s.yrs[y])||{leaders:[],roles:{}};s.refY=y;s.leaders=e.leaders.slice();s.roles=Object.assign({},e.roles)}
 function socReconcile(){
  if(!S||!S.churches)return;
- S.churches.forEach(ch=>(ch.societies||[]).forEach(s=>{
+ allC().forEach(ch=>(ch.societies||[]).forEach(s=>{
   if(!s.yrs||typeof s.yrs!=='object'){s.yrs={};s.yrs[CY()]={leaders:(s.leaders||[]).slice(),roles:Object.assign({},s.roles||{})}}
   else if(s.refY){const e=s.yrs[s.refY];
    if(!e){if((s.leaders||[]).length)s.yrs[s.refY]={leaders:s.leaders.slice(),roles:Object.assign({},s.roles||{})}}
@@ -1268,7 +1242,7 @@ function readSoc(frm){return readSocDom(frm)}
 function sfStore(){const D=U.sfD,frm=$('#frm');if(!D||!frm)return;const st=readSocDom(frm);if(st.leaders.length)D[U.sfY]=st;else delete D[U.sfY]}
 function sfPaint(){
  const D=U.sfD,y=U.sfY,e=D[y]||{leaders:[],roles:{}},{chId}=U.sfCtx;
- $('#sfRows').innerHTML=e.leaders.map(l=>S.contacts.find(x=>x.id===l)).filter(Boolean).map(p=>socRow(p,e.roles[p.id])).join('');
+ $('#sfRows').innerHTML=e.leaders.map(l=>pById(l)).filter(Boolean).map(p=>socRow(p,e.roles[p.id])).join('');
  const b=$('#sfYr');if(b)b.innerHTML=yrNav('sfYrGo','').replace('@@',y);
  U.sfFill&&U.sfFill()}
 function societyForm(chId,sid){
@@ -1278,7 +1252,7 @@ function societyForm(chId,sid){
  <div class="row" style="margin-top:8px"><select id="sfPick" style="flex:1"></select>${btn('sfAdd','+ Adicionar','','soft sm')}</div>
  <div class="row" style="margin-top:6px">${btn('sfNew','Cadastrar pessoa nova agora','','ghost sm')}${btn('sfCopy','Copiar do ano anterior','','ghost sm')}</div></div>
  <div class="fld" style="margin-top:12px"><label>Períodos por pessoa (escolha o tipo em cada linha)</label><div class="sml mut" style="margin-bottom:4px">Coletivo: entra na lista do ano escolhido. Mandato individual: início e fim próprios. Sem término: grupo ou cargo permanente.</div><div id="perBox">${((s&&s.per)||[]).map(r=>perRow(chId,r)).join('')}</div><div class="row" style="margin-top:6px">${btn('perAdd','+ Pessoa com período','','soft sm')}</div></div>`;
- const fillPick=()=>{const used=new Set([...document.querySelectorAll('#sfRows .drow')].map(r=>r.dataset.id));const a=pplAZ(S.contacts.filter(c=>!used.has(c.id)));const mine=a.filter(c=>c.igrejaId===chId),oth=a.filter(c=>c.igrejaId!==chId);
+ const fillPick=()=>{const used=new Set([...document.querySelectorAll('#sfRows .drow')].map(r=>r.dataset.id));const a=pplAZ(W.contacts.filter(c=>!used.has(c.id)));const mine=a.filter(c=>c.igrejaId===chId),oth=a.filter(c=>c.igrejaId!==chId);
   const p=$('#sfPick');if(!p)return;p.innerHTML='<option value="">— escolher pessoa —</option>'+(mine.length?`<optgroup label="Desta igreja">${mine.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')+(oth.length?`<optgroup label="Outras">${oth.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</optgroup>`:'')};
  U.sfFill=fillPick;U.sfCtx={chId,sid};
  openForm({title:s?'Editar sociedade interna':'Nova sociedade interna',vals:s||{},defs:[{k:'name',label:'Nome (ex.: SAF, UMP, Conselho, Diaconia, Escola Dominical)',type:'text',full:1}],extra,
@@ -1296,10 +1270,10 @@ Object.assign(A,{
   sfStore();let s=c.sid?ch.societies.find(x=>x.id===c.sid):null;
   if(s){s.name=nm;s.yrs=U.sfD;socMirror(s)}else{s={id:'s'+uid(),name:nm,yrs:U.sfD};socMirror(s);ch.societies.push(s)}
   U.sy=U.sy||{};U.sy[socYkey(c.chId,s.id)]=U.sfY;save();A.newLeader({id:c.chId,s:s.id})},
- newLeader(d){U.leadCtx={chId:d.id,sid:d.s};const ch=chById(d.id),s=ch.societies.find(x=>x.id===d.s);contactForm(null,{igrejaId:d.id,cidade:ch.city,estado:ch.state},nid=>{const y=socYr(d.id,d.s);s.yrs=s.yrs||{};const e=s.yrs[y]||(s.yrs[y]={leaders:[],roles:{}});e.leaders.push(nid);e.roles[nid]='';socMirror(s);U.chid=d.id;U.view='contatos';U.sub.contatos='igrejas';U.cid=null})},
+ newLeader(d){U.leadCtx={chId:d.id,sid:d.s};const ch=chById(d.id),s=ch.societies.find(x=>x.id===d.s);contactForm(null,{igrejaId:d.id,cidade:ch.city,estado:ch.state},nid=>{const y=socYr(d.id,d.s);s.yrs=s.yrs||{};const e=s.yrs[y]||(s.yrs[y]={leaders:[],roles:{}});e.leaders.push(nid);e.roles[nid]='';socMirror(s);U.chid=d.id;goV('igrejas');U.cid=null})},
  sugLeader(d){const L=U.leadCtx;U.leadCtx=null;closeM();const ch=L&&chById(L.chId),x=ch&&ch.societies.find(y=>y.id===L.sid);if(!x){A.selP({id:d.id});return}
   const y=socYr(L.chId,L.sid);x.yrs=x.yrs||{};const e=x.yrs[y]||(x.yrs[y]={leaders:[],roles:{}});if(!e.leaders.includes(d.id))e.leaders.push(d.id);if(e.roles[d.id]===undefined)e.roles[d.id]='';socMirror(x);
-  save();U.chid=L.chId;U.view='contatos';U.sub.contatos='igrejas';societyForm(L.chId,L.sid);toast('Adicionado. Escreva o cargo e salve.')},
+  save();U.chid=L.chId;goV('igrejas');societyForm(L.chId,L.sid);toast('Adicionado. Escreva o cargo e salve.')},
  depAdd(){const box=$('#depBox'),ch=box&&chById(box.dataset.ch);if(!ch||!(ch.societies||[]).length){toast('Esta igreja ainda não tem sociedade. Crie uma logo abaixo.');return}
   const rs=box.querySelectorAll('.dprow'),last=rs.length&&rs[rs.length-1].querySelector('[name=dpy]').value;
   $('#dpRows').insertAdjacentHTML('beforeend',depRow(ch,ch.societies[0].id,'Membro',last||CY()))}
@@ -1390,14 +1364,14 @@ function autoFields(au,c,date,old){
  if(old&&old.time!==undefined&&old.frente){r.time=old.time;r.dur=old.dur||dur;r.resp=old.resp||r.resp;r.al=old.al||alCopy(fr)}
  else{r.time=freeSlot(date,au.time||fr.time||'',dur);r.al=alCopy(fr)}
  return r}
-const fillTpl=(s,c,o={})=>String(s||'').replace(/\{nome\}/g,(c.nome||c.name||'').split(' ')[0]).replace(/\{conjuge\}/g,c.conjuge||'cônjuge').replace(/\{valor\}/g,o.valor||'').replace(/\s+\./g,'.');
+const fillTpl=(s,c,o={})=>String(s||'').replace(/\{nome\}/g,nmS(c).split(' ')[0]).replace(/\{conjuge\}/g,cjS(c)||'cônjuge').replace(/\{valor\}/g,o.valor||'').replace(/\s+\./g,'.');
 function autosOf(trig){return(S.autos||[]).filter(a=>a.trig===trig&&a.on)}
 const auSuf=au=>au.def?'':':'+au.id;
 function syncDates(c){
  const old={};S.tasks.forEach(t=>{if(t.contactId===c.id&&String(t.auto||'').startsWith('bday')&&!t.done)old[t.id]=t});
  S.tasks=S.tasks.filter(t=>!(t.contactId===c.id&&String(t.auto||'').startsWith('bday')&&!t.done));
- const nm=(c.nome||'').split(' ')[0];
- [['aniv','aniversário de '+nm],['anivConjuge','aniversário de '+(c.conjuge||'cônjuge')],['anivCasamento','aniversário de casamento ('+nm+(c.conjuge?' e '+c.conjuge:'')+')']].forEach(([k,label])=>{
+ const nm=nmS(c).split(' ')[0];
+ [['aniv','aniversário de '+nm],['anivConjuge','aniversário de '+(cjS(c)||'cônjuge')],['anivCasamento','aniversário de casamento ('+nm+(cjS(c)?' e '+cjS(c):'')+')']].forEach(([k,label])=>{
   const v=c[k];if(!v)return;
   {const _sp=spOf(c);if(_sp&&(k==='anivConjuge'||(k==='anivCasamento'&&c.id>_sp.id)))return}
   autosOf(k).forEach(au=>{
@@ -1499,7 +1473,7 @@ function conflicts(date,time,dur,ignoreId){
  const st=tmin(time);if(st===null)return[];const en=st+(+dur||30);
  const L=[];S.tasks.forEach(t=>{if(t.date===date&&t.time&&!t.done&&t.id!==ignoreId&&tmin(t.time)<en&&tmin(t.time)+(+t.dur||30)>st)L.push(t)});
  S.events.forEach(e=>{if(e.date===date&&e.time&&!e.done&&e.id!==ignoreId&&tmin(e.time)<en&&tmin(e.time)+(+e.dur||60)>st)L.push(e)});return L}
-function taskDefs(){return [{k:'title',label:'Título da tarefa',type:'text',full:1},{k:'contactId',label:'Parceiro (vazio = envio em massa)',type:'select',src:'contacts'},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'resp',label:'Responsável',type:'select',opts:respOpts()},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'desc',label:'Descrição (contexto e por que fazer)',type:'textarea'},{k:'msg',label:'Mensagem pronta (só o texto a enviar)',type:'msgt'}]}
+function taskDefs(){return [{k:'title',label:'Título da tarefa',type:'text',full:1},{k:'contactId',label:'Parceiro ou contato (vazio = envio em massa)',type:'select',src:'contacts'},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'resp',label:'Responsável',type:'select',opts:respOpts()},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'desc',label:'Descrição (contexto e por que fazer)',type:'textarea'},{k:'msg',label:'Mensagem pronta (só o texto a enviar)',type:'msgt'}]}
 function taskForm(id,preset={}){
  const t=id?S.tasks.find(x=>x.id===id):null;
  const base=t?Object.assign({},t,tkForm(t),preset.__v||{}):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],resp:me(),frente:(preset.frente||'fr_outros')},preset);
@@ -1567,7 +1541,7 @@ function eventForm(id,preset={}){
  const e=id?S.events.find(x=>x.id===id):null;
  const base=e?Object.assign({},e):Object.assign({date:U.calDay||TODAY,kind:'Zoom',dur:60,frente:'fr_outros'},preset);
  openForm({title:e?'Editar compromisso':'Novo compromisso',vals:base,
-  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'kind',label:'Tipo',type:'select',opts:['Zoom','Visita','Reunião','Culto','Outro']},{k:'contactId',label:'Parceiro',type:'select',src:'contacts'},{k:'churchId',label:'Igreja',type:'select',src:'churches'},{k:'place',label:'Local ou link',type:'text'},{k:'notes',label:'Notas',type:'textarea'}],
+  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'kind',label:'Tipo',type:'select',opts:['Zoom','Visita','Reunião','Culto','Outro']},{k:'contactId',label:'Parceiro ou contato',type:'select',src:'contacts'},{k:'churchId',label:'Igreja',type:'select',src:'churches'},{k:'place',label:'Local ou link',type:'text'},{k:'notes',label:'Notas',type:'textarea'}],
   extra:alEd(e?(e.al||[]):alCopy(frById(base.frente)||{})),
   save:(v,frm)=>{if(!v.date||!v.time){toast('Todo compromisso precisa de dia e hora.');return}v.dur=Math.max(5,+v.dur||60);v.al=readAl(frm);const cf=conflicts(v.date,v.time,v.dur,e&&e.id);if(e)Object.assign(e,v);else S.events.push(Object.assign({id:uid()},v));commit();if(cf.length)toast('Atenção: sobrepõe '+cf.length+' compromisso(s).')},
   del:e?()=>{U.undo={k:'event',v:JSON.parse(JSON.stringify(e))};S.events=S.events.filter(x=>x.id!==id);commit()}:null});
@@ -1642,9 +1616,9 @@ function calItems(from,to){
  ensureSeries(to);
  const off=frOffSet(),mine=devGet('who','todas')==='minhas',out=[];
  S.tasks.forEach(t=>{if(t.date<from||t.date>to||!t.time)return;if(off.has(t.frente||'fr_outros'))return;if(mine&&!whoMine(t))return;
-  const f=frOf(t);out.push({k:'t',id:t.id,o:t,date:t.date,start:tmin(t.time),dur:+t.dur||30,color:f.color,title:tkTitle(t)+(t.contactId?' · '+nameOf(t.contactId):''),done:!!t.done,late:!t.done&&t.date<TODAY})});
+  const f=frOf(t);out.push({k:'t',id:t.id,o:t,date:t.date,start:tmin(t.time),dur:+t.dur||30,color:f.color,title:tkTitle(t)+(t.contactId?' · '+nameOf(t.contactId)+(isF(t.contactId)?' (Campo)':''):''),done:!!t.done,late:!t.done&&t.date<TODAY})});
  S.events.forEach(e=>{if(e.date<from||e.date>to||!e.time)return;if(off.has(e.frente||'fr_outros'))return;
-  const f=frById(e.frente)||frById('fr_outros')||{color:'#C9B5EA'};out.push({k:'e',id:e.id,o:e,date:e.date,start:tmin(e.time),dur:+e.dur||60,color:f.color,title:e.title||e.kind||'Compromisso',done:!!e.done,late:false})});
+  const f=frById(e.frente)||frById('fr_outros')||{color:'#C9B5EA'};out.push({k:'e',id:e.id,o:e,date:e.date,start:tmin(e.time),dur:+e.dur||60,color:f.color,title:(e.title||e.kind||'Compromisso')+(isF(e.contactId)?' (Campo)':''),done:!!e.done,late:false})});
  return out}
 function layoutDay(items){
  items.sort((a,b)=>a.start-b.start||b.dur-a.dur);
@@ -1665,8 +1639,8 @@ function vCal(){
  const byDay={};days.forEach(d=>byDay[d]=[]);items.forEach(it=>byDay[it.date].push(it));days.forEach(d=>layoutDay(byDay[d]));
  const od=overdueList(),ut=untimedList(),mine=devGet('who','todas')==='minhas';
  const strip=(key,label,list,rowf)=>list.length?`<div class="card gc-strip"><button class="btn ghost sm" data-a="calStrip" data-s="${key}">${U['gs_'+key]?'▾':'▸'} ${label} (${list.length})</button>${U['gs_'+key]?`<div class="gc-sl">${list.slice(0,40).map(rowf).join('')}${list.length>40?'<div class="mut sml">…e mais '+(list.length-40)+'.</div>':''}</div>`:''}</div>`:'';
- const odRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml" style="color:#B24A62">${fdm(t.date)} ${esc(t.time||'')}</span></div>${btn('cmDone','Concluir','data-k="t" data-id="'+t.id+'"','soft sm')}${btn('cmMove','Reagendar','data-k="t" data-id="'+t.id+'"','ghost sm')}</div>`;
- const utRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b><span class="mut sml">${fdm(t.date)} · sem horário</span></div>${btn('editTask','Marcar horário','data-id="'+t.id+'"','soft sm')}</div>`;
+ const odRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b>${fTag(t.contactId)}<span class="mut sml" style="color:#B24A62">${fdm(t.date)} ${esc(t.time||'')}</span></div>${btn('cmDone','Concluir','data-k="t" data-id="'+t.id+'"','soft sm')}${btn('cmMove','Reagendar','data-k="t" data-id="'+t.id+'"','ghost sm')}</div>`;
+ const utRow=t=>`<div class="li"><div class="grow"><b>${esc(tkTitle(t))}${t.contactId?' · '+esc(nameOf(t.contactId)):''}</b>${fTag(t.contactId)}<span class="mut sml">${fdm(t.date)} · sem horário</span></div>${btn('editTask','Marcar horário','data-id="'+t.id+'"','soft sm')}</div>`;
  const utAll=ut.length?`<div class="row" style="margin:6px 0">${btn('calAutoTime','Agendar todas automaticamente','','soft sm')}<span class="sml mut">usa a hora padrão da Frente</span></div>`:'';
  const head=`<div class="gc-head"><div class="row" style="flex-wrap:nowrap;gap:2px">${ibtn('calNav','chev','data-d="-1"','Anterior').replace('<svg','<svg style="transform:rotate(180deg)"')}${ibtn('calNav','chev','data-d="1"','Próximo')}</div><b class="gc-ttl">${calTitle(from,sp.n)}</b><span class="sp"></span><button class="gc-tday" data-a="calToday" title="Voltar para hoje" aria-label="Hoje">${+TODAY.slice(8)}</button><div class="gc-vw"><button class="btn soft sm" data-a="calViewMenu">${vl} ▾</button>${U.calVM?`<div class="gc-pop">${CALV.map(x=>`<button data-a="calSetView" data-v="${x[0]}"${v===x[0]?' class="on"':''}>${x[1]}</button>`).join('')}</div>`:''}</div></div>`;
  const tools=`<div class="gc-tools"><div class="row" style="gap:6px">${btn('newTask',ic('plus')+' Tarefa','','soft sm')}${btn('newEvent',ic('plus')+' Compromisso','','ghost sm')}<span class="sp"></span><div class="seg gc-seg"><button class="${mine?'':'on'}" data-a="calWho" data-w="todas">Todas</button><button class="${mine?'on':''}" data-a="calWho" data-w="minhas">Minhas</button></div><button class="ib sm" data-a="calDens" title="Tamanho das linhas" aria-label="Densidade">${ic('sliders')}</button></div>
@@ -1808,7 +1782,7 @@ function alCheck(){
  if(!S||!S.tasks||!U.auth)return;
  const st=alSt(),pend=alarmPending(),fresh=pend.filter(a=>!st.fired[a.key+'@'+a.eff]);
  if(fresh.length){fresh.forEach(a=>st.fired[a.key+'@'+a.eff]=Date.now());alSave(st);
-  if(document.visibilityState==='visible'){toast('Lembrete: '+fresh[0].title+(fresh.length>1?' (+'+(fresh.length-1)+')':''))}
+  if(document.visibilityState==='visible'){toast('Lembrete: '+alTit(fresh[0])+(fresh.length>1?' (+'+(fresh.length-1)+')':''))}
   else showGeneric(pend.length)}
  bellUpdate();if(U.alOpen&&$('#modal.on .alp-list'))alPanel(true)}
 function showGeneric(n){
@@ -2123,7 +2097,7 @@ function phChipS(c){const mk=(n,i)=>`<span class="chip stk" style="--c:${pc(i)}"
  const p=phOf(c);return p?mk(p.name,S.phases.indexOf(p)):''}
 
 /* --- cônjuge: vínculo entre dois cadastros --- */
-const spOf=c=>c&&c.conjugeId?S.contacts.find(x=>x.id===c.conjugeId)||null:null;
+const spOf=c=>c&&c.conjugeId?pById(c.conjugeId)||null:null;
 const oppG=g=>g==='Feminino'?'Masculino':g==='Masculino'?'Feminino':'';
 function spRel(){return 'Cônjuge'}
 const ADDR_K=['rua','bairro','cidade','estado','cep','pais'];
@@ -2175,10 +2149,10 @@ Object.assign(A,{
  sugConj(d){const frm=$('#frm');if(!frm)return;const i=frm.elements['f_conjuge'];if(i)i.value=d.n;const b=$('#sugC');if(b)b.innerHTML=''}
 });
 document.addEventListener('input',e=>{
- const el=e.target,frm=el.closest&&el.closest('#frm');if(!frm||el.name!=='f_conjuge')return;
+ const el=e.target,frm=el.closest&&el.closest('#frm');return;
  let box=frm.querySelector('#sugC');if(!box){box=document.createElement('div');box.id='sugC';box.className='sug';el.closest('.fld').appendChild(box)}
  const q=noAcc(el.value),me=frm.dataset.cid||'';if(q.length<2){box.innerHTML='';return}
- const hits=S.contacts.filter(c=>c.id!==me).map(c=>[c,fzScore(q,c.nome)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
+ const hits=W.contacts.filter(c=>c.id!==me).map(c=>[c,fzScore(q,c.nome)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
  box.innerHTML=hits.length?`<div class="sml mut" style="margin:4px 0">Já cadastrado: toque para usar este (vincula, não duplica)</div>${hits.map(c=>`<div class="li clk" data-a="sugConj" data-n="${esc(c.nome)}"><div class="grow"><b>${esc(c.nome)}</b><span class="mut sml">${esc((chById(c.igrejaId)||{}).name||'')}</span></div></div>`).join('')}`
   :`<div class="sml" style="margin:4px 0;color:var(--mint-d,#3f7f5c)">Nenhum cadastro com esse nome: ao salvar, o contato de ${esc(el.value.trim())} será criado na mesma igreja e fase.</div>`});
 
@@ -2235,7 +2209,7 @@ document.addEventListener('input',e=>{
 /* ---------- utilidades ---------- */
 const EC=['Solteiro(a)','Casado(a)','Viúvo(a)','Divorciado(a)','Outro'];
 const isKid=m=>!!m&&m.rel==='Filho(a)';
-const nmOf=m=>{const p=m&&m.pid&&S.contacts.find(x=>x.id===m.pid);return p?p.nome:((m&&m.nome)||'')};
+const nmOf=m=>{const p=m&&m.pid&&pById(m.pid);return p?p.nome:((m&&m.nome)||'')};
 function ageParts(d){if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return null;const b=new Date(d+'T12:00'),t=new Date(TODAY+'T12:00');if(isNaN(b)||b>t)return null;let y=t.getFullYear()-b.getFullYear(),m=t.getMonth()-b.getMonth();if(t.getDate()<b.getDate())m--;if(m<0){y--;m+=12}return{y,m,d:Math.round((t-b)/864e5)}}
 const ageTxt=d=>ageFull(d);
 const wedTxt=d=>{const a=ageParts(d);if(!a)return '';return a.y>=1?a.y+(a.y===1?' ano':' anos')+' de casados':a.m+(a.m===1?' mês':' meses')+' de casados'};
@@ -2340,16 +2314,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
 function contactSave(c,v,frm,onSaved){
  const wasP=c?isPartner(c):false,pf=c?c.fase:'';let tg=c;
  if(c)Object.assign(c,v);
- else{const n=Object.assign({id:'p'+uid(),fotos:[],groups:[],notas:'',userStatus:(S.userStatuses||[])[0]||'',pais:'Brasil'},v);S.contacts.push(n);tg=n;U.cid=n.id;U.view='contatos';U.sub.contatos='pessoas';onSaved&&onSaved(n.id)}
+ else{const n=Object.assign({id:newP(),fotos:[],groups:[],notas:'',userStatus:(S.userStatuses||[])[0]||''},inW()?{pais:'',papel:'pessoa',estagio:1,walk:{}}:{pais:'Brasil'},v);W.contacts.push(n);tg=n;U.cid=n.id;goV('pessoas');onSaved&&onSaved(n.id)}
  parcFix(tg,v,wasP,pf);telsPost(tg,false);
  if(!tiposOf(tg).some(isFinPh)){tg.via='';tg.viaIgrejaId=''}else if(tg.via!=='Parceria via igreja')tg.viaIgrejaId='';
  if(tiposOf(tg).length&&!tg.parceiroDesde)tg.parceiroDesde=TODAY;
  if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
  applyDeps(frm,tg.id);spouseSync(tg);famFresh(tg);famSave(tg,v);syncDates(tg);commit();needTipos(tg)}
-const delContact=id=>()=>{const g0=cById(id)||{},gs=spOf(g0);S.contacts=S.contacts.filter(x=>x.id!==id);S.contacts.forEach(x=>{if(x.conjugeId===id){x.conjugeId='';if(nrmG(x.conjuge)===nrmG(g0.nome)){x.conjuge='';x.anivConjuge=''}}if(gs)(x.fam||[]).forEach(m=>{if(m.pid===gs.id&&m.sp){m.sp='';m.cas='';if(m.ec==='Casado(a)')m.ec=''}});if(Array.isArray(x.fam)){const f=x.fam.filter(m=>m.pid!==id);if(f.length!==x.fam.length)x.fam=f}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);S.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id];Object.keys(s.yrs||{}).forEach(y=>{const e=s.yrs[y];e.leaders=e.leaders.filter(l=>l!==id);if(e.roles)delete e.roles[id]})}));U.cid=null;commit()};
+const delContact=id=>()=>{const g0=cById(id)||{},gs=spOf(g0);W.contacts=W.contacts.filter(x=>x.id!==id);W.contacts.forEach(x=>{if(x.conjugeId===id){x.conjugeId='';if(nrmG(x.conjuge)===nrmG(g0.nome)){x.conjuge='';x.anivConjuge=''}}if(gs)(x.fam||[]).forEach(m=>{if(m.pid===gs.id&&m.sp){m.sp='';m.cas='';if(m.ec==='Casado(a)')m.ec=''}});if(Array.isArray(x.fam)){const f=x.fam.filter(m=>m.pid!==id);if(f.length!==x.fam.length)x.fam=f}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);W.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id];Object.keys(s.yrs||{}).forEach(y=>{const e=s.yrs[y];e.leaders=e.leaders.filter(l=>l!==id);if(e.roles)delete e.roles[id]})}));U.cid=null;commit()};
 const photoExtra=(has)=>`<div class="row" style="margin-top:12px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${has?'Adicionar foto':'Foto'}<input type="file" accept="image/*" hidden id="nfoto"></label><button type="button" class="btn soft sm" data-a="pasteImg">Colar imagem</button><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"><span class="sml mut">No computador: copie a imagem e use Ctrl+V.</span></div>`;
 function contactForm(id,preset={},onSaved){
- const c=id?cById(id):null;U.pendFoto=null;
+ const c=id?cById(id):null;U.pendFoto=null;if(id?isF(id):inW())return fldForm(c,preset,onSaved);
  if(!c&&!U.fullNew)return simpleContactForm(preset,onSaved);
  U.fullNew=false;
  const extra=`<div id="depBox"></div><div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço (para o mapa)</button></div>${photoExtra(!!c)}`;
@@ -2371,30 +2345,30 @@ Object.assign(A,{
  fullNewOpen(){const f=$('#frm');if(!f)return;let v={};try{v=readForm(f,U.simpDefs||[])}catch(e){}closeM();U.fullNew=true;contactForm(null,v)}
 });
 function churchForm(id,preset={}){
- const c=id?chById(id):null;U.pendFoto=null;
- openForm({title:c?'Editar igreja':'Nova igreja',vals:c?fv15(c):Object.assign({pais:'Brasil'},preset),defs:sectionDefs(['basico','endereco','parceria'],S.fieldsIgr),
+ const c=id?chById(id):null,fd=id?isF(id):inW();U.pendFoto=null;
+ openForm({title:c?'Editar igreja':'Nova igreja',vals:c?fv15(c):Object.assign({pais:fd?'':'Brasil'},preset),defs:fd?fChDefs():sectionDefs(['basico','endereco','parceria'],S.fieldsIgr),
   extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>${photoExtra(!!(c&&c.fotos&&c.fotos.length))}`,
   save:v=>{const wasP=c?isPartner(c):false,pf=c?c.fase:'';let t=c;
-   if(c)Object.assign(c,v);else{const n=Object.assign({id:'c'+uid(),societies:[],tipos:[],fotos:[]},v);if(!n.tipos)n.tipos=[];S.churches.push(n);t=n;U.chid=n.id;U.view='contatos';U.sub.contatos='igrejas'}
+   if(c)Object.assign(c,v);else{const n=Object.assign({id:newC(),societies:[],tipos:[],fotos:[]},v);if(!n.tipos)n.tipos=[];W.churches.push(n);t=n;U.chid=n.id;goV('igrejas')}
    parcFix(t,v,wasP,pf);telsPost(t,true);pastorEnsure(t);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
    commit();needTipos(t)},
-  del:c?()=>{S.churches=S.churches.filter(x=>x.id!==id);S.contacts.forEach(p=>{if(p.igrejaId===id)p.igrejaId='';if(p.viaIgrejaId===id){p.viaIgrejaId='';p.via=''}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);U.chid=null;commit()}:null});
- if(!c){const f=$('#frm');f.dataset.sug='igreja';const n=f.elements['f_name'];if(preset&&preset.name&&n)n.dispatchEvent(new Event('input',{bubbles:true}))}}
+  del:c?()=>{W.churches=W.churches.filter(x=>x.id!==id);W.contacts.forEach(p=>{if(p.igrejaId===id)p.igrejaId='';if(p.viaIgrejaId===id){p.viaIgrejaId='';p.via=''}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);U.chid=null;commit()}:null});
+ if(fd)paisReq();if(!c){const f=$('#frm');f.dataset.sug='igreja';const n=f.elements['f_name'];if(preset&&preset.name&&n)n.dispatchEvent(new Event('input',{bubbles:true}))}}
 function tabForm(tab,c){
- const ch=isCh(c),defs=blkDefs(tab,((ch?S.fieldsIgr:S.fields)[tab]||[]).filter(f=>f.vis!==false));
+ const ch=isCh(c),defs=blkDefs(tab,fsOf(c,tab).filter(f=>f.vis!==false));
  openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:fv15(c),save:v=>{
   const wasP=isPartner(c),pf=c.fase;Object.assign(c,v);
   if(tab==='basico'||tab==='parceria')parcFix(c,v,wasP,pf);else if(c.fase==='__parc')c.fase=pf;
   if('tels' in v)telsPost(c,ch);if(ch&&tab==='basico')pastorEnsure(c);
   if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c);if(tab==='familia'){famFresh(c);famSave(c,v)}syncDates(c)}
-  commit();needTipos(c)}});
+  commit();needTipos(c)}});$('#frm').dataset.cid=c.id;if(isF(c.id))paisReq();
  if(!ch&&tab==='parceria')viaToggle($('#frm'))}
 
 /* ---------- busca vazia → "Novo" já com o texto digitado ---------- */
 {const _nl=A.newLeader;
  A.newContact=function(d){U.leadCtx=null;closeM();const pre=(d&&d.ch)?{igrejaId:d.ch}:{},q=(U.q||'').trim();
-  if(q&&!(d&&d.ch)&&U.view==='contatos'&&(U.sub.contatos||'pessoas')==='pessoas')pre.nome=q;contactForm(null,pre)};
- A.newChurch=function(){closeM();const q=(U.q||'').trim();churchForm(null,(q&&U.view==='contatos'&&U.sub.contatos==='igrejas')?{name:q}:{})}}
+  if(q&&!(d&&d.ch)&&U.view==='contatos'&&((U.sub.contatos||'pessoas')==='pessoas'||(inFd()&&U.fs!=='igrejas')))pre.nome=q;contactForm(null,pre)};
+ A.newChurch=function(){closeM();const q=(U.q||'').trim();churchForm(null,(q&&U.view==='contatos'&&(U.sub.contatos==='igrejas'||(inFd()&&U.fs==='igrejas')))?{name:q}:{})}}
 
 /* ---------- foto: colar imagem, igrejas ---------- */
 C.photo=function(el){const f=el.files[0];if(!f)return;const e=cById(el.dataset.id);if(!e)return;shrink(f,u=>{(e.fotos=e.fotos||[]).push(u);commit()})};
@@ -2414,7 +2388,7 @@ Object.assign(A,{pasteImg(){
 
 /* ---------- cônjuge: foto ao passar o mouse / tocar ---------- */
 function spLink(c){const sp=spOf(c);
- if(sp)return `<span class="splink" data-a="spTap" data-id="${sp.id}" title="Abrir o cadastro">${ic('heart')} ${esc(spRel(c,sp))} ${esc(sp.nome)}<span class="sph" data-a="selP" data-id="${sp.id}">${avatar(sp)}</span></span>`;
+ if(sp)return `<span class="splink" data-a="spTap" data-id="${sp.id}" title="Abrir o cadastro">${ic('heart')} ${esc(spRel(c,sp))} ${esc(nmS(sp))}<span class="sph" data-a="selP" data-id="${sp.id}">${avatar(sp)}</span></span>`;
  return c.conjuge?`<span class="splink kin">${ic('heart')} Cônjuge ${esc(c.conjuge)}</span>`:''}
 
 /* ---------- histórico: quem iniciou a conversa ---------- */
@@ -2622,14 +2596,14 @@ function xDefaultFix(){}
 function churchCbx(d,val){const c=chById(val);return `<div class="fld"><label>${esc(d.label||'Igreja')}</label><div class="cbx"><input type="text" name="f_igrejaT" autocomplete="off" placeholder="Digite o nome da igreja" value="${esc(c?c.name:'')}"><input type="hidden" name="f_igrejaId" value="${esc(c?c.id:'')}"><div class="cbl" hidden></div></div><div class="cbh"></div></div>`}
 function churchCbxRead(frm){const h=frm.elements['f_igrejaId'],t=frm.elements['f_igrejaT'];if(!h)return '';if(h.value&&chById(h.value))return h.value;
  const nm=String(t&&t.value||'').trim();if(!nm)return '';
- const ex=S.churches.find(x=>nrmG(x.name)===nrmG(nm));if(ex)return ex.id;
+ const ex=W.churches.find(x=>nrmG(x.name)===nrmG(nm));if(ex)return ex.id;
  const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
- const ch={id:'c'+uid(),name:nm,city:'',state:'',pais:'Brasil',societies:[],tipos:[],fotos:[],fase:first,userStatus:us};S.churches.push(ch);
+ const ch={id:newC(),name:nm,city:'',state:'',pais:inW()?((frm.elements['f_pais']||{}).value||''):'Brasil',societies:[],tipos:[],fotos:[],fase:inW()?undefined:first,userStatus:us};W.churches.push(ch);
  setTimeout(()=>toast('Igreja "'+nm+'" criada. Complete os dados dela quando quiser.'),300);return ch.id}
 function cbxFill(w){const t=w.querySelector('[name=f_igrejaT]'),h=w.querySelector('[name=f_igrejaId]'),l=w.querySelector('.cbl'),hint=w.parentNode.querySelector('.cbh');
- const q=t.value.trim();const ex=q&&S.churches.find(x=>nrmG(x.name)===nrmG(q));const prev=h.value;h.value=ex?ex.id:'';
+ const q=t.value.trim();const ex=q&&W.churches.find(x=>nrmG(x.name)===nrmG(q));const prev=h.value;h.value=ex?ex.id:'';
  if(prev!==h.value)h.dispatchEvent(new Event('change',{bubbles:true}));
- const hits=(q?pkFind(q,S.churches.slice().sort(byNm).map(c=>({c,k:pkItem(c.id,c.name)}))).map(x=>x.c):S.churches.slice().sort(byNm)).slice(0,30);
+ const hits=(q?pkFind(q,W.churches.slice().sort(byNm).map(c=>({c,k:pkItem(c.id,c.name)}))).map(x=>x.c):W.churches.slice().sort(byNm)).slice(0,30);
  l.innerHTML=hits.map((c,i)=>`<div class="cbi${i?'':' on'}" data-cid="${c.id}">${esc(c.name)}${c.city?'<small>'+esc(c.city)+'</small>':''}</div>`).join('');l.hidden=!hits.length;
  hint.textContent=(q&&!ex)?'Igreja nova: será criada ao salvar.':''}
 function cbxPick(item){const w=item.closest('.cbx'),c=chById(item.dataset.cid);if(!c)return;const t=w.querySelector('[name=f_igrejaT]'),h=w.querySelector('[name=f_igrejaId]');t.value=c.name;const prev=h.value;h.value=c.id;w.querySelector('.cbl').hidden=true;w.parentNode.querySelector('.cbh').textContent='';if(prev!==c.id)h.dispatchEvent(new Event('change',{bubbles:true}))}
@@ -2639,15 +2613,15 @@ document.addEventListener('mousedown',e=>{const i=e.target.closest&&e.target.clo
 document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.name==='f_igrejaT')setTimeout(()=>{const l=t.closest('.cbx')&&t.closest('.cbx').querySelector('.cbl');if(l)l.hidden=true},120)});
 document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.name!=='f_igrejaT')return;const l=t.closest('.cbx').querySelector('.cbl');if(l.hidden)return;const it=[...l.querySelectorAll('.cbi')];let k=it.findIndex(x=>x.classList.contains('on'));
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(it[k])it[k].classList.remove('on');k=(k+(e.key==='ArrowDown'?1:-1)+it.length)%it.length;it[k].classList.add('on');it[k].scrollIntoView({block:'nearest'})}
- else if(e.key==='Enter'&&it[k]&&t.value.trim()&&!S.churches.some(x=>nrmG(x.name)===nrmG(t.value))&&fzScore(t.value,it[k].textContent)>=60){e.preventDefault();cbxPick(it[k])}
+ else if(e.key==='Enter'&&it[k]&&t.value.trim()&&!W.churches.some(x=>nrmG(x.name)===nrmG(t.value))&&fzScore(t.value,it[k].textContent)>=60){e.preventDefault();cbxPick(it[k])}
  else if(e.key==='Escape'){l.hidden=true}},true);
 
 /* ---------- item 8 · pastor cria o contato ---------- */
 function pastorEnsure(ch){const nm=String(ch&&ch.pastor||'').trim();if(!nm)return;
- const ex=S.contacts.find(x=>nrmG(x.nome)===nrmG(nm)&&(!x.igrejaId||x.igrejaId===ch.id));
+ const ex=W.contacts.find(x=>nrmG(x.nome)===nrmG(nm)&&(!x.igrejaId||x.igrejaId===ch.id));
  if(ex){if(!ex.igrejaId)ex.igrejaId=ch.id;return}
  const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
- S.contacts.push({id:'p'+uid(),nome:nm,fotos:[],groups:[],notas:'',igrejaId:ch.id,fase:first,tipos:[],userStatus:us,pais:ch.pais||'Brasil',cidade:ch.city||'',estado:ch.state||''});
+ W.contacts.push({id:newP(),nome:nm,fotos:[],groups:[],notas:'',igrejaId:ch.id,fase:inW()?undefined:first,tipos:[],userStatus:us,pais:ch.pais||(inW()?'':'Brasil'),...(inW()?{papel:'pastor',estagio:1,walk:{}}:{}),cidade:ch.city||'',estado:ch.state||''});
  setTimeout(()=>toast('Contato do pastor "'+nm+'" criado e ligado à igreja.'),400)}
 
 /* ---------- item 1 · janelas ampliáveis no PC ---------- */
@@ -3007,7 +2981,7 @@ function silentRehash(){const sy=S.sync;if(!sy||!sy.h)return;SYNC_COLL.forEach(c
  if(on){try{silentRehash()}catch(e){}}
  return r}}
 /* 2) tela de versões substituídas */
-const verName=e=>{const x=e.x||{};return e.c==='cfg'?'Configurações do app (campos, fases, listas…)':e.c==='churches'?'Igreja: '+(x.name||'?'):e.c==='contacts'?'Contato: '+(x.nome||'?'):e.c==='tasks'?'Tarefa: '+tkTitle(x).slice(0,60):e.c==='history'?'Histórico: '+String(txPlain(x.desc)||x.type||'?').slice(0,60):e.c==='events'?'Evento: '+(x.title||x.name||'?'):e.c==='gifts'?'Oferta de '+(x.date||''):e.c==='prayers'?'Pedido de oração: '+(x.title||'?'):e.c==='praySess'?'Tempo de oração de '+(x.date||''):e.c==='evSeries'?'Compromisso que se repete: '+((x.tpl||{}).title||'?'):e.c};
+const verName=e=>{const x=e.x||{};return e.c==='cfg'?'Configurações do app (campos, fases, listas…)':e.c==='churches'||e.c==='campoIg'?'Igreja: '+(x.name||'?'):e.c==='contacts'||e.c==='campo'?'Contato: '+(nmS(x)||'?'):e.c==='tasks'?'Tarefa: '+tkTitle(x).slice(0,60):e.c==='history'?'Histórico: '+String(txPlain(x.desc)||x.type||'?').slice(0,60):e.c==='events'?'Evento: '+(x.title||x.name||'?'):e.c==='gifts'?'Oferta de '+(x.date||''):e.c==='prayers'?'Pedido de oração: '+(x.title||'?'):e.c==='praySess'?'Tempo de oração de '+(x.date||''):e.c==='evSeries'?'Compromisso que se repete: '+((x.tpl||{}).title||'?'):e.c};
 {const _v=window.versionCard;window.versionCard=function(){
  const L=(S.vers||[]).slice().reverse().slice(0,40);
  const card=`<div class="card" style="margin-top:12px"><h3>Versões substituídas pela sincronia</h3><div class="sml mut" style="margin:4px 0 8px">Quando outro aparelho troca uma informação daqui, o app guarda por 14 dias a cópia que existia neste aparelho. Se algo sumiu ou voltou ao que era antes, procure aqui e restaure. Isso fica só neste aparelho e não é sincronizado.</div>${L.length?L.map(e=>`<div class="row" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;gap:8px"><div style="min-width:0"><b>${esc(verName(e))}</b><div class="sml mut">${new Date(e.at).toLocaleString('pt-BR')} · ${esc(e.why)}</div></div>${btn('verBack','Restaurar','data-id="'+e.id+'"','soft sm')}</div>`).join(''):'<div class="sml mut">Nada foi substituído nos últimos 14 dias.</div>'}</div>`;
@@ -3071,7 +3045,7 @@ function heroHtml(sau,nt,pct){const r=ring(pct,{size:120,label:'da meta'}).repla
  return `<div class="card hero hero2"><div class="hgreet"><div class="h2">${sau}!</div><div class="mut">Hoje é ${fd(TODAY)}. Você tem ${nt} tarefa(s) para fazer.</div></div><div class="hsc">${scHtml()}</div><div class="hring">${r}</div></div>${scPanel()}`}
 
 /* ---- Recuperar de um backup (dentro do app) ---- */
-const RC_COLL=['churches','contacts','history','tasks','gifts','requests','events','prayers','praySess','evSeries','anexos'];
+const RC_COLL=['churches','contacts','campo','campoIg','history','tasks','gifts','requests','events','prayers','praySess','evSeries','anexos'];
 const RC_SKIP=new Set(['meta','sync','vers','settings','security']);
 const rcEmpty=v=>v==null||v===''||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
 const rcIsArr=a=>Array.isArray(a)&&a.length&&a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id!=null);
@@ -3109,7 +3083,7 @@ const rcOpts=()=>{const rc=U.rc;const o={miss:rc.mode==='miss',repl:rc.mode==='r
 function rcCompute(){const rc=U.rc;if(!rc||!rc.data)return null;if(rc.scope==='sel'&&!rc.sel.size)return{out:{},LOG:[]};return rcMerge(S,rc.data,rcOpts())}
 function rcClose(){U.rc=null;closeM()}
 /* 16.3 · nomes legíveis na prévia (só exibição) */
-const RC_CN={churches:'Igreja',contacts:'Pessoa',history:'Histórico',tasks:'Tarefa',gifts:'Oferta',requests:'Pedido',events:'Evento',campaigns:'Campanha',anexos:'Anexos',phases:'Fase',frentes:'Frente',feriados:'Feriado'};
+const RC_CN={campo:'Contato do campo',campoIg:'Igreja do campo',churches:'Igreja',contacts:'Pessoa',history:'Histórico',tasks:'Tarefa',gifts:'Oferta',requests:'Pedido',events:'Evento',campaigns:'Campanha',anexos:'Anexos',phases:'Fase',frentes:'Frente',feriados:'Feriado'};
 const RC_FN={societies:'Sociedades',roles:'cargo',leaders:'responsáveis',yrs:'períodos',refY:'ano de referência',name:'nome',nome:'nome',city:'cidade',cidade:'cidade',state:'estado',estado:'estado',pais:'país',phone:'telefone',telefone:'telefone',phones:'telefones',email:'e-mail',address:'endereço',endereco:'endereço',notes:'anotações',notas:'anotações',pastor:'pastor',tipos:'tipos',fotos:'fotos',photo:'foto',foto:'foto',groups:'grupos',fase:'fase',date:'data',time:'horário',text:'texto',title:'título',igrejaId:'igreja',contactId:'pessoa',churchId:'igreja',conjugeId:'cônjuge',userStatus:'situação',lat:'latitude',lng:'longitude',att:'anexos'};
 function rcNames(){const m=new Map();[U.rc.data,S].forEach(D=>['contacts','churches'].forEach(k=>(D[k]||[]).forEach(r=>m.set(r.id,rcNm(r)))));return m}
 const rcPath=(p,N)=>String(p||'').split(' › ').map(x=>N.get(x)||x.split('.').map(y=>N.get(y)||RC_FN[y]||y).join(' › ')).filter(Boolean).join(' › ');
@@ -3658,7 +3632,7 @@ window.eventForm=function(id,preset={}){
  const base=e?Object.assign({},e):Object.assign({date:U.calDay||TODAY,kind:'Zoom',dur:60,frente:'fr_outros'},preset);
  const al0=preset.__al||(e?(e.al||[]):alCopy(frById(base.frente)||{})),rep0=preset.__rep!==undefined?preset.__rep:(s?s.rep:null);if(e&&preset.__v)Object.assign(base,preset.__v);
  openForm({title:e?'Editar compromisso':'Novo compromisso',vals:base,
-  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'kind',label:'Tipo',type:'select',opts:['Zoom','Visita','Reunião','Culto','Outro']},{k:'contactId',label:'Parceiro',type:'select',src:'contacts'},{k:'churchId',label:'Igreja',type:'select',src:'churches'},{k:'place',label:'Local ou link',type:'text'},{k:'notes',label:'Notas',type:'textarea'}],
+  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Dia',type:'date'},{k:'time',label:'Hora',type:'time'},{k:'dur',label:'Duração (minutos)',type:'number'},{k:'kind',label:'Tipo',type:'select',opts:['Zoom','Visita','Reunião','Culto','Outro']},{k:'contactId',label:'Parceiro ou contato',type:'select',src:'contacts'},{k:'churchId',label:'Igreja',type:'select',src:'churches'},{k:'place',label:'Local ou link',type:'text'},{k:'notes',label:'Notas',type:'textarea'}],
   extra:repEd(rep0)+alEd(al0),
   save:(v,frm)=>{const al=readAl(frm);
    if(!v.date||!v.time){toast('Todo compromisso precisa de dia e hora.');let rp=null;try{rp=readRep(frm,v.date||TODAY)}catch(_){}setTimeout(()=>eventForm(id,e?{__v:v,__al:al,__rep:rp}:Object.assign({},preset,v,{__al:al,__rep:rp})),120);return}
@@ -3819,7 +3793,7 @@ function prRow(p,own){const t=hojeD(),open=U.pro&&U.pro[p.id],an=p.st==='respond
 function tOracao(c){
  const ch=isCh(c),all=(S.prayers||[]).filter(p=>p.contactId===c.id),op=all.filter(p=>p.st!=='respondido').sort(prSort),an=all.filter(p=>p.st==='respondido').sort((a,b)=>String(b.ans||'').localeCompare(String(a.ans||'')));
  const st=prStats().ct[c.id],P=prPer(c),n=st?[...st].filter(d=>dDiff(d,hojeD())<P).length:0,last=st?[...st].sort().pop():'';
- const ppl=ch?prOpenL().filter(p=>{const x=S.contacts.find(q=>q.id===p.contactId);return x&&x.igrejaId===c.id}).sort(prSort):[];
+ const ppl=ch?prOpenL().filter(p=>{const x=pById(p.contactId);return x&&x.igrejaId===c.id}).sort(prSort):[];
  return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">Pedidos de oração</h3>${btn('prNew',ic('plus')+' Pedido','data-cid="'+c.id+'"','soft sm')}</div>
  <div class="sml mut" style="margin-bottom:8px">${last?'Última oração em '+fd(last)+'. ':'Ainda sem oração registrada. '}Neste período (${P} dias): ${n} de ${Math.min(3,P)} dias de oração.</div>
  ${op.map(p=>prRow(p,false)).join('')||empty('Nenhum pedido em aberto.')}
@@ -3871,7 +3845,7 @@ const prPer=c=>{const f=c&&c.freq;if(!f||!f.unit)return 30;const n=Math.max(1,+f
 const PR_MIN=3;
 function prPool(o){/* quem pode ser sorteado, com a situação de cada um no período */
  const t=hojeD(),st=prStats(),by={};prOpenL().forEach(p=>{if(p.contactId)(by[p.contactId]=by[p.contactId]||[]).push(p)});
- return allEnts().filter(c=>(by[c.id]||(o.semPed&&!c.falecido&&(isPartner(c)||(c.freq&&c.freq.mode))))&&(!o.only||o.only.includes(c.id))&&prMatch(c,by[c.id]||[])).map(c=>{
+ return allX().filter(c=>(by[c.id]||(o.semPed&&!c.falecido&&(isPartner(c)||(c.freq&&c.freq.mode))))&&(!o.only||o.only.includes(c.id))&&prMatch(c,by[c.id]||[])).map(c=>{
   const P=prPer(c),need=Math.min(PR_MIN,P),ds=st.ct[c.id]?[...st.ct[c.id]].sort():[],last=ds[ds.length-1]||'',cnt=ds.filter(d=>dDiff(d,t)<P).length,gap=last?dDiff(last,t):null;
   const ps=(by[c.id]||[]).filter(p=>prFmatch(p)),hot=ps.filter(p=>prHot(p,t));
   /* razão entre o tempo sem oração e o intervalo ideal: 1 = está na hora */
@@ -3897,7 +3871,7 @@ function prMatch(c,ps){const f=PRF(),l=prLoc(c);
  if(f.ig&&l.ig!==f.ig)return false;if(f.ci&&nrmG(l.ci)!==nrmG(f.ci))return false;if(f.es&&nrmG(l.es)!==nrmG(f.es))return false;
  if(f.ph&&!inPhase(c,S.phases.find(p=>p.id===f.ph)||{}))return false;if(f.d&&!ps.some(prFmatch))return false;
  if(f.q&&!fzScore(f.q,[c.nome||c.name,(chById(l.ig)||{}).name,l.ci,l.es].filter(Boolean).join(' '))&&!ps.some(p=>nrmG(p.title+' '+(p.who||'')+' '+((prSoc(p)||{}).name||'')).includes(nrmG(f.q))))return false;return true}
-function prFilt(){const f=PRF(),E=allEnts().map(prLoc),un=k=>[...new Map(E.map(x=>[nrmG(x[k]),x[k]]).filter(x=>x[0])).values()].sort((a,b)=>a.localeCompare(b,'pt')),op=(L,v)=>L.map(x=>{const a=Array.isArray(x)?x:[x,x];return `<option value="${esc(a[0])}"${a[0]===v?' selected':''}>${esc(a[1])}</option>`}).join('');
+function prFilt(){const f=PRF(),E=allX().map(prLoc),un=k=>[...new Map(E.map(x=>[nrmG(x[k]),x[k]]).filter(x=>x[0])).values()].sort((a,b)=>a.localeCompare(b,'pt')),op=(L,v)=>L.map(x=>{const a=Array.isArray(x)?x:[x,x];return `<option value="${esc(a[0])}"${a[0]===v?' selected':''}>${esc(a[1])}</option>`}).join('');
  return `<div class="prf"><input id="q" data-k="prq" type="search" placeholder="Buscar nome, igreja, cidade ou pedido" value="${esc(f.q)}"><select data-c="prfs" data-k="ig" aria-label="Igreja"><option value="">Todas as igrejas</option>${op(S.churches.slice().sort(byNm).map(c=>[c.id,c.name]),f.ig)}</select><select data-c="prfs" data-k="ci" aria-label="Cidade"><option value="">Todas as cidades</option>${op(un('ci'),f.ci)}</select><select data-c="prfs" data-k="es" aria-label="Estado"><option value="">Todos os estados</option>${op(un('es'),f.es)}</select><select data-c="prfs" data-k="ph" aria-label="Fase ou tipo"><option value="">Todas as fases e tipos</option>${op(S.phases.map(p=>[p.id,p.name]),f.ph)}</select><label class="prfd">Data <input type="date" data-c="prfs" data-k="d" value="${esc(f.d)}"></label>${prAny()?btn('prfClear','Limpar','','ghost sm'):''}</div>`}
 Object.defineProperty(U,'prq',{get(){return PRF().q},set(v){PRF().q=v},enumerable:false});
 C.prfs=function(el){PRF()[el.dataset.k]=el.value;render()};
@@ -4216,7 +4190,7 @@ const A17CSS=`
 const TIT_RX=/^(?:(?:rev|reverendo|reverenda|pr|pra|pastor|pastora|presb|presbitero|diac|diacono|diaconisa|miss|missionario|missionaria|dr|dra|sr|sra|dona)(?:\.\s*|\s+))+/;
 const nmKey=s=>{const n=nrmG(s);return n.replace(TIT_RX,'').trim()||n};
 const byPn=(a,b)=>nmKey(a.nome||a.name).localeCompare(nmKey(b.nome||b.name),'pt')||String(a.nome||a.name||'').localeCompare(String(b.nome||b.name||''),'pt');
-const pplAZ=L=>(L||S.contacts).slice().sort(byPn);
+const pplAZ=L=>(L||W.contacts).slice().sort(byPn);
 /* som do nome: Isaque = Isaac, Thales = Tales, Talman = Tauman, Rennan = Renan */
 function phon(w){return nrmG(w).replace(/[^a-z]/g,'').replace(/ph/g,'f').replace(/ch|sh/g,'x').replace(/lh/g,'l').replace(/nh/g,'n').replace(/h/g,'').replace(/q(u(?=[ei]))?/g,'k').replace(/c(?=[ei])/g,'s').replace(/ck?/g,'k').replace(/y/g,'i').replace(/w/g,'v').replace(/z/g,'s').replace(/l(?=[^aeiou]|$)/g,'u').replace(/(.)\1+/g,'$1').replace(/(?<=[^aeiou])e$/,'').replace(/m$/,'n')}
 /* nome limpo: sem data, idade ou parênteses que tenham entrado por engano */
@@ -4233,9 +4207,9 @@ function nmSame(a,b){a=nmKey(nmClean(a));b=nmKey(nmClean(b));if(!a||!b)return 0;
 let KIN=null;
 const isPar=m=>!!m&&(m.rel==='Pai'||m.rel==='Mãe'||m.rel==='Pai/Mãe');
 function kin(){if(KIN&&KIN.s===S)return KIN;
- const by=new Map(S.contacts.map(c=>[c.id,c])),up=new Map(),dn=new Map();
+ const by=new Map(allP().map(c=>[c.id,c])),up=new Map(),dn=new Map();
  const add=(p,k)=>{if(!p||!k||p.id===k.id)return;if(!dn.has(p.id))dn.set(p.id,[]);if(!up.has(k.id))up.set(k.id,[]);if(!dn.get(p.id).includes(k))dn.get(p.id).push(k);if(!up.get(k.id).includes(p))up.get(k.id).push(p)};
- S.contacts.forEach(c=>(c.fam||[]).forEach(m=>{const o=m.pid&&by.get(m.pid);if(!o)return;if(isKid(m))add(c,o);else if(isPar(m))add(o,c)}));
+ allP().forEach(c=>(c.fam||[]).forEach(m=>{const o=m.pid&&by.get(m.pid);if(!o)return;if(isKid(m))add(c,o);else if(isPar(m))add(o,c)}));
  KIN={s:S,up,dn};queueMicrotask(()=>{KIN=null});return KIN}
 /* homem ou mulher, só para escolher a palavra na tela (não é gravado): gênero da ficha, título, cônjuge ou nome */
 const NM_M=new Set('juan isaac isaque isac tito talman tauman thales tales tomas thomas rennan renan ruan joao jose davi david daniel samuel gabriel miguel rafael israel joel natanael emanuel manuel lucas matheus mateus marcos elias josias isaias jeremias zacarias ananias jonas nicolas henrique felipe filipe guilherme andre jorge vicente alexandre andrei josue noe caleb jaco abel levi benjamin heitor arthur artur vitor victor igor cesar edgar oscar oziel ezequiel gideao simao estevao ivan alan allan wilson nelson edson anderson robson jefferson washington tim luiz luis carlos moises ulisses hugo luca noah ryan brian kevin josimar valdir'.split(' '));
@@ -4247,18 +4221,18 @@ const joinE=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' e '+L[L.length-1
 function parentsOf(c){const L=(kin().up.get(c.id)||[]).slice(),o={m:0,'':1,f:2};return L.sort((a,b)=>o[gOf(a)]-o[gOf(b)])}
 const kidsOf=c=>(kin().dn.get(c.id)||[]).slice();
 /* nomes escritos na família que ainda não têm cadastro ligado */
-function looseFam(c,f,linked){const out=[];[c].forEach(x=>((x&&x.fam)||[]).forEach(m=>{if(!f(m)||m.pid&&S.contacts.some(y=>y.id===m.pid)||badNm(m.nome)||/[(\d]/.test(m.nome||''))return;if(!linked.concat(out).some(n=>nmSame(n,m.nome)===2))out.push(m.nome)}));return out}
+function looseFam(c,f,linked){const out=[];[c].forEach(x=>((x&&x.fam)||[]).forEach(m=>{if(!f(m)||m.pid&&!!pById(m.pid)||badNm(m.nome)||/[(\d]/.test(m.nome||''))return;if(!linked.concat(out).some(n=>nmSame(n,m.nome)===2))out.push(m.nome)}));return out}
 const parLab=c=>{const g=gOf(c);return g==='f'?'Mãe':g==='m'?'Pai':'Pai/Mãe'};
 const kidLab=c=>{const g=gOf(c);return g==='f'?'Filha de':g==='m'?'Filho de':'Filho(a) de'};
 function kinParts(c){const P=parentsOf(c),K=kidsOf(c),pl=P.length?[]:(c.fam||[]).filter(m=>isPar(m)&&!badNm(m.nome)).map(m=>m.nome);return{P,K,pl,kl:looseFam(c,isKid,K.map(k=>k.nome))}}
 /* a mesma informação em texto, para as listas */
-function kinTxt(c,only){const {P,K,pl,kl}=kinParts(c),o=[],s=spOf(c),a=P.map(x=>x.nome).concat(pl),b=K.map(x=>x.nome).concat(kl);
+function kinTxt(c,only){const {P,K,pl,kl}=kinParts(c),o=[],s=spOf(c),a=P.map(nmS).concat(pl),b=K.map(nmS).concat(kl);
  if(only!=='up'&&(s||c.conjuge))o.push('Cônjuge '+(s?s.nome:c.conjuge));if(a.length)o.push(kidLab(c)+' '+joinE(a));if(only!=='up'&&b.length)o.push(parLab(c)+': '+b.join(', '));return o.join(' · ')}
 const kinLine=(c,only)=>{const t=kinTxt(c,only);return t?`<span class="kinl">${only==='up'?ic('kid')+' ':''}${esc(t)}</span>`:''};
 /* traz para a lista da família o nome e a data que estão hoje no cadastro de cada um */
-function famFresh(c){(c&&Array.isArray(c.fam)?c.fam:[]).forEach(m=>{const p=m.pid&&S.contacts.find(x=>x.id===m.pid);if(!p)return;if(m.nome!==p.nome)m.nome=p.nome;if(p.aniv&&m.aniv!==p.aniv)m.aniv=p.aniv})}
+function famFresh(c){(c&&Array.isArray(c.fam)?c.fam:[]).forEach(m=>{const p=m.pid&&pById(m.pid);if(!p)return;if(m.nome!==p.nome)m.nome=p.nome;if(p.aniv&&m.aniv!==p.aniv)m.aniv=p.aniv})}
 /* cadastro que já existe para um nome digitado na família. Nome solto só vale na mesma igreja, para não ligar o Tito errado */
-function famFind(c,nome){const n=nrmG(nome);if(!n)return null;const s=spOf(c),L=S.contacts.filter(x=>x.id!==c.id&&(!s||x.id!==s.id)&&nrmG(x.nome)===n);if(!L.length)return null;
+function famFind(c,nome){const n=nrmG(nome);if(!n)return null;const s=spOf(c),L=W.contacts.filter(x=>x.id!==c.id&&(!s||x.id!==s.id)&&nrmG(x.nome)===n);if(!L.length)return null;
  const mine=new Set([c,s].flatMap(x=>((x&&x.fam)||[]).map(m=>m.pid)).filter(Boolean));
  return L.find(x=>mine.has(x.id))||(c.igrejaId&&L.find(x=>x.igrejaId===c.igrejaId))||(n.split(/\s+/).length>1&&L.length===1?L[0]:null)}
 
@@ -4573,12 +4547,12 @@ function kinView(c,kids){
  const row=(p,nm,bits,x='')=>`<div class="kinr${p?' clk':''}"${p?` data-a="selP" data-id="${esc(p.id)}"`:''}>${p?avatar(p):`<div class="av" style="--c:${pc(2)}">${esc(initials(nmClean(nm)||nm))}</div>`}<div class="grow"><b>${esc(nm)}</b><span class="mut sml kinb">${bits.filter(Boolean).join(' · ')}</span>${x}</div></div>`;
  const info=(p,m)=>{const an=(p&&p.aniv)||m.aniv,ag=ageTxt(an),s=p&&spOf(p),sn=s?s.nome:(p&&p.conjuge)||m.sp,ec=m.ec&&m.ec!=='Casado(a)'?m.ec:sn?'Casado(a)':m.ec||'',cas=(p&&p.anivCasamento)||m.cas;
   return[an?`<span class="nw">${ic('cake')} ${fdm(an)}</span>`:'',ag,ec==='Casado(a)'?`<span class="nw">${ic('heart')} Casado(a)</span>${sn?' com '+esc(sn):''}${cas?' · '+fd(cas):''}`:esc(ec)]};
- return `<div class="kinL">${a.map(m=>{const p=m.pid&&S.contacts.find(x=>x.id===m.pid),nm=nmOf(m),rel=kids?'':esc(m.rel==='Esposa'||m.rel==='Marido'?'Cônjuge':m.rel==='Pai/Mãe'&&p?parLab(p):m.rel||'');
+ return `<div class="kinL">${a.map(m=>{const p=m.pid&&pById(m.pid),nm=p?nmS(p):nmOf(m),rel=kids?'':esc(m.rel==='Esposa'||m.rel==='Marido'?'Cônjuge':m.rel==='Pai/Mãe'&&p?parLab(p):m.rel||'');
   return row(p,nm,[rel].concat(info(p,m)),p?'':`<span class="sml mut" style="display:block">Sem cadastro no Elo.</span><span class="row" style="margin-top:4px;gap:6px">${btn('famLoDel','Remover da família',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'ghost sm')}${btn('famLoNew','Criar contato',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'soft sm')}</span>`)}).join('')}${au.map(o=>row(o.p,o.p.nome,[esc(o.rel+(o.via?', '+o.via:''))].concat(info(o.p,{}).slice(0,o.via.startsWith('cônjuge')?2:3)))).join('')}</div>`}
 
 /* ---------- 17.1 · edição da família ---------- */
 const fxDate=(n,v,t)=>`<span class="fxd"><input type="date" name="${n}" title="${t}" aria-label="${t}" value="${esc(v||'')}"><span class="fxa"></span></span>`;
-const fxgRow=()=>`<div class="fxgr"><input type="text" name="gx_n" placeholder="Nome">${fxDate('gx_a','','Data de nascimento')}<button type="button" class="ib sm" data-a="fxgDel" aria-label="Remover">${ic('x')}</button></div>`;
+/* fxgRow: ver Atualização 17.5 */
 function fxRow(m,kind){
  m=m||{};const p=m.pid&&S.contacts.find(x=>x.id===m.pid),ph=p&&p.fotos&&p.fotos[0],s=p&&spOf(p),sn=s?s.nome:m.sp||'',ec=m.ec||(s?'Casado(a)':''),nm=nmOf(m),gk=p&&kind==='f'?kidsOf(p):[];
  const rels=(S.relacoes||REL_PAD).filter(r=>!['Filho(a)','Marido','Esposa','Cônjuge'].includes(r)),rr=m.rel&&!rels.includes(m.rel)&&m.rel!=='Filho(a)'?rels.concat([m.rel]):rels;
@@ -4784,7 +4758,7 @@ const msgBox=m=>m?`<div class="tkm"><h4 class="fsec">Mensagem pronta</h4><div cl
 /* leitura da tarefa: descrição, o que lembrar e a mensagem, cada um no seu lugar */
 function tkBody(t,cls=''){const s=tkS(t),m=tkMsg(t),r=t.auto==='freq'&&!t.done?fqRem(t):'';
  return (s.desc?`<h4 class="fsec">Descrição</h4>${txBlock(s.desc,cls)}`:m||r?'':'<div class="mut sml" style="margin-top:8px">Sem descrição.</div>')+r+msgBox(m)+(t.auto==='freq'&&!t.done&&!s.msg&&fqList(t).length>1?`<div style="margin-top:6px">${btn('fqNext','Outra sugestão','data-id="'+t.id+'"','ghost sm')}</div>`:'')}
-const tkSub=(t,nm)=>`<span class="mut sml tks">${[nm||!t.contactId?(nm==='l'?nmLink(t.contactId):esc(nameOf(t.contactId))):'',esc(frOf(t).name),esc(t.resp||'')].filter(Boolean).join(' · ')}</span><span class="mut sml tks tks2">${[t.type,t.purpose,tkRep(t)?'↻ '+tkRep(t):''].filter(Boolean).map(esc).join(' · ')}</span>`;
+const tkSub=(t,nm)=>`<span class="mut sml tks">${[nm?fTag(t.contactId):'',nm||!t.contactId?(nm==='l'?nmLink(t.contactId):esc(nameOf(t.contactId))):'',esc(frOf(t).name),esc(t.resp||'')].filter(Boolean).join(' · ').replace('</i> · ','</i> ')}</span><span class="mut sml tks tks2">${[t.type,t.purpose,tkRep(t)?'↻ '+tkRep(t):''].filter(Boolean).map(esc).join(' · ')}</span>`;
 /* texto que vai para o Histórico quando a tarefa é concluída sem relato */
 function tkHist(t){const s=tkS(t);if(!t.title&&!t.msg&&t.auto!=='freq')return t.desc||'';const rich=isRich(s.desc),b=rich?s.desc.slice(TXM.length):s.desc;
  return (rich?TXM:'')+[s.title,b,s.msg?'Mensagem pronta:\n'+s.msg:''].filter(Boolean).join('\n\n')}
@@ -4811,7 +4785,7 @@ const FQ_K=['title','msg','desc','type','purpose','frente','sg','sa','att','cod'
 const fqKeep=c=>{const L=fqOpen(c.id);return L.filter(t=>fqEd(t,L)).map(PJ)};
 function fqBack(c,K){if(!K.length)return;const N=fqOpen(c.id),us=new Set();K.forEach(o=>{const n=N.find(x=>x.id===o.id&&!us.has(x))||N.find(x=>!us.has(x));if(!n){S.tasks.push(o);return}us.add(n);FQ_K.forEach(k=>{if(o[k]!==undefined)n[k]=o[k]})})}
 {const _s=window.schedule;window.schedule=function(c,b){const K=fqKeep(c),r=_s(c,b);fqBack(c,K);return r};
- const _r=window.rebalAll;window.rebalAll=function(){const M=allEnts().filter(c=>c.freq&&c.freq.mode).map(c=>[c,fqKeep(c)]),n=_r();M.forEach(([c,K])=>fqBack(c,K));return n}}
+ const _r=window.rebalAll;window.rebalAll=function(){const M=allX().filter(c=>c.freq&&c.freq.mode).map(c=>[c,fqKeep(c)]),n=_r();M.forEach(([c,K])=>fqBack(c,K));return n}}
 /* ao concluir: guarda a mensagem usada, marca o assunto como usado e pula datas que já passaram */
 function fqDone(t,v){if(t.auto!=='freq')return;const s=tkS(t);let aid=t.sa||'';if(!s.msg){const g=fqSug(t);t.msg=g.msg;aid=g.aid||''}
  const c=cById(t.contactId),a=aid&&c&&(c.assuntos||[]).find(x=>x.id===aid);if(a){t.sa=aid;a.pl=a.last||'';a.last=v.date||TODAY;a.n=(+a.n||0)+1}
@@ -4867,8 +4841,8 @@ window.headKin=function(c){
  const {P,K,pl,kl}=kinParts(c),s=spOf(c),av=d=>d?`<small class="anv" title="Aniversário ${esc(fd(d))}"><i>Aniv.</i> ${fdm(d)}${(a=>a?' <span class="anb">|</span> '+a:'')(ageShort(d))}</small>`:'',cell=(h,d)=>`<span class="kc">${h}${av(d)}</span>`;
  const hrt=`<span class="hkh" title="Casado(a)">${ic('heart')}</span>`,lk=(x,m)=>`<span class="kn" data-a="selP" data-id="${esc(x.id)}" title="Abrir o cadastro">${esc(x.nome)}</span>${m?hrt:''}`,lo=(n,m)=>`<span class="kn" data-a="tab" data-t="familia" title="Sem cadastro: ver na guia Família">${esc(n)}</span>${m?hrt:''}`;
  const mf=n=>(c.fam||[]).find(m=>isKid(m)&&nmSame(m.nome,n)===2)||{},wed=x=>!!spOf(x)||!!x.conjuge||(c.fam||[]).some(m=>m.pid===x.id&&m.ec==='Casado(a)');
- const isN=m=>/^net[oa]/.test(nrmG(m.rel)),G=[...new Set(K.flatMap(kidsOf).concat((c.fam||[]).filter(m=>isN(m)&&m.pid).map(m=>S.contacts.find(x=>x.id===m.pid)).filter(Boolean)))].filter(x=>x!==c&&!K.includes(x));
- const gl=(c.fam||[]).filter(m=>isN(m)&&!(m.pid&&S.contacts.some(x=>x.id===m.pid))&&!badNm(m.nome)&&!G.some(g=>nmSame(g.nome,m.nome)===2)),pa=P.map(x=>lk(x)).concat(pl.map(n=>lo(n))),p1=h=>`<span class="splink kin">${h}</span>`;
+ const isN=m=>/^net[oa]/.test(nrmG(m.rel)),G=[...new Set(K.flatMap(kidsOf).concat((c.fam||[]).filter(m=>isN(m)&&m.pid).map(m=>pById(m.pid)).filter(Boolean)))].filter(x=>x!==c&&!K.includes(x));
+ const gl=(c.fam||[]).filter(m=>isN(m)&&!(m.pid&&!!pById(m.pid))&&!badNm(m.nome)&&!G.some(g=>nmSame(g.nome,m.nome)===2)),pa=P.map(x=>lk(x)).concat(pl.map(n=>lo(n))),p1=h=>`<span class="splink kin">${h}</span>`;
  const grp=(l,h)=>h?`<span class="hkg"><span class="hkl">${l}</span>${h}</span>`:'';
  return cell(`<span class="hkn">${esc(c.nome)}</span>`,c.aniv)
   +(s||c.conjuge?cell(spLink(c),(s&&s.aniv)||c.anivConjuge):'')
@@ -4929,11 +4903,11 @@ textarea.msgta{width:100%;line-height:1.45}.fhint{margin-top:3px}
 /* ---------- 17.3 · digitar para achar pessoa ou igreja em qualquer menu ----------
    O menu original continua na página, escondido: é ele que guarda a escolha. */
 const PK_HON=/^(rev|reverendo|reverenda|pr|pastor|pastora|presb|presbitero|diac|diacono|dr|dra|dona|seu|sr|sra|missionari[oa]|miss)\.?\s+/,PK_CH=/^(igreja|presbiteriana|ip|ipb|ipi|d[aeo]s?|em|no|na)\s+/;
-const pkPast=()=>new Set(S.churches.map(c=>nrmG(c.pastor).replace(PK_HON,'')).filter(Boolean));
+const pkPast=()=>new Set(W.churches.map(c=>nrmG(c.pastor).replace(PK_HON,'')).filter(Boolean));
 /* o que comparar em cada nome: o texto inteiro, o nome sem "Rev."/"Igreja"/"IP" e os apelidos */
-function pkItem(id,label,PS){const ch=id&&chById(id),p=!ch&&id&&S.contacts.find(x=>x.id===id),full=nrmG(String(label||'').replace(/^Igreja:\s*/,''));let core=full,al='';
+function pkItem(id,label,PS){const ch=id&&chById(id),p=!ch&&id&&pById(id),full=nrmG(String(label||'').replace(/^(Campo:\s*)?(Igreja:\s*)?/,''));let core=full,al='';
  if(ch){while(PK_CH.test(core)&&core.replace(PK_CH,''))core=core.replace(PK_CH,'');al='igreja'+(/presbiterian|^ip[bi]?\b/.test(full)?' ip presbiteriana':'')+' '+nrmG([ch.city,ch.state].filter(Boolean).join(' '))}
- else{while(PK_HON.test(core))core=core.replace(PK_HON,'');if(/^(rev|reverendo|pr|pastor)\b/.test(full)||(p&&PS&&PS.has(nrmG(p.nome).replace(PK_HON,''))))al='rev reverendo pastor pr'}
+ else{while(PK_HON.test(core))core=core.replace(PK_HON,'');if(/^(rev|reverendo|pr|pastor)\b/.test(full)||(p&&PS&&PS.has(nrmG(p.nome).replace(PK_HON,''))))al='rev reverendo pastor pr';if(p&&isF(p.id))al+=' campo '+nrmG(p.nome)}
  return{full,core,al}}
 /* 0 = começa com o que foi digitado; quanto maior, mais para o fim da lista; -1 = não tem */
 function pkRank(q,x){q=nrmG(q).replace(/\s+/g,' ');if(!q)return 0;const al=(x.al||'').split(' ').filter(Boolean);
@@ -4942,8 +4916,8 @@ function pkRank(q,x){q=nrmG(q).replace(/\s+/g,' ');if(!q)return 0;const al=(x.al
 function pkFind(q,L){if(!nrmG(q))return L.slice();const R=L.map((x,i)=>[x,pkRank(q,x.k),i]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]||a[0].k.core.localeCompare(b[0].k.core,'pt')||a[2]-b[2]).map(x=>x[0]);if(R.length)return R;
  return nrmG(q).length<4?[]:L.map(x=>[x,fzScore(q,x.k.core)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>Object.assign({},x[0],{fz:1}))}
 const PKN=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');let PKO=null;
-const pkLab=s=>{const o=s.options[s.selectedIndex];return o&&o.value?o.text.replace(/^Igreja:\s*/,''):''};
-function pkIs(s){if(s.multiple||s._pk||!s.closest('#app,#modal,#dlg'))return false;const o=s.options,n=o.length;for(let i=n-1;i>=0&&i>=n-2;i--){const v=o[i].value;if(v&&(S.churches.some(c=>c.id===v)||S.contacts.some(c=>c.id===v)))return true}return false}
+const pkLab=s=>{const o=s.options[s.selectedIndex];return o&&o.value?o.text.replace(/^(Campo:\s*)?(Igreja:\s*)?/,''):''};
+function pkIs(s){if(s.multiple||s._pk||!s.closest('#app,#modal,#dlg'))return false;const o=s.options,n=o.length;for(let i=n-1;i>=0&&i>=n-2;i--){const v=o[i].value;if(v&&cById(v))return true}return false}
 function pkUp(s){const w=document.createElement('span'),e0=[...s.options].find(o=>!o.value),x=document.createElement('input');w.className='pk';if(s.style.cssText)w.style.cssText=s.style.cssText;
  x.type='text';x.autocomplete='off';x.spellcheck=false;x.className='pki';x.setAttribute('role','combobox');x.setAttribute('aria-expanded','false');x.setAttribute('aria-label',s.getAttribute('aria-label')||((s.closest('.fld')||document).querySelector('label')||{}).textContent||'Pessoa ou igreja');
  x.placeholder=e0&&e0.text.trim()||'Digite o nome';x.disabled=s.disabled;w.append(x);s.after(w);s.classList.add('pkh');s.tabIndex=-1;s._pk=x;x._s=s;x.value=pkLab(s);
@@ -4962,7 +4936,7 @@ function pkBox(){let b=$('#pkl');if(!b){b=document.createElement('div');b.id='pk
   b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',e=>{const i=e.target.closest('[data-n]');e.stopPropagation();if(i&&PKO)pkPick(PKO.R[+i.dataset.n])})}return b}
 function pkOpen(x){if(x.disabled)return;clearTimeout(pkOpen.t);const PS=pkPast();PKO={x,s:x._s,d:false,i:0,L:[...x._s.options].map(o=>({v:o.value,l:o.text,k:pkItem(o.value,o.text,PS)})),R:[]};x.setAttribute('aria-expanded','true');pkPaint(false)}
 function pkPaint(f){const o=PKO,b=pkBox(),q=o.d?o.x.value.trim():'',cur=o.s.value;o.R=q?pkFind(q,o.L.filter(x=>x.v&&x.l.trim())):o.L.slice();o.i=q?0:Math.max(0,o.R.findIndex(x=>x.v===cur));
- b.innerHTML=o.R.length?(o.R[0].fz?'<div class="pkn">Não achei igual. Nomes parecidos:</div>':'')+o.R.map((x,i)=>{const c=chById(x.v);return `<div class="pko${x.v===cur&&x.v?' sel':''}" role="option" data-n="${i}">${x.v?esc(x.l.replace(/^Igreja:\s*/,'')):`<span class="mut">${esc(x.l.trim()||'(nenhum)')}</span>`}${c?`<small>${esc(/ · /.test(x.l)||!c.city?'igreja':c.city)}</small>`:''}</div>`}).join(''):'<div class="pkn">Nenhum nome com essas letras.</div>';
+ b.innerHTML=o.R.length?(o.R[0].fz?'<div class="pkn">Não achei igual. Nomes parecidos:</div>':'')+o.R.map((x,i)=>{const c=chById(x.v);return `<div class="pko${x.v===cur&&x.v?' sel':''}" role="option" data-n="${i}">${x.v?esc(x.l.replace(/^(Campo:\s*)?(Igreja:\s*)?/,'')):`<span class="mut">${esc(x.l.trim()||'(nenhum)')}</span>`}${isF(x.v)?`<small>Campo${c?' · igreja':''}</small>`:c?`<small>${esc(/ · /.test(x.l)||!c.city?'igreja':c.city)}</small>`:''}</div>`}).join(''):'<div class="pkn">Nenhum nome com essas letras.</div>';
  b.classList.add('on');if(f)b.scrollTop=0;pkPos();pkOn()}
 function pkOn(){const b=$('#pkl'),L=b.querySelectorAll('.pko');L.forEach((e,i)=>e.classList.toggle('on',i===PKO.i));const e=L[PKO.i];if(e){const t=e.offsetTop;if(t<b.scrollTop||t+e.offsetHeight>b.scrollTop+b.clientHeight)b.scrollTop=Math.max(0,t-60)}}
 function pkPos(){if(!PKO)return;if(!PKO.x.isConnected){pkClose();return}const b=$('#pkl'),r=PKO.x.getBoundingClientRect(),v=window.visualViewport,top=v?v.offsetTop:0,h=v?v.height:innerHeight,bot=top+h,dn=bot-r.bottom-8,up=r.top-top-8,U0=dn<170&&up>dn,mx=Math.max(110,Math.min(320,U0?up:dn)),w=Math.max(r.width,220);
@@ -5052,7 +5026,7 @@ const isChForm=()=>!!$('#nlogo');
 {const _c=window.churchForm;window.churchForm=function(id){U.pendLogo=null;U.logoOld=null;const r=_c.apply(this,arguments),c=id&&chById(id),x=$('#nfoto'),row=x&&x.closest('.row');if(!row)return r;
   const pb=row.querySelector('[data-a=pasteImg]');if(pb)pb.dataset.w='foto';const hn=row.querySelector('span.mut');if(hn)hn.remove();
   row.insertAdjacentHTML('afterend',`<div class="row" id="nlrow" style="margin-top:10px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${c&&c.logo?'Trocar logo':'Adicionar logo'}<input type="file" accept="image/*" hidden id="nlogo"></label><button type="button" class="btn soft sm" data-a="pasteImg" data-w="logo">Colar imagem</button>${c&&c.fotos&&c.fotos.length?`<button type="button" class="btn ghost sm" data-a="logoFrom" data-id="${c.id}">Usar a foto atual como logo</button>`:''}<img id="nlprev" alt="Logo" src="${c&&c.logo||''}" style="${c&&c.logo?'':'display:none;'}width:56px;height:56px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid var(--line)"></div><div class="sml mut" style="margin-top:6px">No computador: copie a imagem e use Ctrl+V. O Elo pergunta se é logo ou foto.</div>`);
-  const f=$('#frm'),os=f.onsubmit;f.onsubmit=function(e){const lg=U.pendLogo,mv=U.logoMv,n0=new Set(S.churches.map(z=>z.id));U.pendLogo=null;U.logoMv=null;if(lg&&c)logoSet(c,lg,mv);const q=os.call(this,e);if(lg&&!c){const n=S.churches.find(z=>!n0.has(z.id)&&z.id===U.chid);if(n){n.logo=lg;commit()}}return q};U.logoMv=null;return r}}
+  const f=$('#frm'),os=f.onsubmit;f.onsubmit=function(e){const lg=U.pendLogo,mv=U.logoMv,n0=new Set(W.churches.map(z=>z.id));U.pendLogo=null;U.logoMv=null;if(lg&&c)logoSet(c,lg,mv);const q=os.call(this,e);if(lg&&!c){const n=W.churches.find(z=>!n0.has(z.id)&&z.id===U.chid);if(n){n.logo=lg;commit()}}return q};U.logoMv=null;return r}}
 /* mv: a foto virou logo; o logo que havia volta para as fotos, nada se perde */
 function logoSet(c,u,mv){if(mv&&(c.fotos||[]).length){const i=c.fotos.indexOf(mv);if(i>=0){c.fotos.splice(i,1);if(c.fotoOr)c.fotoOr.splice(i,1)}if(c.logo)c.fotos.push(c.logo)}c.logo=u}
 function logoPrev(u,mv){U.pendLogo=u;U.logoMv=mv||null;const i=$('#nlprev');if(i){i.src=u;i.style.display=''}toast('Logo escolhido. Salve para guardar.')}
@@ -5108,4 +5082,359 @@ function mtPull(){const M=U.mt,t=document.querySelector('.mts textarea[data-f=de
 .mts textarea.mte{display:block;width:100%;border:1px dashed transparent;border-bottom-color:#D9D1C1;border-radius:8px;background:transparent;padding:3px 6px;margin:1px 0 3px -6px;resize:none;overflow:hidden;line-height:1.4;font-size:14px;color:#5d6a66;min-height:0}.mts textarea.mteb{font-weight:800;font-size:15.5px;color:var(--ink)}
 .mts textarea.mte:hover{background:#FBF8F1;border-color:#D9D1C1}.mts textarea.mte:focus{background:#fff;border:1px solid var(--sage);color:var(--ink);outline:2px solid var(--sage)}.mtel{margin-top:4px}.mtel small{display:block;font-weight:700;color:var(--mut);font-size:11.5px}
 @media(max-width:899px){.mts textarea.mte{font-size:16px}}
+`;document.head.appendChild(st)}
+/* ================= ATUALIZAÇÃO 17.5 ================= */
+/* ---------- 17.5 · Campo: contatos do campo missionário, guardados à parte ----------
+   S.campo = pessoas, S.campoIg = igrejas. Nada daqui entra nas listas, totais ou relatórios dos parceiros.
+   Agenda, histórico, pedidos de oração e avisos são os mesmos: cada registro aponta para o id do contato. */
+const newP=()=>(inW()?'fp_':'p')+uid(),newC=()=>(inW()?'fi_':'c')+uid();
+function goV(k){U.view='contatos';if(inW()){U.sub.contatos='campo';U.fs=k}else U.sub.contatos=k}
+const cjS=c=>{const s=isF(c.id)&&spOf(c);return s?nmS(s):c.conjuge||''};
+const fTag=id=>isF(id)?'<i class="fct">Campo</i>':'';
+/* aviso na tela: contato do campo aparece sem o assunto da tarefa */
+const alTit=a=>{const o=a.o||{},id=a.k==='o'?((S.prayers||[]).find(p=>p.id===a.id)||o).contactId:o.contactId;return isF(id)?'Campo · '+nameOf(id):a.title};
+{const _m=window.migrateModel;window.migrateModel=function(){const r=_m.apply(this,arguments);try{if(S){if(!Array.isArray(S.campo))S.campo=[];if(!Array.isArray(S.campoIg))S.campoIg=[];
+ /* um aparelho que estava na 17.3 recebeu contatos do Campo sem saber guardá-los: relê a sincronia uma vez. Nada é alterado */
+ if(S.sync&&!S.sync.a175){if(S.sync.on)S.sync.seq=0;S.sync.a175=1}}}catch(e){}return r}}
+const F_EST=['Primeiro contato','Reencontro','Relacionamento em formação','Relacionamento maduro','Relacionamento profundo'],F_NEED=[1,2,3,20];
+const F_PAP=[{v:'pessoa',l:'Pessoa do campo'},{v:'pastor',l:'Pastor'}],isPs=c=>c.papel==='pastor';
+const F_WK=c=>isPs(c)?[['mentoria','Mentoria'],['treinamento','Treinamento'],['oracao','Oração']]:[['conversas','Conversas espirituais'],['historias','Histórias de Jesus'],['oracao','Oração'],['dbs','DBS (Discovery Bible Study)']];
+const F_WS=[['ab','Há abertura'],['ja','Já fazemos']];
+const F_PAIS=['Malásia','Índia','Indonésia','Singapura','Tailândia','Filipinas','Vietnã','Camboja','Mianmar','Bangladesh','Nepal','Sri Lanka','Paquistão','China','Taiwan','Japão','Coreia do Sul','Austrália','Brasil'];
+/* encontros registrados no histórico, mais os que ele disser que houve antes do Elo */
+const fEncL=c=>S.history.filter(h=>h.contactId===c.id&&!h.pray&&h.type!=='Tarefa resolvida'&&(isPres(h)||/reuni|encontro|visita/i.test(h.type||'')));
+const fEnc=c=>fEncL(c).length+(+c.encAnt||0);
+const fSug=c=>{const n=fEnc(c);let s=0;F_NEED.forEach((k,i)=>{if(n>=k)s=i+1});return s>(+c.estagio||0)&&s>(+c.estNo||0)?s:0};
+const fPais=c=>c.pais?` <span class="chip fpa">${ic('map')} ${esc(c.pais)}</span>`:' <span class="chip fpa no">Sem país</span>';
+const fEstC=c=>+c.estagio?`<span class="chip stk" style="--c:${pc(+c.estagio)}">${esc(F_EST[+c.estagio-1]||'')}</span>`:'<span class="mut sml">Sem estágio</span>';
+{const _p=window.phChipS;window.phChipS=c=>c&&isF(c.id)?(chById(c.id)?'':fEstC(c)):_p(c)}
+/* campos da ficha: os mesmos que ele configurou, menos os de parceria */
+const FXK=new Set(['fase','tipos','via','viaIgrejaId']);
+function fsOf(c,tab){const ch=isCh(c),fs=(ch||/^fi_/.test(c.id)?S.fieldsIgr:S.fields)[tab]||[];if(!isF(c.id))return fs;
+ const L=fs.filter(f=>!FXK.has(f.k)&&f.k!=='pais'),ps={k:'pais',label:'País',type:'text',vis:true};
+ if(tab!=='basico')return L;if(/^fi_/.test(c.id)){L.splice(1,0,ps);return L}
+ const i=L.findIndex(f=>f.k==='nome')+1;L.splice(i,0,{k:'apelido',label:'Apelido (aparece no lugar do nome)',type:'text',vis:true},{k:'papel',label:'Função',type:'select',opts:F_PAP,vis:true},ps);return L}
+const fDefs=(id,tabs)=>tabs.flatMap(t=>[{type:'section',label:{basico:'Dados básicos',endereco:'Endereço',familia:'Família'}[t]}].concat(fsOf({id},t).filter(f=>f.vis!==false)));
+const fChDefs=()=>fDefs('fi_',['basico','endereco']);
+/* país é obrigatório no Campo */
+function paisReq(){const f=$('#frm'),p=f&&f.elements['f_pais'];if(!p)return;p.required=true;const l=p.closest('.fld').querySelector('label');if(l)l.append(' *');if(p.tagName!=='INPUT')return;
+ p.autocomplete='off';p.setAttribute('list','dlPais');const L=[...new Map(allC().concat(S.campo||[]).filter(c=>isF(c.id)&&c.pais).map(c=>c.pais).concat(F_PAIS).map(x=>[nrmG(x),x])).values()];p.insertAdjacentHTML('afterend',`<datalist id="dlPais">${L.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`)}
+function fldForm(c,preset,onSaved){
+ const full=!!c||U.fullNew;U.fullNew=false;const B=fsOf({id:'fp_'},'basico'),pick=ks=>ks.map(k=>B.find(f=>f.k===k)).filter(Boolean).map(f=>Object.assign({},f));
+ const defs=full?fDefs('fp_',['basico','endereco','familia']):pick(['nome','apelido','papel','pais','igrejaId','tels']).concat([{k:'conjuge',label:'Cônjuge (opcional)',type:'text'}]);if(!full)U.simpDefs=defs;
+ openForm({title:c?'Editar contato do campo':'Novo contato do campo',defs,extra:(full?'<div id="depBox"></div>':'')+photoExtra(!!c)+(full?'':`<div class="row" style="margin-top:12px">${btn('fullNewOpen','Formulário completo','','ghost sm')}</div>`),
+  vals:c?fv15(c):Object.assign({papel:'pessoa',userStatus:(S.userStatuses||[])[0]},preset),save:(v,frm)=>contactSave(c,v,frm,onSaved),del:c?delContact(c.id):null});
+ const f=$('#frm');f.dataset.cid=c?c.id:'';if(!c)f.dataset.sug=U.leadCtx?'lider':'contato';if(full)depBox(f,c?c.id:'');paisReq();
+ if(!c&&f.elements.f_nome){f.elements.f_nome.required=true;f.elements.f_nome.focus()}}
+const fOpts=()=>pplAZ(S.campo||[]).map(c=>({v:c.id,l:'Campo: '+nmS(c)})).concat((S.campoIg||[]).slice().sort(byNm).map(c=>({v:c.id,l:'Campo: Igreja: '+c.name})));
+
+/* --- telas do Campo --- */
+const FF=()=>U.ff||(U.ff={pais:'',papel:'',est:'',wk:'',grp:''});
+function vCampo(){
+ if(!Array.isArray(S.campo))S.campo=[];if(!Array.isArray(S.campoIg))S.campoIg=[];if(U.fs!=='igrejas')U.fs='pessoas';const ig=U.fs==='igrejas';
+ const hd=`<div class="fhead"><div class="grow"><b>${ic('map')} Campo</b><span class="sml">Contatos do campo missionário. Ficam separados dos parceiros.</span></div><div class="seg"><button class="${ig?'':'on'}" data-a="fSeg" data-s="pessoas">Pessoas (${S.campo.length})</button><button class="${ig?'on':''}" data-a="fSeg" data-s="igrejas">Igrejas (${S.campoIg.length})</button></div></div>`;
+ return `<div class="fworld">${hd}${ig?fIgrejas():fPessoas()}</div>`}
+/* lista separada por país: o país é a informação principal */
+function fByPais(L,row,q){if(q)return L.map(row).join('');const m=new Map();L.forEach(c=>{const k=nrmG(c.pais)||'~';if(!m.has(k))m.set(k,{n:c.pais||'Sem país',L:[]});m.get(k).L.push(c)});
+ return [...m].sort((a,b)=>a[0].localeCompare(b[0],'pt')).map(([,g])=>`<div class="fph">${ic('map')} ${esc(g.n)} <span>${g.L.length}</span></div>${g.L.map(row).join('')}`).join('')}
+function fPessoas(){
+ const f=FF(),q=U.q.trim(),sc=new Map(),uq=(L,lab)=>[...new Map(L.filter(Boolean).map(x=>[nrmG(x),x])).values()].sort((a,b)=>a.localeCompare(b,'pt'));
+ const G=S.groupsCustom.filter(g=>g.fld);
+ let L=S.campo.filter(c=>{if(f.pais&&nrmG(c.pais)!==nrmG(f.pais))return false;if(f.papel&&(c.papel||'pessoa')!==f.papel)return false;if(f.est&&String(+c.estagio||0)!==f.est)return false;
+  if(f.wk){const [k,v]=f.wk.split(':');if((c.walk||{})[k]!==v)return false}if(f.grp&&!(c.groups||[]).includes(f.grp))return false;
+  if(!q)return true;const v=fzScore(q,[c.apelido,c.nome,c.conjuge,(chById(c.igrejaId)||{}).name,c.cidade,c.pais].filter(Boolean).join(' '));sc.set(c.id,v);return v>0});
+ L.sort((a,b)=>(q?sc.get(b.id)-sc.get(a.id):0)||nmKey(nmS(a)).localeCompare(nmKey(nmS(b)),'pt'));
+ const sel=U.cid&&S.campo.find(c=>c.id===U.cid),se=(k,l,os)=>os.length?`<select data-c="fF" data-k="${k}" aria-label="${l}"><option value="">${l}</option>${os.map(o=>`<option value="${esc(o[0])}"${f[k]===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:'';
+ const wk=[...new Map([...F_WK({}),...F_WK({papel:'pastor'})]).entries()].flatMap(([k,l])=>F_WS.map(s=>[k+':'+s[0],l+': '+s[1].toLowerCase()])),on=Object.values(f).some(Boolean);
+ const row=c=>`<div class="li clk ${U.cid===c.id?'sel':''}" data-a="selP" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(nmS(c))}</b><span class="mut sml">${esc([c.pais,c.cidade,(chById(c.igrejaId)||{}).name].filter(Boolean).join(' · '))}</span></div><div style="text-align:right">${fEstC(c)}${isPs(c)?'<div class="sml mut">Pastor</div>':''}</div></div>`;
+ return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="lph"><div class="row" style="margin-bottom:8px"><div style="flex:1"><input id="q" placeholder="Buscar nome, país, cidade ou igreja" value="${esc(U.q)}"></div>${btn('newContact',ic('plus')+' Novo')}</div>
+ <div class="ffs">${se('pais','Todos os países',uq(S.campo.map(c=>c.pais)).map(x=>[x,x]))}${se('papel','Pastores e pessoas',F_PAP.map(p=>[p.v,p.v==='pastor'?'Só pastores':'Só pessoas do campo']))}${se('est','Todos os estágios',F_EST.map((x,i)=>[String(i+1),x]).concat([['0','Sem estágio']]))}${se('wk','Caminhada',wk)}${se('grp','Todos os grupos',G.map(g=>[g.id,g.name]))}</div>
+ <div class="sml mut" style="margin:6px 2px 0">${L.length} contato(s) ${on?btn('fFx','Limpar filtros','','ghost sm'):''}</div></div>
+ ${fByPais(L,row,q)||empty(S.campo.length?'Nenhum contato com esses filtros.':'Nenhum contato do campo ainda. Toque em “Novo” para cadastrar o primeiro.')}</div>
+ <div class="detail-pane">${sel?campoDetail(sel):`<div class="card empty">${ic('users')}<br>Escolha um contato na lista ou toque em “Novo”.</div>`}</div></div>`}
+function fIgrejas(){
+ const q=U.q.trim(),sc=new Map(),L=S.campoIg.filter(c=>{if(!q)return true;const v=fzScore(q,[c.name,c.city,c.pais,c.pastor].filter(Boolean).join(' '));sc.set(c.id,v);return v>0}).sort((a,b)=>(q?sc.get(b.id)-sc.get(a.id):0)||byNm(a,b)),sel=U.chid&&S.campoIg.find(c=>c.id===U.chid);
+ const row=c=>`<div class="li clk ${U.chid===c.id?'sel':''}" data-a="openChurch" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.name)}</b><span class="mut sml">${esc([c.pais,c.city].filter(Boolean).join(' · '))}${c.pais||c.city?' · ':''}${S.campo.filter(p=>p.igrejaId===c.id).length} contato(s)</span></div>${ic('chev')}</div>`;
+ return `<div class="md ${sel?'has-sel':''}"><div class="card list-pane"><div class="lph"><div class="row" style="margin-bottom:8px"><div style="flex:1"><input id="q" placeholder="Buscar igreja, país ou cidade" value="${esc(U.q)}"></div>${btn('newChurch',ic('plus')+' Nova')}</div></div>
+ ${fByPais(L,row,q)||empty(S.campoIg.length?'Nenhuma igreja encontrada.':'Nenhuma igreja do campo ainda.')}</div>
+ <div class="detail-pane">${sel?churchDetail(sel):`<div class="card empty">${ic('church')}<br>Escolha uma igreja.</div>`}</div></div>`}
+const FTABS=[['relac','Relacionamento'],['dados','Dados'],['tarefas','Tarefas'],['historico','Histórico'],['oracao','Pedidos de oração'],['familia','Família'],['grupos','Grupos'],['notas','Notas'],['fotos','Fotos']];
+function campoDetail(c){
+ const ch=chById(c.igrejaId),t=FTABS.some(x=>x[0]===U.ftab)?U.ftab:'relac',h1=h=>h.replace('deste parceiro','deste contato').replace('com este parceiro','com este contato').replace('a esse parceiro','a esse contato');
+ const body={relac:()=>tRelac(c),dados:()=>fieldsView('basico',c)+'<div style="margin-top:12px">'+fieldsView('endereco',c)+'</div>',tarefas:()=>h1(tTarefas(c)),historico:()=>h1(tHistorico(c)),oracao:()=>tOracao(c),familia:()=>fieldsView('familia',c),grupos:()=>fGrupos(c),notas:()=>h1(tNotas(c)),fotos:()=>tFotos(c)}[t]();
+ return `<div class="card"><button class="btn ghost sm back" data-a="back" style="margin-bottom:10px">${ic('chev')} Voltar</button>
+ <div class="row" style="gap:14px">${avatar(c,'lg')}<div style="flex:1;min-width:180px"><div class="h2 hk">${headKin(c)}</div><div class="row" style="margin-top:10px">${fPais(c)}${isPs(c)?chip('Pastor','var(--lav)'):''}${+c.estagio?chip(F_EST[+c.estagio-1],pc(+c.estagio)):''}${ch?`<span class="tag" data-a="openChurch" data-id="${ch.id}">${ic('church')} ${esc(ch.name)}</span>`:''}</div></div>
+ <div class="row">${c.telefone?`<a class="ib" href="tel:${esc(c.telefone)}" title="Ligar" aria-label="Ligar">${ic('phone')}</a>`:''}${c.email?`<a class="ib" href="mailto:${esc(c.email)}" title="E-mail" aria-label="E-mail">${ic('mail')}</a>`:''}${btn('editContact',ic('edit')+' Editar','data-id="'+c.id+'"','soft')}</div></div>
+ ${kinBadBox(c)}<div class="tabs" role="tablist">${FTABS.map(x=>`<button class="${t===x[0]?'on':''}" data-a="tab" data-t="${x[0]}">${x[1]}</button>`).join('')}</div>${body}</div>`}
+const fGrupos=c=>`<div class="row" style="justify-content:space-between"><h3>Grupos do campo</h3>${btn('newGroup','+ Novo grupo','','soft sm')}</div>${S.groupsCustom.filter(g=>g.fld).map(g=>`<label class="li"><input type="checkbox" data-c="grp" data-id="${g.id}" ${(c.groups||[]).includes(g.id)?'checked':''}><div class="grow"><b>${esc(g.name)}</b></div>${ibtn('editGroup','edit','data-id="'+g.id+'"','Editar grupo')}</label>`).join('')||empty('Nenhum grupo do campo ainda.')}`;
+function tRelac(c){
+ const e=+c.estagio||0,n=fEnc(c),nr=n-(+c.encAnt||0),s=fSug(c),wk=c.walk||{},nx=F_NEED.find(k=>k>n);
+ return `<h3 style="margin-bottom:6px">Estágio do relacionamento</h3><div class="steps">${F_EST.map((x,i)=>`<button class="step ${e===i+1?'on':''}" style="--c:${pc(i+1)}" data-a="fEst" data-i="${i+1}">${esc(x)}</button>`).join('')}</div>
+ ${s?`<div class="note" style="margin-top:10px">Já são <b>${plN(n,'encontro','encontros')}</b>. Sugestão: passar para <b>${esc(F_EST[s-1])}</b>.<div class="row" style="margin-top:8px">${btn('fEst','Sim, passar','data-i="'+s+'"','sm')}${btn('fNo','Agora não','data-i="'+s+'"','ghost sm')}</div></div>`:''}
+ <div class="fenc"><div><b>${n}</b><span class="mut sml">${n===1?'encontro':'encontros'}${nx&&nx>1&&!s?' · o próximo estágio é sugerido com '+nx:''}</span></div><label class="sml">Encontros antes do Elo <input type="number" min="0" step="1" inputmode="numeric" data-c="fAnt" value="${esc(c.encAnt||'')}" placeholder="0"></label>${btn('newHist',ic('plus')+' Registrar encontro','data-cid="'+c.id+'"','soft sm')}</div>
+ <div class="sml mut">Contam os encontros presenciais e as reuniões do Histórico (${nr} no Elo). O app sugere, você decide. “Relacionamento profundo” só muda por você.</div>
+ <h3 style="margin:18px 0 6px">${isPs(c)?'Acompanhamento do pastor':'Caminhada espiritual'}</h3><div class="sml mut" style="margin-bottom:4px">Marque quantos quiser. Tocar de novo desmarca.</div>
+ ${F_WK(c).map(w=>`<div class="fwk"><b>${esc(w[1])}</b><span class="row">${F_WS.map(x=>`<button type="button" class="chip chipb ${wk[w[0]]===x[0]?'on':''}" style="--c:${x[0]==='ja'?'var(--mint)':'var(--sun)'}" aria-pressed="${wk[w[0]]===x[0]}" data-a="fWk" data-k="${w[0]}" data-v="${x[0]}">${wk[w[0]]===x[0]?ic('check')+' ':''}${x[1]}</button>`).join('')}</span></div>`).join('')}
+ ${freqCard(c).replace(/deste parceiro/g,'deste contato').replace(/com este parceiro/g,'com este contato')}`}
+Object.assign(A,{
+ fSeg(d){U.fs=d.s;U.cid=null;U.chid=null;U.q='';render()},fFx(){U.ff=null;render()},
+ fEst(d){const c=cById(U.cid),i=+d.i;if(!c||!isF(c.id))return;c.estagio=+c.estagio===i&&!d.keep?0:i;if(!c.estagio)c.estNo=i;commit()},
+ fNo(d){const c=cById(U.cid);if(c){c.estNo=+d.i;commit()}},
+ fWk(d){const c=cById(U.cid);if(!c||!isF(c.id))return;const w=Object.assign({},c.walk);if(w[d.k]===d.v)delete w[d.k];else w[d.k]=d.v;c.walk=w;commit()}});
+C.fF=el=>{FF()[el.dataset.k]=el.value;render()};
+C.fAnt=el=>{const c=cById(U.cid);if(!c)return;c.encAnt=Math.max(0,Math.floor(+el.value||0))||'';commit()};
+/* abrir uma ficha leva sempre para a área certa */
+{const _s=A.selP;A.selP=function(d){if(!isF(d.id)){return _s.apply(this,arguments)}closeM();U.view='contatos';U.sub.contatos='campo';U.fs='pessoas';if(U.cid!==d.id)U.ftab='relac';U.cid=d.id;U.chid=null;render();scrollTo(0,0)};
+ const _o=A.openChurch;A.openChurch=function(d){if(!isF(d.id))return _o.apply(this,arguments);closeM();U.view='contatos';U.sub.contatos='campo';U.fs='igrejas';if(U.chid!==d.id)U.ctab='resumo';U.chid=d.id;U.cid=null;render();scrollTo(0,0)};
+ const _t=A.tab;A.tab=function(d){if(isF(U.cid)){U.ftab=d.t;render();return}return _t.apply(this,arguments)};
+ const _p=A.plus;A.plus=function(){_p.apply(this,arguments);if(!inFd())return;const m=$('#modal .plus');if(!m)return;m.querySelectorAll('[data-a]').forEach(b=>{if(['newGift','newReq','newCamp','mtgUp'].includes(b.dataset.a))b.remove();const x={newContact:'Novo contato do campo',newChurch:'Igreja do campo'}[b.dataset.a];if(x)b.innerHTML=b.innerHTML.replace(/[^>]*$/,x)})};
+ const _a=window.scAll;window.scAll=function(){return _a().concat([{id:'pg:contatos:grupos',l:'Contatos › Grupos',i:'users',g:'Páginas',a:'scGo',at:'data-v="contatos" data-s="grupos"'}])}}
+
+/* --- Agenda: todo mundo junto, com filtro --- */
+const agW=()=>devGet('agw','todos'),agOk=id=>{const w=agW();return w==='todos'||(w==='campo')===isF(id)},evOk=e=>agOk(e.contactId||e.churchId);
+/* troca as listas só enquanto a tela é montada; o que for criado nesse meio tempo é preservado */
+function cutRun(ok,f){const K=[['tasks',t=>ok(t.contactId)],['events',e=>ok(e.contactId||e.churchId)],['history',h=>ok(h.contactId)]],Q=K.map(([k,t])=>{const all=S[k]||[],cut=all.filter(t);S[k]=cut;return{k,all,cut,was:cut.slice()}}),p=FQALL;if(!FQALL)FQALL=Q[0].all;
+ try{return f()}finally{FQALL=p;Q.forEach(q=>{const now=S[q.k],ws=new Set(q.was),nw=now.filter(x=>!ws.has(x));let a=q.all;if(now.length-nw.length<q.was.length){const ns=new Set(now);a=a.filter(x=>!ws.has(x)||ns.has(x))}S[q.k]=nw.length?a.concat(nw):a})}}
+{const _v=window.vAgenda;window.vAgenda=function(){if(!S.campo||!(S.campo.length+S.campoIg.length))return _v();
+ const cal=U.sub.agenda==='calendario',h=agW()==='todos'||cal?_v():cutRun(agOk,_v),i=h.indexOf('</div>')+6;
+ return h.slice(0,i)+`<div class="row fag" role="group" aria-label="Mostrar">${[['todos','Todos'],['parceiros','Parceiros'],['campo','Campo']].map(x=>`<button type="button" class="chip chipb${agW()===x[0]?' on':''}" style="--c:${x[0]==='campo'?'var(--sun)':'var(--sky)'}" aria-pressed="${agW()===x[0]}" data-a="agw" data-w="${x[0]}">${x[1]}</button>`).join('')}</div>`+h.slice(i)}}
+A.agw=d=>{devSet('agw',d.w);render()};
+{const on=()=>U.view==='agenda'&&S.campo&&S.campo.length+S.campoIg.length>0;
+ const _c=window.calItems;window.calItems=function(){const L=_c.apply(this,arguments);return on()?L.filter(x=>evOk(x.o)):L};
+ ['overdueList','untimedList'].forEach(k=>{const _f=window[k];window[k]=function(){const L=_f.apply(this,arguments);return on()?L.filter(evOk):L}})}
+/* Painel e relatórios são só dos parceiros */
+{const _p=window.vPainel;window.vPainel=function(){return S.campo&&S.campo.length+S.campoIg.length?cutRun(id=>!isF(id),()=>_p.apply(this,arguments)):_p.apply(this,arguments)}}
+
+/* ---------- 17.5 · fotos: ampliar, centralizar o rosto e pôr em qualquer linha ---------- */
+/* a foto nova vai para a frente e as originais guardadas continuam na posição certa */
+function fotoPut(p,u){if(!p||!u)return;(p.fotos=p.fotos||[]).unshift(u);if(p.fotoOr)p.fotoOr.unshift(null)}
+A.zoomPh=function(d){const c=cById(d.id);if(!c||!c.fotos||!c.fotos[0])return;const o=document.createElement('div');o.className='zoomov zoomf';
+ o.innerHTML=`<img src="${(c.fotoOr||[])[0]||c.fotos[0]}" alt="Foto ampliada"><div class="zbar"><button type="button" class="btn" data-z="adj">${ic('users')} Centralizar rosto</button><button type="button" class="btn ghost" data-z="x">${ic('x')} Fechar</button></div>`;
+ o.onclick=e=>{const b=e.target.closest('[data-z]');if(e.target.tagName==='IMG')return;e.stopPropagation();o.remove();if(b&&b.dataset.z==='adj')fotoAdjOpen(c.id,0)};document.body.appendChild(o)};
+const phB=(n,src,t='Foto')=>`<label class="btn soft sm fxph" title="${esc(t)}" aria-label="${esc(t)}"><span class="fxi">${src?`<img src="${src}" alt="">`:ic('camera')}</span><input type="file" accept="image/*" hidden name="phf"><input type="hidden" name="${n}" value=""></label>`;
+document.addEventListener('change',e=>{const el=e.target;if(el.name!=='phf'||!el.files||!el.files[0])return;const l=el.closest('.fxph');shrink(el.files[0],u=>{l.querySelector('input[type=hidden]').value=u;l.querySelector('.fxi').innerHTML=`<img src="${u}" alt="">`});el.value=''});
+const ph0=p=>p&&p.fotos&&p.fotos[0]||'';
+
+/* ---------- 17.5 · Editar família: procurar quem já existe, em todos os campos de nome ---------- */
+const FS_N=['fx_n','gx_n','fx_sp','f_conjuge'];
+const fsPid=i=>i.name==='fx_n'?i.closest('.fxr').querySelector('[name=fx_pid]').value:i.name==='gx_n'?i.closest('.fxgr').querySelector('[name=gx_pid]').value:i.dataset.pid||'';
+const fsMe=f=>{const c=f.dataset.cid&&cById(f.dataset.cid);if(c)return c;const g=f.elements['f_igrejaId'];return{id:f.dataset.cid||'',nome:(f.elements['f_nome']||{}).value||'',igrejaId:g?g.value:'',fam:[]}};
+/* cadastro que a regra do cônjuge acha sozinha para um nome */
+function spFind(tg,name){const L=W.contacts.filter(x=>x.id!==tg.id&&nrmG(x.nome)===nrmG(name)&&(!x.conjugeId||x.conjugeId===tg.id||!cById(x.conjugeId)));return L.find(x=>x.conjugeId===tg.id)||L.find(x=>tg.igrejaId&&x.igrejaId===tg.igrejaId)||(L.length===1&&(nmKey(name).split(/\s+/).length>1||!tg.igrejaId||!L[0].igrejaId)?L[0]:null)}
+/* de quem é a linha: o dono da ficha, ou o filho quando o campo é de neto ou de cônjuge do filho */
+function fsOwn(i,f){const me=fsMe(f);if(i.name==='fx_n'||i.name==='f_conjuge')return me;const r=i.closest('.fxr'),p=pById(r.querySelector('[name=fx_pid]').value);return p||{id:'',nome:r.querySelector('[name=fx_n]').value,igrejaId:me.igrejaId,fam:[]}}
+function fsWho(i,f){const v=i.value.trim(),pid=fsPid(i),p=pid&&pById(pid),o=fsOwn(i,f),spf=i.name==='fx_sp'||i.name==='f_conjuge';if(!v)return{v};
+ if(p&&nrmG(p.nome)===nrmG(v))return{v,p,ok:1};const cur=spf&&o.id&&spOf(o);if(cur&&nrmG(cur.nome)===nrmG(v))return{v,p:cur,ok:1};
+ if(i.dataset.nw==='1')return{v,nw:1};const A0=W.contacts.filter(x=>x.id!==o.id&&nrmG(x.nome)===nrmG(v)),a=spf?spFind(o,v):famFind(o,v);
+ if(p&&!A0.length)return{v,p,ren:1};if(a)return{v,p:a,au:1};return A0.length?{v,amb:A0}:{v,nw:1}}
+const fsCh=p=>(chById(p.igrejaId)||{}).name||'',fsSp=p=>{const s=spOf(p),n=s?s.nome:p.conjuge;return n?'casado(a) com '+n:''};
+function fsMark(i){const f=i.closest('#frm');if(!f)return;const r=i.name==='f_conjuge'||i.name==='fx_sp'?i.parentElement:i.name==='gx_n'?i.closest('.fxgr'):i.closest('.fxr').querySelector('.fxm');let b=i.name==='fx_n'?r.nextElementSibling:r.querySelector(':scope>.fst');
+ if(!b||!b.classList.contains('fst')){b=document.createElement('div');b.className='fst';i.name==='fx_n'?r.after(b):r.append(b)}
+ const w=fsWho(i,f),n=p=>esc(p.nome)+(fsCh(p)?' · '+esc(fsCh(p)):'');b.classList.toggle('new',!!w.nw&&!!w.v);b.classList.toggle('amb',!!w.amb);
+ b.innerHTML=!w.v?'':w.ok?`${ic('check')} Cadastro: ${n(w.p)}`:w.ren?`O cadastro “${esc(w.p.nome)}” passa a se chamar “${esc(w.v)}”.`:w.au?`${ic('check')} Já existe: será ligado a ${n(w.p)}.${i.name==='fx_n'||i.name==='gx_n'?' <button type="button" class="lnk" data-a="fsNew">É outra pessoa</button>':''}`:w.amb?`Já existe ${w.amb.length===1?'um cadastro':'mais de um cadastro'} com este nome. Escolha na lista ou responda ao salvar.`:'Novo contato: o cadastro será criado ao salvar.'}
+A.fsNew=(d,e)=>{const b=e.target.closest('.fst'),i=(b.closest('.fxgr')||b.closest('.fxr')).querySelector(b.closest('.fxgr')?'[name=gx_n]':'[name=fx_n]');i.dataset.nw='1';fsMark(i)};
+let FSO=null;
+function fsBox(){let b=$('#fsl');if(!b){b=document.createElement('div');b.id='fsl';b.setAttribute('role','listbox');document.body.appendChild(b);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('[data-id]');if(x&&FSO)fsPick(FSO.i,pById(x.dataset.id))})}return b}
+const fsClose=()=>{const b=$('#fsl');if(b){b.classList.remove('on');b.innerHTML=''}FSO=null};
+function fsPos(){if(!FSO)return;if(!FSO.i.isConnected){fsClose();return}const b=$('#fsl'),r=FSO.i.getBoundingClientRect(),v=window.visualViewport,h=v?v.offsetTop+v.height:innerHeight,dn=h-r.bottom-8,up=r.top-8,U0=dn<150&&up>dn,w=Math.min(Math.max(r.width,280),innerWidth-16);b.style.width=w+'px';b.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';b.style.maxHeight=Math.max(110,Math.min(300,U0?up:dn))+'px';if(U0){b.style.top='auto';b.style.bottom=(innerHeight-r.top+4)+'px'}else{b.style.bottom='auto';b.style.top=(r.bottom+4)+'px'}}
+/* começo do nome primeiro; entre iguais, família e mesma igreja primeiro */
+function fsHits(i,f){const q=i.value.trim();if(!q)return[];const o=fsOwn(i,f),me=fsMe(f),s=spOf(me),fam=new Set([me,s,o].flatMap(x=>((x&&x.fam)||[]).map(m=>m.pid)).filter(Boolean)),bo=c=>(fam.has(c.id)?0:me.igrejaId&&c.igrejaId===me.igrejaId?1:2);
+ const L=W.contacts.filter(c=>c.id!==me.id&&c.id!==o.id).map(c=>({c,k:pkItem(c.id,c.nome)}));let R=L.map(x=>[x,pkRank(q,x.k)]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]||bo(a[0].c)-bo(b[0].c)||nmKey(a[0].c.nome).localeCompare(nmKey(b[0].c.nome),'pt')).map(x=>x[0]);if(!R.length)R=pkFind(q,L);return R.slice(0,12).map(x=>x.c)}
+function fsOpen(i){const f=i.closest('#frm');if(!f)return;const R=fsHits(i,f);if(!R.length){fsClose();return}const b=fsBox();FSO={i,R,n:-1};
+ b.innerHTML=`<div class="pkn">Já cadastrados: toque para ligar</div>${R.map((c,n)=>`<div class="pko" role="option" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}</b><small>${esc([fsCh(c),fsSp(c)].filter(Boolean).join(' · ')||'Sem igreja')}</small></div></div>`).join('')}`;b.classList.add('on');b.scrollTop=0;fsPos()}
+function fsPick(i,p){fsClose();if(!p||!i.isConnected)return;const f=i.closest('#frm');i.value=p.nome;delete i.dataset.nw;const img=(l,x)=>{if(l&&ph0(x)&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=`<img src="${ph0(x)}" alt="">`};
+ if(i.name==='fx_n'){const r=i.closest('.fxr'),g=n=>r.querySelector('[name='+n+']');if(g('fx_pid').value!==p.id){/* a linha passa a ser de outra pessoa: nada da anterior fica */if(g('fx_pid').value){g('fx_a').value='';g('fx_e').value='';g('fx_sp').value='';g('fx_sp').dataset.pid='';g('fx_c').value='';r.querySelector('.fxs').style.display='none';r.querySelectorAll('.fxph').forEach(l=>{l.querySelector('input[type=hidden]').value='';l.querySelector('.fxi').innerHTML=ic('camera')})}
+   g('fx_id').value=uid();g('fx_pid').value=p.id;const x=r.querySelector('.fxg');if(x){x.querySelectorAll('.fxgr[data-ex]').forEach(y=>y.remove());const K=kidsOf(p);x.querySelector('.fxgb').insertAdjacentHTML('beforebegin',K.map(fxgRow).join(''));if(K.length)x.classList.remove('vz')}}if(p.aniv)g('fx_a').value=p.aniv;img(r.querySelector('.fxm>.fxph'),p);const s=spOf(p),sn=s?s.nome:p.conjuge||'';if(sn&&!g('fx_sp').value){g('fx_e').value='Casado(a)';r.querySelector('.fxs').style.display='flex';g('fx_sp').value=sn;if(s){g('fx_sp').dataset.pid=s.id;img(r.querySelector('.fxs .fxph'),s)}if(p.anivCasamento)g('fx_c').value=p.anivCasamento;fsMark(g('fx_sp'))}fxgT(r)}
+ else if(i.name==='gx_n'){const r=i.closest('.fxgr');r.querySelector('[name=gx_pid]').value=p.id;if(p.aniv)r.querySelector('[name=gx_a]').value=p.aniv;img(r.querySelector('.fxph'),p)}
+ else{i.dataset.pid=p.id;img(i.parentElement.parentElement.querySelector('.fxph'),p)}
+ f.querySelectorAll('input[type=date]').forEach(ageRefresh);fsMark(i)}
+document.addEventListener('input',e=>{const i=e.target;if(!i.name||!FS_N.includes(i.name)||!i.closest('#frm'))return;delete i.dataset.nw;if(i.name==='gx_n'&&!i.closest('.fxgr').dataset.ex){const h=i.closest('.fxgr').querySelector('[name=gx_pid]');h.value=''}if(i.dataset.pid&&i.dataset.pid!==''&&nrmG((pById(i.dataset.pid)||{}).nome)!==nrmG(i.value))i.dataset.pid='';fsOpen(i);fsMark(i);if(i.name==='fx_n')fxgT(i.closest('.fxr'))});
+document.addEventListener('focusin',e=>{const i=e.target;if(FSO&&FSO.i!==i)fsClose();if(i.name&&FS_N.includes(i.name)&&i.closest('#frm')&&i.value.trim()&&!fsPid(i)&&!fsWho(i,i.closest('#frm')).ok)fsOpen(i)});
+document.addEventListener('focusout',e=>{const i=e.target;if(FSO&&FSO.i===i)setTimeout(()=>{if(FSO&&FSO.i===i&&document.activeElement!==i)fsClose()},150)});
+document.addEventListener('keydown',e=>{if(!FSO||e.target!==FSO.i)return;const L=[...$('#fsl').querySelectorAll('.pko')];if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();FSO.n=(FSO.n+(e.key==='ArrowDown'?1:-1)+L.length)%L.length;if(FSO.n<0)FSO.n=0;L.forEach((x,k)=>x.classList.toggle('on',k===FSO.n));L[FSO.n].scrollIntoView({block:'nearest'})}else if(e.key==='Enter'&&FSO.n>=0){e.preventDefault();fsPick(FSO.i,FSO.R[FSO.n])}else if(e.key==='Escape'){e.stopPropagation();fsClose()}},true);
+addEventListener('resize',fsPos);if(window.visualViewport)visualViewport.addEventListener('resize',fsPos);document.addEventListener('scroll',e=>{if(FSO&&e.target.id!=='fsl')fsPos()},true);
+/* escolha e foto do cônjuge principal, lidas na hora de salvar */
+let SPK='',SPF='';
+document.addEventListener('submit',e=>{const f=e.target;if(!f||f.id!=='frm')return;SPK='';SPF='';fsClose();
+ const stop=(t,m,o)=>{e.preventDefault();e.stopImmediatePropagation();dlgOpts(t,m,o)},I=[...f.querySelectorAll(FS_N.map(n=>'[name='+n+']').join(','))].filter(i=>i.value.trim()&&!(i.name==='fx_sp'&&i.closest('.fxr').querySelector('[name=fx_e]').value!=='Casado(a)'));if(!I.length)return;
+ /* a mesma pessoa não pode ser filho e outro parente */
+ const T=I.filter(i=>i.name==='fx_n').map(i=>({i,k:i.closest('.fxr').dataset.k,p:(w=>w.p&&!w.ren?w.p.id:'')(fsWho(i,f)),n:nrmG(i.value)}));
+ const d=T.find((x,n)=>T.some((y,m)=>m<n&&(x.p&&y.p?x.p===y.p:!x.p&&!y.p&&x.n===y.n&&!x.i.dataset.nw)));
+ if(d){const o=T.find(y=>y!==d&&(d.p&&y.p?d.p===y.p:d.n===y.n)),dif=o.k!==d.k,nm=d.i.value.trim(),rm=k=>{const x=[o,d].find(z=>z.k===k);x.i.closest('.fxr').remove();f.requestSubmit()};
+  if(dif){const rl=[o,d].find(z=>z.k==='p').i.closest('.fxr').querySelector('[name=fx_r]').value||'parente';stop('Filho(a) ou '+rl+'?','“'+nm+'” está em Filhos e também em Outros parentes ('+rl+'). Qual é o certo?',[['É filho(a)',()=>rm('p'),'soft'],['É '+rl,()=>rm('f'),'']])}
+  else stop('Nome repetido','“'+nm+'” aparece duas vezes na lista. Tire uma das linhas.',[['Tirar a repetida',()=>{d.i.closest('.fxr').remove();f.requestSubmit()},'']]);return}
+ const q=I.find(i=>fsWho(i,f).amb);if(q){const w=fsWho(q,f),L=w.amb.slice(0,3);stop('É a mesma pessoa?','Já existe “'+w.v+'” no Elo. '+L.map(p=>[fsCh(p)||'sem igreja',fsSp(p)].filter(Boolean).join(', ')).join('; ')+'.',L.map((p,k)=>['É este'+(L.length>1?' ('+(fsCh(p)||'sem igreja')+')':''),()=>{fsPick(q,p);f.requestSubmit()},k?'soft':'']).concat([['É outra pessoa',()=>{q.dataset.nw='1';f.requestSubmit()},'ghost']]));return}
+ const c=f.elements['f_conjuge'],h=f.elements['f_conjF'];if(c&&c.dataset.pid)SPK=c.dataset.pid;if(h&&h.value)SPF=h.value},true);
+/* linhas da família */
+const fxgT=r=>{const n=r.querySelector('[name=fx_n]').value.trim(),a=r.querySelector('.fxgt'),h=r.querySelector('.fxgh');if(a)a.textContent='+ Neto(a), filho(a) de '+(n||'…');if(h)h.textContent='Filhos de '+(n||'…')};
+function fxgRow(k){return k?`<div class="fxgr" data-ex="1">${phB('gx_foto',ph0(k),'Foto de '+k.nome)}<b class="fxgn">${esc(k.nome)}</b><input type="hidden" name="gx_ex" value="${esc(k.id)}">${fxDate('gx_a',k.aniv,'Data de nascimento')}</div>`
+ :`<div class="fxgr">${phB('gx_foto','')}<input type="text" name="gx_n" placeholder="Nome do neto(a)" autocomplete="off"><input type="hidden" name="gx_pid" value="">${fxDate('gx_a','','Data de nascimento')}<button type="button" class="ib sm" data-a="fxgDel" aria-label="Remover">${ic('x')}</button></div>`}
+function fxRow(m,kind){
+ m=m||{};const p=m.pid&&pById(m.pid),s=p&&spOf(p),sn=s?s.nome:m.sp||'',ec=m.ec||(s?'Casado(a)':''),nm=nmOf(m),gk=p&&kind==='f'?kidsOf(p):[];
+ const rels=(S.relacoes||REL_PAD).filter(r=>!['Filho(a)','Marido','Esposa','Cônjuge'].includes(r)),rr=m.rel&&!rels.includes(m.rel)&&m.rel!=='Filho(a)'?rels.concat([m.rel]):rels;
+ return `<div class="fxr ${kind==='p'?'fp':'ff'}" data-k="${kind}"><div class="fxm">${phB('fx_foto',ph0(p))}<input type="text" name="fx_n" autocomplete="off" placeholder="${kind==='f'?'Nome do filho(a)':'Nome'}" value="${esc(nm)}">${kind==='p'?`<select name="fx_r" aria-label="Parentesco"><option value="">Parentesco</option>${rr.map(o=>`<option value="${esc(o)}"${o===m.rel?' selected':''}>${esc(o)}</option>`).join('')}</select>`:''}${fxDate('fx_a',(p&&p.aniv)||m.aniv,'Data de nascimento')}<select name="fx_e" aria-label="Estado civil"><option value="">Estado civil</option>${EC.map(o=>`<option${o===ec?' selected':''}>${esc(o)}</option>`).join('')}</select><button type="button" class="ib sm fxx" data-a="fxDel" aria-label="Remover ${esc(nm)}">${ic('x')}</button></div>
+ <div class="fxs" style="${ec==='Casado(a)'?'display:flex':''}">${phB('fx_spf',ph0(s),'Foto do cônjuge')}<div class="fxl"><small>Nome do cônjuge</small><input type="text" name="fx_sp" autocomplete="off" value="${esc(sn)}"></div><div class="fxl"><small>Data do casamento</small><span class="fxd"><input type="date" name="fx_c" aria-label="Data do casamento" value="${esc((p&&p.anivCasamento)||m.cas||'')}"></span></div></div>
+ ${kind==='f'?`<div class="fxg${gk.length?'':' vz'}"><div class="fxgh">Filhos de ${esc(nm||'…')}</div>${gk.map(fxgRow).join('')}<div class="fxgb"></div><button type="button" class="lnk fxgt" data-a="fxgAdd">+ Neto(a), filho(a) de ${esc(nm||'…')}</button></div>`:''}
+ <input type="hidden" name="fx_id" value="${esc(m.id||'')}"><input type="hidden" name="fx_pid" value="${esc(m.pid||'')}"></div>`}
+A.fxgAdd=(d,e)=>{const g=e.target.closest('.fxg'),b=g.querySelector('.fxgb');g.classList.remove('vz');b.insertAdjacentHTML('beforeend',fxgRow());b.lastElementChild.querySelector('[name=gx_n]').focus()};
+FT.filhos=(d,val)=>fxBox(d,val,'f').replace('class="btn soft sm" data-a="fxAdd"','class="btn fxadd" data-a="fxAdd"');
+{const _c=FT.conj;FT.conj=(d,val)=>{const f=_c(d,val);return f.replace(/(<input type="text" name="f_conjuge")/,'$1 autocomplete="off"')}}
+{const _h=window.formHook;window.formHook=function(){const r=_h.apply(this,arguments),f=$('#frm'),c=f&&f.elements['f_conjuge'];if(c&&!f.elements['f_conjF'])c.closest('.fld').insertAdjacentHTML('beforeend',`<div class="row fcj">${phB('f_conjF','','Foto do cônjuge')}<span class="sml mut">Foto do cônjuge</span></div>`);
+ /* a ficha só é conhecida depois que o formulário abre */
+ setTimeout(()=>{const g=$('#frm'),x=g&&g.dataset.cid&&cById(g.dataset.cid),s=x&&spOf(x),l=g&&g.querySelector('.fcj .fxph');if(l&&ph0(s)&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=`<img src="${ph0(s)}" alt="">`},0);return r}}
+function readFx(frm,kind){return [...frm.querySelectorAll('.fxr[data-k="'+kind+'"]')].map(r=>{const e=n=>r.querySelector('[name='+n+']'),g=n=>{const x=e(n);return x?x.value:''},nw=e('fx_n').dataset.nw==='1';
+ /* nome trocado por outro que já existe: liga ao outro, em vez de mudar o nome do primeiro */
+ let id=g('fx_id')||uid(),pid=g('fx_pid'),out=0;const p=pid&&pById(pid),nm=g('fx_n').trim();if(p&&nrmG(p.nome)!==nrmG(nm)&&(nw||famFind(fsMe(frm),nm))){pid='';id=uid();out=1}
+ /* o que era da pessoa anterior não passa para a nova */
+ const ps=out&&spOf(p),kS=out&&ps&&nrmG(ps.nome)===nrmG(g('fx_sp')),ec=kS?'':g('fx_e'),wed=ec==='Casado(a)',an=out&&g('fx_a')===(p.aniv||'')?'':g('fx_a');
+ return{id,pid,nome:nm,rel:kind==='f'?'Filho(a)':(g('fx_r')||'Outro'),aniv:an,ec,sp:wed?g('fx_sp').trim():'',cas:wed?g('fx_c'):'',foto:g('fx_foto'),nw,spp:wed?e('fx_sp').dataset.pid||'':'',spf:wed?g('fx_spf'):'',
+  g:[...r.querySelectorAll('.fxgr')].map(x=>{const v=n=>{const y=x.querySelector('[name='+n+']');return y?y.value.trim():''},ni=x.querySelector('[name=gx_n]');return{ex:v('gx_ex'),pid:v('gx_pid'),nome:v('gx_n'),aniv:v('gx_a'),foto:v('gx_foto'),nw:!!ni&&ni.dataset.nw==='1'}}).filter(x=>x.nome||x.ex)}}).filter(m=>m.nome)}
+
+/* ---------- 17.5 · parentesco: mudar de um lado corrige o outro ---------- */
+function spouseSync(tg){
+ const pk=SPK,pf=SPF;SPK='';SPF='';return wIn(tg.id,()=>{const name=String(tg.conjuge||'').trim();let sp=spOf(tg);const pp=pk&&pById(pk);
+ if(sp&&(nrmG(sp.nome)!==nrmG(name)||(pp&&pp!==sp&&nrmG(pp.nome)===nrmG(name)))){if(sp.conjugeId===tg.id){sp.conjugeId='';if(pp&&pp!==sp){sp.conjuge='';sp.anivConjuge=''}}tg.conjugeId='';sp=null}
+ if(!name){tg.conjugeId='';return}
+ if(!sp){
+  sp=pp&&pp.id!==tg.id&&nrmG(pp.nome)===nrmG(name)&&isF(pp.id)===isF(tg.id)?pp:spFind(tg,name);
+  if(sp){const o=sp.conjugeId&&pById(sp.conjugeId);if(o&&o.id!==tg.id&&o.conjugeId===sp.id)o.conjugeId=''}
+  else{
+   sp=Object.assign({id:newP(),fotos:[],groups:(tg.groups||[]).slice(),notas:''},{nome:name,igrejaId:tg.igrejaId||'',fase:tg.fase,tipos:(tg.tipos||[]).slice(),userStatus:tg.userStatus,genero:oppG(tg.genero),via:tg.via||'',viaIgrejaId:tg.viaIgrejaId||'',parceiroDesde:tg.parceiroDesde||''});
+   if(isF(tg.id)){['fase','via','viaIgrejaId','parceiroDesde'].forEach(k=>delete sp[k]);sp.papel='pessoa';sp.walk={}}
+   ADDR_K.forEach(k=>{if(tg[k])sp[k]=tg[k]});W.contacts.push(sp);toast('Também criei o cadastro de '+name+(isF(tg.id)?'.':' (mesma igreja e mesma fase).'))}}
+ if(pf)fotoPut(sp,pf);
+ tg.conjugeId=sp.id;sp.conjugeId=tg.id;sp.conjuge=tg.nome;
+ if(tg.aniv)sp.anivConjuge=tg.aniv;if(sp.aniv)tg.anivConjuge=sp.aniv;
+ const cas=tg.anivCasamento||sp.anivCasamento;if(cas){tg.anivCasamento=cas;sp.anivCasamento=cas}
+ syncDates(sp)})}
+function kinNew(c,nome,aniv){return wIn(c.id,()=>{const f=isF(c.id),p=Object.assign({id:newP(),fotos:[],groups:(c.groups||[]).slice(),notas:'',tipos:[]},{nome,igrejaId:c.igrejaId||'',fase:(S.phases.find(p=>!p.partner)||{}).id,userStatus:c.userStatus||(S.userStatuses||[])[0]||'',genero:'',aniv:aniv||'',pais:c.pais||(f?'':'Brasil')});
+ if(f){delete p.fase;p.papel='pessoa';p.walk={}}ADDR_K.forEach(k=>{if(c[k])p[k]=c[k]});W.contacts.push(p);KIN=null;return p})}
+const relInv=(m,par)=>isKid(m)?parRel(par):REL_INV[m.rel]||'Outro';
+/* o outro lado já combina com esta relação? */
+const relOk=(m,x)=>isKid(m)?isPar(x):isPar(m)?isKid(x):!isKid(x)&&!isPar(x)&&(x.rel===(REL_INV[m.rel]||'Outro')||!REL_INV[m.rel]);
+function relPair(a,m,b){b.fam=Array.isArray(b.fam)?b.fam:[];const x=b.fam.find(y=>y.pid===a.id);if(!x)b.fam.push({id:uid(),nome:a.nome,rel:relInv(m,a),aniv:'',pid:a.id});else if(!relOk(m,x))x.rel=relInv(m,a);KIN=null}
+function famApply(c,v){
+ const hasF='filhos' in v,hasP='parentes' in v;delete c.filhos;delete c.parentes;if(!hasF&&!hasP)return{rem:[],nov:new Set(),chg:new Set()};
+ const old=Array.isArray(c.fam)?c.fam:[],nf=hasF?v.filhos:old.filter(isKid),np=hasP?v.parentes:old.filter(m=>!isKid(m)),nw=nf.concat(np);
+ const rem=old.filter(o=>!nw.some(n=>(o.pid&&n.pid===o.pid)||(n.id===o.id&&(!n.pid||n.pid===o.pid||!o.pid))));
+ rem.forEach(o=>{const p=o.pid&&pById(o.pid);if(p&&Array.isArray(p.fam))p.fam=p.fam.filter(x=>x.pid!==c.id)});
+ const was=n=>old.find(o=>(n.pid&&o.pid===n.pid)||o.id===n.id);
+ c.fam=nw;KIN=null;return{rem:rem.filter(isKid),nov:new Set(nw.filter(n=>!n.pid&&!old.some(o=>o.id===n.id&&nrmG(o.nome)===nrmG(n.nome))).map(n=>n.id)),chg:new Set(nw.filter(n=>{const o=was(n);return !o||o.rel!==n.rel}).map(n=>n.id))}}
+/* chg = linhas novas ou com parentesco mudado: nelas o outro lado é corrigido. Nas demais nada muda sozinho */
+function famSync(c,nov,chg){return wIn(c.id,()=>{
+ const pr=[];if(!Array.isArray(c.fam))return pr;const sp=spOf(c),made=[];KIN=null;
+ c.fam.forEach(m=>{const gk=m.g,foto=m.foto,nw=m.nw,spp=m.spp,spf=m.spf;['g','foto','nw','spp','spf'].forEach(k=>delete m[k]);
+  if(!m.nome&&!m.pid)return;let p=m.pid&&pById(m.pid),lk=!m.pid;
+  if(!p){if(badNm(m.nome))return;p=nw?null:famFind(c,m.nome);if(!p&&!(nov&&nov.has(m.id)))return}
+  if(!p){p=kinNew(c,m.nome,m.aniv);made.push(p.nome)}
+  else if(m.nome&&nrmG(p.nome)!==nrmG(m.nome)&&m.pid)p.nome=m.nome;
+  m.pid=p.id;m.nome=p.nome;if(foto)fotoPut(p,foto);
+  if(m.aniv)p.aniv=m.aniv;else if(p.aniv)m.aniv=p.aniv;
+  p.fam=Array.isArray(p.fam)?p.fam:[];
+  if(chg&&chg.has(m.id))relPair(c,m,p);else if(!p.fam.some(x=>x.pid===c.id))p.fam.push({id:uid(),nome:c.nome,rel:relInv(m,c),aniv:'',pid:c.id});
+  if(isKid(m)&&sp&&(sp.fam||[]).some(x=>isKid(x)&&x.pid===p.id)&&!p.fam.some(x=>x.pid===sp.id))p.fam.push({id:uid(),nome:sp.nome,rel:parRel(sp),aniv:'',pid:sp.id});
+  if(m.ec==='Casado(a)'){if(m.sp&&(nrmG(p.conjuge)!==nrmG(m.sp)||(spp&&p.conjugeId!==spp))){p.conjuge=m.sp;try{SPK=spp||'';SPF=spf||'';spouseSync(p)}catch(e){}SPK='';SPF=''}else if(spf)fotoPut(spOf(p),spf);
+   if(m.cas&&m.cas!==p.anivCasamento){p.anivCasamento=m.cas;const s=spOf(p);if(s)s.anivCasamento=m.cas}}
+  KIN=null;let ng=0;(gk||[]).forEach(g=>{let k=g.ex?pById(g.ex):g.pid?pById(g.pid):null;if(g.ex){if(!k)return;if(g.foto)fotoPut(k,g.foto);if(g.aniv&&g.aniv!==k.aniv){k.aniv=g.aniv;try{syncDates(k)}catch(e){}}return}
+   ng++;if(!k&&!g.nw)k=kidsOf(p).find(x=>nmSame(x.nome,g.nome)===2)||famFind(p,g.nome);if(!k){k=kinNew(p,g.nome,g.aniv);made.push(k.nome)}else if(g.pid&&g.aniv)k.aniv=g.aniv;else if(anivFill(k,g.aniv))k.aniv=g.aniv;if(g.foto)fotoPut(k,g.foto);kidLink(p,k);const y=k.fam.find(z=>z.pid===p.id),w=p.fam.find(z=>z.pid===k.id);if(y&&!isPar(y))y.rel=parRel(p);if(w&&!isKid(w))w.rel='Filho(a)';try{syncDates(k)}catch(e){}});if(ng)pr.push(p.id);
+  try{syncDates(p)}catch(e){}});
+ {const seen=new Set();c.fam=c.fam.filter(m=>!m.pid||(!seen.has(m.pid)&&seen.add(m.pid)))}
+ KIN=null;if(made.length)toast('Criei o cadastro de '+made.join(', ')+' (ligado à família).');return pr})}
+function famSave(c,v){const r=famApply(c,v),pr=famSync(c,r.nov,r.chg);if('filhos' in v||'parentes' in v)spAsk([{id:c.id,rem:r.rem}].concat(pr.map(id=>({id}))))}
+/* contradições: aparece como filho(a), mas também como irmão(ã), com os mesmos pais ou com idade que não combina. Só pergunta */
+const isIrm=m=>/^irma/.test(nrmG(m&&m.rel));
+function kinBad(c){const out=[],ck=(p,k)=>{if((p.kok||[]).includes(k.id)||(k.kok||[]).includes(p.id))return;const m=(p.fam||[]).find(x=>x.pid===k.id),x=(k.fam||[]).find(y=>y.pid===p.id),up=parentsOf(p).filter(z=>z!==k&&parentsOf(k).includes(z)),why=[];
+  if(m&&!isKid(m))why.push('na ficha de '+nmS(p)+' está como '+(m.rel||'parente'));if(x&&!isPar(x))why.push('na ficha de '+nmS(k)+' '+nmS(p)+' está como '+(x.rel||'parente'));
+  if(up.length)why.push('os dois são filhos de '+joinE(up.map(nmS)));if(p.aniv&&k.aniv&&!noYear(p.aniv)&&!noYear(k.aniv)&&+k.aniv.slice(0,4)-+p.aniv.slice(0,4)<12)why.push('a diferença de idade não combina com pai ou mãe e filho(a)');
+  if(why.length)out.push({p,k,why,sib:!!up.length||isIrm(m)||isIrm(x)})};
+ kidsOf(c).forEach(k=>ck(c,k));parentsOf(c).forEach(p=>ck(p,c));return out}
+function kinBadBox(c){let L=[];try{L=kinBad(c)}catch(e){}return L.map(b=>`<div class="note kbad" style="margin-top:12px">${ic('users')} Confira o parentesco: <b>${esc(nmS(b.k))}</b> aparece como filho(a) de <b>${esc(nmS(b.p))}</b>, mas ${esc(b.why.join('; '))}.<div class="row" style="margin-top:8px">${btn('kinFix','São irmãos',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="ir"`,b.sib?'sm':'soft sm')}${btn('kinFix','É filho(a) mesmo',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="fi"`,'soft sm')}${btn('kinFix','Tirar a ligação',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="no"`,'ghost sm')}</div></div>`).join('')}
+function relSet(a,b,rel){a.fam=(a.fam||[]).slice();const m=a.fam.find(x=>x.pid===b.id);if(m)m.rel=rel;else a.fam.push({id:uid(),nome:b.nome,rel,aniv:b.aniv||'',pid:b.id})}
+A.kinFix=d=>{const p=cById(d.p),k=cById(d.k);if(!p||!k)return;const s=spOf(p);
+ if(d.v==='ir'){relSet(p,k,'Irmão(ã)');relSet(k,p,'Irmão(ã)');if(s&&s!==k&&((s.fam||[]).some(m=>m.pid===k.id&&isKid(m))||(k.fam||[]).some(m=>m.pid===s.id&&isPar(m)))){relSet(s,k,'Cunhado(a)');relSet(k,s,'Cunhado(a)')}toast('Corrigido nas duas fichas: irmãos.')}
+ else if(d.v==='fi'){relSet(p,k,'Filho(a)');relSet(k,p,parRel(p));p.kok=[...new Set((p.kok||[]).concat(k.id))];toast('Certo: filho(a) nas duas fichas. Não pergunto de novo.')}
+ else{kinCut(p,k);toast('Ligação tirada das duas fichas. Os cadastros continuam.')}KIN=null;commit()};
+/* cabeçalho: mesma ordem da 17.3, com o grupo Irmãos */
+window.headKin=function(c){
+ const {P,K,pl,kl}=kinParts(c),s=spOf(c),av=d=>d?`<small class="anv" title="Aniversário ${esc(fd(d))}"><i>Aniv.</i> ${fdm(d)}${(a=>a?' <span class="anb">|</span> '+a:'')(ageShort(d))}</small>`:'',cell=(h,d)=>`<span class="kc">${h}${av(d)}</span>`;
+ const hrt=`<span class="hkh" title="Casado(a)">${ic('heart')}</span>`,lk=(x,m)=>`<span class="kn" data-a="selP" data-id="${esc(x.id)}" title="Abrir o cadastro">${esc(nmS(x))}</span>${m?hrt:''}`,lo=(n,m)=>`<span class="kn" data-a="tab" data-t="familia" title="Sem cadastro: ver na guia Família">${esc(n)}</span>${m?hrt:''}`;
+ const F0=c.fam||[],mf=n=>F0.find(m=>isKid(m)&&nmSame(m.nome,n)===2)||{},wed=x=>!!spOf(x)||!!x.conjuge||F0.some(m=>m.pid===x.id&&m.ec==='Casado(a)');
+ const isN=m=>/^net[oa]/.test(nrmG(m.rel)),lkd=f=>F0.filter(m=>f(m)&&m.pid).map(m=>pById(m.pid)).filter(Boolean),los=(f,G)=>F0.filter(m=>f(m)&&!(m.pid&&pById(m.pid))&&!badNm(m.nome)&&!G.some(g=>nmSame(g.nome,m.nome)===2));
+ const G=[...new Set(K.flatMap(kidsOf).concat(lkd(isN)))].filter(x=>x!==c&&!K.includes(x)),I=[...new Set(P.flatMap(kidsOf).concat(lkd(isIrm)))].filter(x=>x!==c&&!K.includes(x)&&!P.includes(x)&&x!==s);
+ const gl=los(isN,G),il=los(isIrm,I),pa=P.map(x=>lk(x)).concat(pl.map(n=>lo(n))),p1=h=>`<span class="splink kin">${h}</span>`;
+ const grp=(l,h)=>h?`<span class="hkg"><span class="hkl">${l}</span>${h}</span>`:'';
+ return cell(`<span class="hkn">${esc(nmS(c))}</span>`,c.aniv)
+  +(s||c.conjuge?cell(spLink(c),(s&&s.aniv)||c.anivConjuge):'')
+  +(pa.length?cell(p1(`${ic('kid')} ${kidLab(c)} ${joinE(pa)}`),''):'')
+  +grp('Irmãos:',I.map(k=>cell(p1(lk(k,wed(k))),k.aniv)).join('')+il.map(m=>cell(p1(lo(m.nome,m.ec==='Casado(a)')),m.aniv)).join(''))
+  +grp('Filhos:',K.map(k=>cell(p1(lk(k,wed(k))),k.aniv)).join('')+kl.map(n=>cell(p1(lo(n,mf(n).ec==='Casado(a)')),mf(n).aniv)).join(''))
+  +grp('Netos:',G.map(k=>cell(p1(lk(k)),k.aniv)).join('')+gl.map(m=>cell(p1(lo(m.nome)),m.aniv)).join(''))};
+/* funções que recebem a ficha trabalham sempre no lado dela, mesmo fora da tela do Campo */
+['famFind','contactSave','pastorEnsure'].forEach(k=>{const _f=window[k];window[k]=function(c){return c&&c.id?wIn(c.id,()=>_f.apply(this,arguments)):_f.apply(this,arguments)}});
+
+/* ---------- 17.5 · gráfico de ofertas: a linha é a média do período escolhido ---------- */
+function giftChart(L,{avg=null}={}){if(!L.length)return empty('Nenhuma oferta registrada.');
+ const ln=avg!==null,mob=innerWidth<760,W0=mob?Math.max(300,innerWidth-58):(innerWidth>=900?Math.min(1240,Math.max(560,innerWidth-($('.md .list-pane')?500:110))):innerWidth-70)-206,Wd=Math.max(300,W0),T=gTicks(Math.max(...L.map(x=>x.v),avg||0)),mx=T[T.length-1],tk=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2}),fs=mob?10.5:12,n2=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const pl=Math.max(...T.map(t=>tk(t).length))*fs*.56+10,pr=8,sl=(Wd-pl-pr)/L.length,wd=Math.max(...L.map(x=>x.v?n2(x.v).length:0))*fs*.57,show=L.length<=24&&sl>=fs+1,rot=show&&wd+(sl>90?18:0)>sl-4,pt=rot?wd+12:26,ph=mob?170:210,H=pt+ph+26,y=v=>pt+ph*(1-v/mx),bw=Math.max(2,Math.min(46,sl*.58)),X=i=>pl+sl*(i+.5),lw=Math.max(...L.map(x=>x.l.length))*fs*.58+8,st=Math.max(1,Math.ceil(lw/sl)),pre=!rot&&show&&wd+18<=sl-4?'R$ ':'';
+ let o=`<svg viewBox="0 0 ${Wd.toFixed(0)} ${H.toFixed(0)}" class="gch" role="img" aria-label="${esc('Ofertas: '+L.filter(x=>x.v).map(x=>x.t+' '+R$(x.v)).join('; ')+(ln?'. Média do período: '+R$(avg):''))}" style="font-size:${fs}px">`;
+ T.forEach(t=>o+=`<line x1="${pl.toFixed(1)}" x2="${(Wd-pr).toFixed(1)}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}" class="${t?'gg':'g0'}"/><text x="${(pl-8).toFixed(1)}" y="${(y(t)+fs*.35).toFixed(1)}" text-anchor="end" class="gt">${tk(t)}</text>`);
+ L.forEach((x,i)=>{const cx=X(i),y0=y(0),yv=Math.min(y(x.v),y0-2),r=Math.min(5,bw/2,y0-yv);
+  if(x.v>0)o+=`<path d="M${(cx-bw/2).toFixed(1)},${y0.toFixed(1)}V${(yv+r).toFixed(1)}q0,${-r} ${r},${-r}H${(cx+bw/2-r).toFixed(1)}q${r},0 ${r},${r}V${y0.toFixed(1)}Z" fill="${GC.b}"/>`;
+  if((L.length-1-i)%st===0)o+=`<text x="${cx.toFixed(1)}" y="${(H-7).toFixed(1)}" text-anchor="middle" class="gt">${esc(x.l)}</text>`});
+ if(ln)o+=`<line class="gavl" x1="${pl.toFixed(1)}" x2="${(Wd-pr).toFixed(1)}" y1="${y(avg).toFixed(1)}" y2="${y(avg).toFixed(1)}" stroke="${GC.l}" stroke-width="2.25" stroke-dasharray="7 5" stroke-linecap="round"/>`;
+ if(show)L.forEach((x,i)=>{if(!(x.v>0))return;const cx=X(i),yv=Math.min(y(x.v),y(0)-2);o+=rot?`<text transform="translate(${(cx+fs*.36).toFixed(1)},${(yv-7).toFixed(1)}) rotate(-90)" class="gv">${n2(x.v)}</text>`:`<text x="${cx.toFixed(1)}" y="${(yv-8).toFixed(1)}" text-anchor="middle" class="gv">${pre}${n2(x.v)}</text>`});
+ L.forEach((x,i)=>o+=`<rect x="${(X(i)-sl/2).toFixed(1)}" y="0" width="${sl.toFixed(1)}" height="${H.toFixed(0)}" fill="transparent" class="ghit" data-t="${esc(x.t+'|'+(x.v?R$(x.v):'sem oferta')+(ln?'|Média do período: '+R$(avg):''))}"/>`);
+ return o+`</svg><div class="gleg sml"><span><i style="background:${GC.b}"></i>Oferta ${ln?'do mês':'do dia'}</span>${ln?`<span><i class="ln" style="background:${GC.l}"></i>Média do período escolhido</span>`:''}</div>`}
+const mRange=(a,b)=>{const L=[];for(let m=a;m<=b;m=ymAdd(m,1))L.push(m);return L};
+/* total ÷ meses, contando os meses sem oferta */
+const mMed=(t,n)=>({t,n:Math.max(1,n),v:t/Math.max(1,n)});
+function giftPanel(c){
+ const st=U.gr[c.id]||(U.gr[c.id]={r:'6',from:addD(-90),to:TODAY});
+ const ids=new Set([c.id].concat(isCh(c)?S.contacts.filter(p=>viaCh(p)&&p.viaIgrejaId===c.id).map(p=>p.id):[]));
+ const gs=S.gifts.filter(g=>ids.has(g.contactId)).sort((a,b)=>b.date.localeCompare(a.date));
+ const cur=TODAY.slice(0,7),first=gs.length?[gs[gs.length-1].date.slice(0,7),cur].sort()[0]:cur,inM=(a,b)=>sumG(gs.filter(g=>ymOf(g.date)>=a&&ymOf(g.date)<=b));let chart='',per=[],title='',M;
+ if(['3','6','12'].includes(st.r)){
+  const n=+st.r,ms=mRange(ymAdd(cur,1-n),cur);M=mMed(inM(ms[0],cur),n);
+  chart=giftChart(gMes(gs,ms),{avg:M.v});per=gs.filter(g=>ymOf(g.date)>=ms[0]);title='nos últimos '+n+' meses'}
+ else if(st.r==='all'){
+  if(!gs.length)chart=empty('Nenhuma oferta registrada.');
+  else{const ms=mRange(first,cur);M=mMed(inM(first,cur),ms.length);chart=giftChart(gMes(gs,ms),{avg:M.v})}
+  per=gs;title='no período completo'}
+ else{
+  let a=st.from||addD(-90),b=st.to||TODAY;if(a>b)[a,b]=[b,a];
+  per=gs.filter(g=>g.date>=a&&g.date<=b);title='de '+fd(a)+' a '+fd(b);
+  const days=Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)+1;
+  if(days<=31){M=mMed(sumG(per),1);const ds=Array.from({length:days},(_,i)=>addDI(a,i)).filter(d=>per.some(g=>g.date===d));chart=ds.length?giftChart(ds.map(d=>({l:fdm(d),t:fd(d),v:sumG(per.filter(g=>g.date===d))}))):''}
+  else{const ms=mRange(a.slice(0,7),b.slice(0,7));M=mMed(sumG(per),ms.length);chart=giftChart(gMes(gs,ms,per),{avg:M.v})}}
+ const opts=[['3','3 meses'],['6','6 meses'],['12','12 meses'],['all','Período completo'],['custom','Personalizado']];
+ const box=(l,m,s,x='')=>`<div class="gmd${x}"><small>${l}</small><b>${R$(m.v)}</b><span>${R$(m.t)} ÷ ${plN(m.n,'mês','meses')}${s?'<br>'+s:''}</span></div>`;
+ const med=gs.length&&M?`<div class="gmeds">${box('Média do período',M,'',' on')}${box('Média do ano',mMed(inM(cur.slice(0,4)+'-01',cur),+cur.slice(5)),'desde janeiro de '+cur.slice(0,4))}${box('Média de toda a parceria',mMed(inM(first,cur),mRange(first,cur).length),'desde a primeira oferta, em '+ymLab(first)+(/\d/.test(ymLab(first))?'':'/'+first.slice(2,4)))}</div>`:'';
+ return `<h3 style="margin:18px 0 6px">${ic('coin')} Ofertas ${isCh(c)?'desta igreja':'deste parceiro'} ${btn('newGift','+ Oferta','data-cid="'+c.id+'"','soft sm')}</h3>
+ <div class="row" style="margin-bottom:8px">${opts.map(o=>`<button class="chip chipb ${st.r===o[0]?'on':''}" style="--c:var(--sky)" data-a="grange" data-id="${c.id}" data-r="${o[0]}">${o[1]}</button>`).join('')}</div>
+ ${st.r==='custom'?`<div class="fgrid" style="margin-bottom:8px"><div class="fld"><label>De</label><input type="date" data-c="grfrom" data-id="${c.id}" value="${st.from||''}"></div><div class="fld"><label>Até</label><input type="date" data-c="grto" data-id="${c.id}" value="${st.to||''}"></div></div>`:''}
+ <div class="note blue" style="margin-bottom:8px">${per.length?`${per.length} oferta(s) ${title}: <b>${R$(sumG(per))}</b>`:`Nenhuma oferta ${title}.`}</div>
+ ${chart||med?`<div class="gwr"><div class="gwc">${chart}</div>${med}</div>`:''}
+ ${advStrip(ids)}<div style="max-height:260px;overflow:auto">${per.slice(0,60).map(g=>giftRow(g,ids.size>1)).join('')}</div>`}
+
+{const st=document.createElement('style');st.textContent=`
+.back .ic,.back svg{transform:rotate(180deg)}
+.gwr{display:flex;gap:16px;align-items:flex-start;margin-bottom:10px}.gwc{flex:1;min-width:0}.gmeds{flex:none;width:190px;display:grid;gap:8px}.gmd{border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff}.gmd small{display:block;font-weight:700;color:var(--mut);font-size:12px}.gmd b{display:block;font-size:18px}.gmd span{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}.gmd.on{border-color:#C8662F;box-shadow:inset 4px 0 0 #C8662F}
+@media(max-width:759px){.gwr{display:block}.gmeds{width:auto;margin-top:10px}}
+.fct{font-style:normal;font-weight:800;font-size:10.5px;background:var(--sun);color:#5B4300;border-radius:7px;padding:1px 6px}
+.segi{max-width:360px;margin-top:-4px}.fworld .steps{flex-wrap:wrap}.fworld .list-pane .li{flex-wrap:nowrap}.fworld .list-pane .li>div:last-child{flex:none;max-width:46%}
+.fhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:linear-gradient(120deg,#FFF1CC,#E3F0E6);border-radius:16px;padding:10px 14px;margin-bottom:12px}.fhead .grow{flex:1;min-width:180px}.fhead b{display:block;font-size:17px}.fhead .sml{color:#5d6a66}.fhead .seg{margin:0}
+.fworld .list-pane{border-top:4px solid #E9C46A}.fpa{--c:#FBE3A6;font-weight:800}.fpa .ic{width:13px;height:13px;vertical-align:-2px}.fpa.no{--c:#F2D5CF}
+.fph{display:flex;align-items:center;gap:6px;font-weight:800;font-size:13px;margin:12px 2px 2px;padding-bottom:3px;border-bottom:2px solid #F1DFAF}.fph .ic{width:14px;height:14px}.fph span{color:var(--mut);font-weight:600}
+.ffs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ffs select{min-width:0;padding:7px 8px;font-size:13.5px}
+.fenc{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:14px 0 6px;padding:10px 12px;border:1px solid var(--line);border-radius:14px}.fenc>div{flex:1;min-width:130px}.fenc>div b{font-size:22px;margin-right:6px}.fenc input{width:76px;margin-left:6px;padding:6px 8px}
+.fwk{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.fag{margin:0 0 10px;gap:6px}
+.kbad{background:#FDEDE3;border:1px solid #EFC4A6}
+.zoomf{flex-direction:column;gap:14px}.zoomf img{max-height:78vh}.zbar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.zbar .btn.ghost{background:#fff}
+.fxm{grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) auto}.fxr.fp .fxm{grid-template-columns:auto minmax(0,1.4fr) minmax(0,.9fr) minmax(0,.95fr) minmax(0,.9fr) auto}
+.fxs{align-items:flex-end;flex-wrap:wrap}.fst{font-size:12px;color:#3f7f5c;font-weight:600;margin:4px 0 0;grid-column:1/-1;flex-basis:100%;overflow-wrap:anywhere}.fst:empty{display:none}.fst .ic{width:12px;height:12px;vertical-align:-1px}.fst.new{color:#7A5A12}.fst.amb{color:#9A3B12}.fst .lnk{font-size:12px;margin-left:4px}
+.fxg{margin:8px 0 0 26px;border-left:3px solid var(--mint);padding:4px 0 2px 12px}.fxg.vz{border-left-color:transparent}.fxg.vz .fxgh{display:none}.fxgh{font-weight:800;font-size:13px;margin-bottom:4px}.fxgr{display:grid;grid-template-columns:auto minmax(0,1.4fr) minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}.fxgn{overflow-wrap:anywhere}
+.fxadd{margin-top:4px}.fcj{gap:8px;margin-top:6px}.fxph{cursor:pointer}
+@media(max-width:699px){.fxm,.fxr.fp .fxm{grid-template-columns:auto minmax(0,1fr) auto}.fxm>[name=fx_n]{grid-column:2}.fxm>.fxx{grid-column:3;grid-row:1}.fxm>select,.fxm>.fxd{grid-column:1/-1}.fxg{margin-left:8px}.fxgr{grid-template-columns:auto minmax(0,1fr) auto}.fxgr .fxd{grid-column:1/-1}}
+#fsl{display:none;position:fixed;z-index:150;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);overflow:auto;padding:4px;overscroll-behavior:contain}#fsl.on{display:block}#fsl .pko{justify-content:flex-start}#fsl .av{width:36px;height:36px;flex:none;font-size:13px}#fsl b{display:block;line-height:1.2}#fsl small{display:block;max-width:none}
 `;document.head.appendChild(st)}
