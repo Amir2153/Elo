@@ -19,7 +19,7 @@ Detalhes para quem for mexer no código:
 - Mudar a data do aniversário na ficha religa o lembrete.
 
 ## Falta
-Sem pedidos pendentes.
+Os pedidos pendentes ficam em `mudanças.md`.
 
 Sugestões do Claude, sem resposta do dono do app:
 - Repetição: "Pausar até uma data" no contato regular.
@@ -32,6 +32,6 @@ Para depois:
 
 ## Decidido
 - **Numeração:** a 17.6 vale como 4.3. Seguem 4.4, 4.5 até 4.9, e depois 5. Não usar 17.7.
-- **Lotes:** os pedidos se acumulam aqui e viram uma versão só quando o dono do app pedir.
+- **Lotes:** os pedidos se acumulam em `mudanças.md` e viram uma versão só quando o dono do app pedir.
 - **Publicação:** quando o dono do app pede uma atualização, ela vai até o ar sem nova confirmação, com os erros encontrados corrigidos antes.
 - **Dados:** ficam só nos aparelhos, criptografados. No GitHub vai só o código.

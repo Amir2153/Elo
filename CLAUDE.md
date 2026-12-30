@@ -29,7 +29,8 @@ python -m http.server 8000
 Abra http://localhost:8000 e teste só com dados fictícios.
 
 ## Regras
-1. Só construir versão nova quando o dono do app pedir. Os pedidos se acumulam no `STATUS.md` e entram em um lote.
+1. Só construir versão nova quando o dono do app pedir. Os pedidos se acumulam no `mudanças.md` e entram em um lote.
+   **Mudanças e publicação:** anotar cada pedido em `mudanças.md`, sem construir, e informar a contagem. Quando o dono do app mandar subir a atualização, fazer tudo sem perguntar de novo: construir, testar, corrigir os erros, enviar ao GitHub, conferir no ar e corrigir o que falhar. Se um erro não tiver correção ou houver risco de perder dados, não publicar e avisar. No fim, listar na conversa as mudanças que subiram, tirá-las de `mudanças.md` e registrá-las no `STATUS.md`.
 2. Mensagem que começa com "Pergunta": só responder, sem alterar nada.
 3. Nenhuma atualização pode apagar ou alterar dados já digitados.
 4. Push na `main` atualiza o site. O pedido de uma atualização já autoriza publicá-la: construir, testar, corrigir os erros e enviar, sem pedir outra confirmação. Se um erro não puder ser corrigido, não publicar e avisar. Fora de uma atualização pedida, só enviar com autorização do dono do app.
