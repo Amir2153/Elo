@@ -4,6 +4,8 @@ PWA em português para acompanhar parceiros de sustento e oração: contatos, ig
 
 Antes de começar, leia o `STATUS.md`: o que está pronto, o que falta e o que foi decidido.
 
+**O PC não é necessário:** dá para editar, testar e publicar pela nuvem. A pasta do PC é uma cópia deste repositório; antes de usá-la, rodar `git pull`.
+
 ## Tecnologias
 - HTML, CSS e JavaScript puros: sem framework, sem npm e sem etapa de build. Todos os arquivos ficam na raiz.
 - Dados só no aparelho, em IndexedDB, criptografados (PBKDF2 + AES-256-GCM).
