@@ -358,7 +358,8 @@ function schedule(c,balanced){
  ds.forEach(d=>addAuto({id:'fq:'+c.id+':'+d,contactId:c.id,date:d,time:'',type:c.freq.type||'WhatsApp',purpose:'Manter contato',desc:c.freq.desc||'Oi, como você está?',done:false,rec:'',auto:'freq'}));
  c.freq.mode=balanced?'balanced':'exact';return ds}
 function rebalAll(){
- const cs=allX().filter(c=>c.freq&&c.freq.mode);
+ /* contato regular que já terminou fica como está */
+ const cs=allX().filter(c=>c.freq&&c.freq.mode&&!(c.freq.ends==='on'&&c.freq.endDate&&c.freq.endDate<=TODAY));
  S.tasks=S.tasks.filter(t=>!(t.auto==='freq'&&!t.done&&cs.some(c=>c.id===t.contactId)));
  cs.filter(c=>c.freq.mode==='exact').concat(cs.filter(c=>c.freq.mode==='balanced')).forEach(c=>schedule(c,c.freq.mode==='balanced'));return cs.length}
 function syncDates(c){
@@ -419,6 +420,15 @@ function loginShell(inner){return `<div class="login"><div class="card"><div cla
 function renderLogin(){
  const m=U.mode;
  if(m==='boot'){$('#app').innerHTML=loginShell('<div class="mut">Abrindo…</div>');return}
+ if(m==='err'||m==='gone'){
+  $('#app').innerHTML=loginShell(m==='err'?`<h3 style="margin:0 0 6px">Não consegui ler seus dados agora</h3>
+  <div class="sml mut" style="margin-bottom:10px">O navegador não deixou o Elo ler o cofre deste aparelho. <b>Nada foi apagado por esta tela.</b> Toque em “Tentar de novo”. Se continuar, feche as outras abas do Elo, feche e abra o navegador e tente outra vez.</div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-a="bootRetry" style="flex:1;justify-content:center">Tentar de novo</button></div>
+  <div class="sml mut" style="margin-top:10px">Detalhe: ${esc(U.verr||'sem resposta')}</div>`
+  :`<h3 style="margin:0 0 6px">Não encontrei o cofre deste aparelho</h3>
+  <div class="sml mut" style="margin-bottom:10px">O Elo já foi usado neste navegador, mas o cofre não apareceu agora. Toque em “Tentar de novo” antes de qualquer outra coisa. Se continuar, restaure o seu backup.</div>
+  <div class="row" style="margin-top:14px"><button class="btn" data-a="bootRetry" style="flex:1;justify-content:center">Tentar de novo</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn soft sm" data-a="toRestore">Restaurar backup (.elo)</button><button class="btn ghost sm" data-a="bootNew">Começar um cofre novo</button></div>`);return}
  if(m==='setup'){
   $('#app').innerHTML=loginShell(`<h3 style="margin:0 0 6px">Crie a senha do seu cofre</h3>
   <div class="sml mut" style="margin-bottom:10px">Seus dados ficam só neste aparelho, criptografados. Use uma senha longa (de preferência gerada no Bitwarden) e guarde lá. <b>Se você perder a senha, não existe recuperação</b>: só o arquivo de backup, que também usa esta senha.</div>
@@ -501,7 +511,7 @@ async function refreshFlags(){try{U.bio=await Vault.hasBio();U.rec=await Vault.h
 const confirm_=m=>window.confirm(m);
 let idleT=null,lastAct=Date.now();
 function idleReset(){lastAct=Date.now()}
-function startIdle(){startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},500);idleReset();clearInterval(idleT);idleT=setInterval(()=>{if(U.auth&&Date.now()-lastAct>(S?.settings?.lockMin||5)*60000)lockNow(true)},10000)}
+function startIdle(){vaultMark();askPersist();startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},500);idleReset();clearInterval(idleT);idleT=setInterval(()=>{if(U.auth&&Date.now()-lastAct>(S?.settings?.lockMin||5)*60000)lockNow(true)},10000)}
 async function lockNow(auto){
  if(U.test)testExit(false,true);stopSync();clearInterval(idleT);U.tmpSecret=null;U.fails=0;await flush();Vault.lock();S=null;await refreshFlags();U.auth=false;U.mode='lock';U.cid=null;U.chid=null;U.kid=null;U.csv=null;U.route=null;U.mapSel=null;U.q='';
  closeM();closeD();render();if(auto)toast('Bloqueado por inatividade.')}
@@ -831,6 +841,8 @@ const A={
   const p=$('#pw').value,p2=$('#pw2').value;
   if(!pwOk(p)){toast('A senha precisa de 20+ caracteres, com letras, números e símbolos.');return}
   if(p!==p2){toast('As duas senhas não são iguais.');return}
+  let has;try{has=await vaultHas()}catch(e){vaultErr(e);return}
+  if(has){toast('Este aparelho já tem um cofre. Entre com a sua senha.');await bootMode();return}
   toast('Criando o cofre…');
   S=defaults();lote3Defaults();await Vault.create(p,S);U.auth=true;U.mode='lock';U.view='inicio';startIdle();render();toast('Cofre criado. Faça um backup assim que cadastrar os primeiros dados.')},
  async login(){
@@ -839,10 +851,12 @@ const A={
   $('#enter').disabled=true;$('#lmsg').textContent='Abrindo o cofre…';
   await new Promise(r=>setTimeout(r,30));
   try{S=await Vault.unlock(p);await finishLogin('pw')}
-  catch(e){S=null;U.fails++;U.until=Date.now()+Math.min(30,Math.pow(2,U.fails-1))*1000;i.value='';toast('Senha incorreta.');tickWait();$('#lmsg').textContent=''}},
+  catch(e){S=null;if(!e||e.name!=='OperationError'){Vault.lock();if(e&&e.message==='Sem cofre.')await bootMode();else vaultErr(e);return}U.fails++;U.until=Date.now()+Math.min(30,Math.pow(2,U.fails-1))*1000;i.value='';toast('Senha incorreta.');tickWait();$('#lmsg').textContent=''}},
  async lock(){await lockNow()},
  toRestore(){if(U.mode==='lock'&&!confirm_('Restaurar um backup apaga os dados que estão neste aparelho. Continuar?'))return;U.prevMode=U.mode;U.mode='restore';render()},
  toBack(){U.mode=U.prevMode||'setup';render()},
+ async bootRetry(){U.mode='boot';render();await bootMode()},
+ bootNew(){if(!confirm_('Começar um cofre novo, vazio? Faça isto só se você não tiver backup ou se quiser mesmo começar do zero neste aparelho.'))return;U.mode='setup';render()},
  async totpLogin(){
   const c=($('#tc').value||'').replace(/\D/g,'');if(c.length!==6){toast('Digite os 6 dígitos.');return}
   const t=S&&S.security&&S.security.totp;if(!t){await lockNow();return}
@@ -1000,9 +1014,22 @@ const C={
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;if(t.tagName==='A')return;const a=t.dataset.a;if(a==='plus'&&A.plus){A.plus();return}if(A[a]){e.preventDefault();A[a](t.dataset,e)}});
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.c&&C[el.dataset.c]&&!el.onchange)C[el.dataset.c](el)});
 document.addEventListener('keydown',e=>{const el=e.target;if(e.key==='Enter'&&el.dataset&&el.dataset.enter&&A[el.dataset.enter]){e.preventDefault();A[el.dataset.enter](el.dataset)}});
+/* a tela de criar cofre só aparece quando a leitura funcionou, não há cofre e este navegador nunca teve um */
+const VMARK='elo.cofre',vaultMark=()=>{try{localStorage.setItem(VMARK,'1')}catch(e){}},vaultWas=()=>{try{return !!localStorage.getItem(VMARK)}catch(e){return false}};
+const napMs=ms=>new Promise(r=>setTimeout(r,ms));
+async function vaultHas(){
+ for(let i=0;;i++){
+  try{return await Promise.race([Vault.exists(),napMs(8000).then(()=>{throw Object.assign(new Error('o navegador não respondeu'),{slow:1})})])}
+  catch(e){if(e&&e.slow||i>=2)throw e;await napMs(400)}}}
+function vaultErr(e){U.verr=e?[e.name!=='Error'&&e.name,e.message].filter(Boolean).join(': '):'';U.mode='err';render()}
+/* pede ao navegador para não apagar os dados do Elo quando faltar espaço */
+function askPersist(){try{const s=navigator.storage;if(s&&s.persist&&s.persisted)s.persisted().then(p=>p||s.persist()).catch(()=>{})}catch(e){}}
+async function bootMode(){
+ let has;try{has=await vaultHas();if(!has&&vaultWas()){await napMs(600);has=await vaultHas()}}catch(e){vaultErr(e);return}
+ if(has){vaultMark();askPersist();await refreshFlags()}
+ U.mode=has?'lock':vaultWas()?'gone':'setup';render()}
 async function boot(){
- try{U.mode=(await Vault.exists())?'lock':'setup'}catch(e){U.mode='setup'}
- await refreshFlags();
  render();
+ await bootMode();
  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
 boot();

@@ -94,7 +94,7 @@ const Vault=(()=>{
    const s=crypto.getRandomValues(new Uint8Array(16)),k=await derive(newPw,s,ITER);
    salt=s;iter=ITER;key=k;await idbDel('slots');await this.save(data);
   },
-  async wipe(){key=null;await idbDel('vault');await idbDel('slots')},
+  async wipe(){key=null;await idbDel('vault');await idbDel('slots');try{localStorage.removeItem('elo.cofre')}catch(e){}},
   /* ---- biometria (WebAuthn + PRF) e código de recuperação ---- */
   bioSupported:()=>!!(window.PublicKeyCredential&&navigator.credentials),
   async hasBio(){return !!(await slotsGet()).bio},

@@ -2,38 +2,29 @@
 
 Atualizado em 30/12/2026.
 
-- **Versão atual:** 17.6, que equivale à 4.3 (`elo-v38` em `sw.js`), publicada em 25/12/2026.
-- **Próxima versão:** 4.4. Construção ainda **não autorizada**.
+- **Versão atual:** 4.4 (`elo-v39` em `sw.js`), de 30/12/2026. A anterior, 17.6, equivale à 4.3.
+- **Próxima versão:** 4.5, quando o dono do app pedir.
 
 ## Pronto
-Entregue na 17.6:
-1. Quadros de Tarefas com cor e números no centro
-2. Ajuste do logo da igreja: arrastar e zoom
-3. Histórico com título, busca e ordenação
-4. Endereço completo colado se separa nos campos
-5. Campo: Religião e Transfundo com o mesmo menu
-6. "Repetir" em Assuntos para retomar
-7. Bloquear no canto inferior esquerdo, no computador
+Entregue na 4.4:
+1. **Proteger os dados:** pede armazenamento persistente ao navegador. Se a leitura do cofre falhar, mostra o erro com "Tentar de novo". Se o cofre sumir de um navegador que já teve um, avisa e oferece o backup, em vez de ir direto para a tela de criar cofre.
+2. **Ordenar tarefas** no Início e em Agenda > Tarefas: A a Z (nome do parceiro), data, estado e status (ordem das fases da parceria). Tocar de novo inverte, cada aparelho lembra e o que não tem valor vai para o fim. O Início ganhou "Ver todas".
+3. **Excluir atividade com repetição:** "Só esta", "Esta e as seguintes" ou "Todas" em tarefas, contato regular, aniversários, eventos e repetições antigas. As concluídas e o Histórico ficam.
+4. **Concluir com um toque** em Agenda > Tarefas: salva o texto digitado, grava data e hora do momento e volta à lista no mesmo lugar. Tarefa concluída mostra só "Editar", com relato e data.
 
-Testes automáticos passaram, em computador e celular simulado, com dados fictícios. Falta testar em celular real, entre dois aparelhos reais e com o servidor real de sincronia.
+Testes automáticos passaram no Chrome, em tamanho de computador e de celular, com dados fictícios, inclusive a passagem da 17.6 para a 4.4 sem mudar os dados. Falta testar em celular real, no iPhone (Safari), entre dois aparelhos reais e com o servidor real de sincronia.
 
-Organização: pasta do PC ligada ao repositório do GitHub em 30/12/2026, com o histórico completo.
+Detalhes para quem for mexer no código:
+- `c.freq.skip` guarda as datas excluídas do contato regular; `c.bdx`, os lembretes de aniversário excluídos. Um aparelho ainda na 17.6 não conhece esses campos e pode recriar o que foi excluído.
+- Mudar a data do aniversário na ficha religa o lembrete.
 
 ## Falta
-Pedidos para a 4.4:
-1. **Ordenar tarefas** no Início e em Agenda > Tarefas: A a Z, data, estado e status de parceria.
-2. **Excluir atividade com repetição:** perguntar "Só esta", "Esta e as seguintes" ou "Todas". Já existe nas séries criadas em "Repetir"; falta no contato regular. Conferir aniversários.
-3. **Concluir com um toque** em Agenda > Tarefas: salva, fecha e volta à lista. Tarefa concluída mostra só "Editar".
+Sem pedidos pendentes.
 
 Sugestões do Claude, sem resposta do dono do app:
-- Pedir ao navegador armazenamento persistente e, se a leitura dos dados falhar, mostrar "Tentar de novo".
-- Ordenação: tocar de novo inverte, cada aparelho lembra a escolha, e o Início ganha "Ver todas".
-- Repetição: "Pausar até uma data" no contato regular, manter as concluídas no Histórico e botão Desfazer.
-- Concluir: aviso com Desfazer e o mesmo comportamento no Início e na ficha.
-
-Perguntas em aberto:
-- A a Z pelo nome do parceiro ou pelo título da tarefa?
-- Ao concluir com um toque, pular a janela de data, hora e relato?
+- Repetição: "Pausar até uma data" no contato regular.
+- Concluir: aviso com Desfazer, e o mesmo toque único no Início, na ficha e no Calendário (hoje abrem a janela de data e relato).
+- No celular, abrir uma tarefa em Agenda > Tarefas já na altura dela (hoje a tela vai para o topo, acima dos quadros).
 
 Para depois:
 - Código por e-mail após 3 senhas erradas
@@ -41,5 +32,6 @@ Para depois:
 
 ## Decidido
 - **Numeração:** a 17.6 vale como 4.3. Seguem 4.4, 4.5 até 4.9, e depois 5. Não usar 17.7.
-- **Lotes:** os pedidos se acumulam aqui e viram uma versão só quando o dono do app autorizar.
+- **Lotes:** os pedidos se acumulam aqui e viram uma versão só quando o dono do app pedir.
+- **Publicação:** quando o dono do app pede uma atualização, ela vai até o ar sem nova confirmação, com os erros encontrados corrigidos antes.
 - **Dados:** ficam só nos aparelhos, criptografados. No GitHub vai só o código.

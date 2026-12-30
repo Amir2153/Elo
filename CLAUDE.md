@@ -29,10 +29,10 @@ python -m http.server 8000
 Abra http://localhost:8000 e teste só com dados fictícios.
 
 ## Regras
-1. Só construir versão nova com autorização do dono do app. Os pedidos se acumulam no `STATUS.md` e entram em um lote.
+1. Só construir versão nova quando o dono do app pedir. Os pedidos se acumulam no `STATUS.md` e entram em um lote.
 2. Mensagem que começa com "Pergunta": só responder, sem alterar nada.
 3. Nenhuma atualização pode apagar ou alterar dados já digitados.
-4. Push na `main` atualiza o site. Só enviar com autorização do dono do app.
+4. Push na `main` atualiza o site. O pedido de uma atualização já autoriza publicá-la: construir, testar, corrigir os erros e enviar, sem pedir outra confirmação. Se um erro não puder ser corrigido, não publicar e avisar. Fora de uma atualização pedida, só enviar com autorização do dono do app.
 5. O repositório é público. Nunca incluir dados de parceiros, igrejas ou valores, backups `.elo`, CSVs de reunião, senhas ou chaves; nem em exemplos, testes ou mensagens de commit.
 6. A cada versão, aumentar `VERSION` em `sw.js` e atualizar o texto da versão que aparece em Config > Sincronia.
 7. Conferir em tela de computador e de celular antes de entregar.
