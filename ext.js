@@ -345,7 +345,8 @@ function viaToggle(frm){
  ['parceiroDesde','proxPedidoValor','promessaValor','promessaFreq','recebimento','referencia','falecido'].forEach(k=>{const el=frm.elements['f_'+k];const w=el&&el.closest('.fld');if(w)w.style.display=via?'none':''})}
 
 /* foto ao cadastrar */
-function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.7))};im.src=r.result};r.readAsDataURL(file)}
+function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);cb(cv.toDataURL('image/jpeg',.7))};im.onerror=fotoErr;im.src=r.result};r.onerror=fotoErr;r.readAsDataURL(file)}
+const fotoErr=()=>toast('Não consegui abrir esta imagem. Escolha uma foto em JPG ou PNG.');
 
 function contactForm(id,preset={},onSaved){
  const c=id?cById(id):null;U.pendFoto=null;
@@ -426,7 +427,7 @@ Object.assign(A,{
 /* ---------- listeners globais: formulário, sugestões, foto, arrastar ---------- */
 document.addEventListener('change',e=>{
  const el=e.target,frm=el.closest&&el.closest('#frm');
- if(el.id==='nfoto'&&el.files[0]){shrink(el.files[0],u=>{U.pendFoto=u;const im=$('#nfprev');if(im){im.src=u;im.style.display=''}});return}
+ if((el.id==='nfoto'||el.id==='nfcam')&&el.files[0]){shrink(el.files[0],u=>{U.pendFoto=u;const im=$('#nfprev');if(im){im.src=u;im.style.display=''}});return}
  if(!frm)return;
  if(el.name==='f_igrejaId')depBox(frm,frm.dataset.cid||'');
  if(el.name==='f_tipos'&&isFinPh(el.value)&&frm.elements['f_via']){
@@ -706,7 +707,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 4.5',APP_DATE='02/01/2027';
+const APP_VER='Atualização 4.6',APP_DATE='02/01/2027';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”. A numeração mudou: a 17.6 equivale à 4.3, e depois dela vem a 4.4.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -2324,12 +2325,12 @@ function contactSave(c,v,frm,onSaved){
  if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
  applyDeps(frm,tg.id);spouseSync(tg,nrmG(cj0)!==nrmG(tg.conjuge));famFresh(tg);famSave(tg,v);syncDates(tg);commit();needTipos(tg)}
 const delContact=id=>()=>{const g0=cById(id)||{},gs=spOf(g0);W.contacts=W.contacts.filter(x=>x.id!==id);W.contacts.forEach(x=>{if(x.conjugeId===id){x.conjugeId='';if(nrmG(x.conjuge)===nrmG(g0.nome)){x.conjuge='';x.anivConjuge=''}}if(gs)(x.fam||[]).forEach(m=>{if(m.pid===gs.id&&m.sp){m.sp='';m.cas='';if(m.ec==='Casado(a)')m.ec=''}});if(Array.isArray(x.fam)){const f=x.fam.filter(m=>m.pid!==id);if(f.length!==x.fam.length)x.fam=f}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);W.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id];Object.keys(s.yrs||{}).forEach(y=>{const e=s.yrs[y];e.leaders=e.leaders.filter(l=>l!==id);if(e.roles)delete e.roles[id]})}));U.cid=null;commit()};
-const photoExtra=(has)=>`<div class="row" style="margin-top:12px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${has?'Adicionar foto':'Foto'}<input type="file" accept="image/*" hidden id="nfoto"></label><button type="button" class="btn soft sm" data-a="pasteImg">Colar imagem</button><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"><span class="sml mut">No computador: copie a imagem e use Ctrl+V.</span></div>`;
+const photoExtra=()=>`<div class="row" style="margin-top:12px">${fotoBtns('id="nfcam"','id="nfoto"')}<button type="button" class="btn soft sm" data-a="pasteImg">${ic('edit')} Colar foto</button><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"><span class="sml mut">No computador: copie a imagem e use Ctrl+V.</span></div>`;
 function contactForm(id,preset={},onSaved){
  const c=id?cById(id):null;U.pendFoto=null;if(id?isF(id):inW())return fldForm(c,preset,onSaved);
  if(!c&&!U.fullNew)return simpleContactForm(preset,onSaved);
  U.fullNew=false;
- const extra=`<div id="depBox"></div><div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço (para o mapa)</button></div>${photoExtra(!!c)}`;
+ const extra=`<div id="depBox"></div><div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço (para o mapa)</button></div>${photoExtra()}`;
  openForm({title:c?'Editar contato':'Novo contato (completo)',defs:sectionDefs(['basico','endereco','parceria','familia']),extra,vals:c?fv15(c):Object.assign({fase:(S.phases.find(p=>!p.partner)||{}).id,userStatus:S.userStatuses[0],pais:'Brasil'},preset),
   save:(v,frm)=>contactSave(c,v,frm,onSaved),del:c?delContact(id):null});
  const frm=$('#frm');if(!c)frm.dataset.sug=U.leadCtx?'lider':'contato';frm.dataset.cid=id||'';depBox(frm,id||'');viaToggle(frm)}
@@ -2337,7 +2338,7 @@ function simpleContactForm(preset,onSaved){
  const L=(k,d)=>{for(const t of Object.keys(S.fields)){const f=(S.fields[t]||[]).find(x=>x.k===k);if(f)return f.label}return d};
  const defs=[{k:'nome',label:L('nome','Nome'),type:'text',full:1},{k:'tels',label:L('tels','Telefone / WhatsApp'),type:'tels'},{k:'conjuge',label:'Cônjuge (opcional)',type:'text'},{k:'igrejaId',label:L('igrejaId','Igreja'),type:'select',src:'churches'},{k:'fase',label:L('fase','Fase da parceria'),type:'select',src:'phases'},{k:'tipos',label:'Tipos de parceria',type:'multi',src:'partnerPhases'}];
  U.simpDefs=defs;
- const extra=`<div id="depBox"></div>${photoExtra(false)}<div class="row" style="margin-top:12px;gap:8px">${btn('batchOpen','Cadastrar várias pessoas','','soft sm')}${btn('fullNewOpen','Formulário completo','','ghost sm')}</div><div class="sml mut" style="margin-top:6px">Aqui só o essencial. Depois, abra o contato e toque em Editar para ver todos os campos.</div>`;
+ const extra=`<div id="depBox"></div>${photoExtra()}<div class="row" style="margin-top:12px;gap:8px">${btn('batchOpen','Cadastrar várias pessoas','','soft sm')}${btn('fullNewOpen','Formulário completo','','ghost sm')}</div><div class="sml mut" style="margin-top:6px">Aqui só o essencial. Depois, abra o contato e toque em Editar para ver todos os campos.</div>`;
  openForm({title:'Novo contato',defs,extra,vals:Object.assign({fase:(S.phases.find(p=>!p.partner)||{}).id},preset),
   save:(v,frm)=>contactSave(null,v,frm,onSaved)});
  const frm=$('#frm');frm.dataset.sug=U.leadCtx?'lider':'contato';frm.dataset.cid='';
@@ -2352,7 +2353,7 @@ Object.assign(A,{
 function churchForm(id,preset={}){
  const c=id?chById(id):null,fd=id?isF(id):inW();U.pendFoto=null;
  openForm({title:c?'Editar igreja':'Nova igreja',vals:c?fv15(c):Object.assign({pais:fd?'':'Brasil'},preset),defs:fd?fChDefs():sectionDefs(['basico','endereco','parceria'],S.fieldsIgr),
-  extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>${photoExtra(!!(c&&c.fotos&&c.fotos.length))}`,
+  extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>${photoExtra()}`,
   save:v=>{const wasP=c?isPartner(c):false,pf=c?c.fase:'',ps0=c?c.pastor:'';let t=c;
    if(c)Object.assign(c,v);else{const n=Object.assign({id:newC(),societies:[],tipos:[],fotos:[]},v);if(!n.tipos)n.tipos=[];W.churches.push(n);t=n;U.chid=n.id;goV('igrejas')}
    parcFix(t,v,wasP,pf);telsPost(t,true);pastorEnsure(t,ps0);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
@@ -2388,7 +2389,7 @@ document.addEventListener('paste',e=>{
  const fs=[...(cd.files||[])].filter(f=>f.type&&f.type.startsWith('image/'));if(!fs.length)return;
  e.preventDefault();ingestImage(fs[0])});
 Object.assign(A,{pasteImg(){
- if(!navigator.clipboard||!navigator.clipboard.read){toast('Neste aparelho use Ctrl+V (computador) ou o botão de foto.');return}
+ if(!navigator.clipboard||!navigator.clipboard.read){toast('Neste aparelho use Ctrl+V (computador) ou o botão Subir foto.');return}
  navigator.clipboard.read().then(async its=>{for(const it of its){const ty=it.types.find(t=>t.startsWith('image/'));if(ty){const b=await it.getType(ty);ingestImage(new File([b],'colada.'+ty.split('/')[1],{type:ty}));return}}toast('Não há imagem copiada. Copie uma imagem e tente de novo.')}).catch(()=>toast('Não consegui ler a área de transferência. Use Ctrl+V.'))}});
 
 /* ---------- cônjuge: foto ao passar o mouse / tocar ---------- */
@@ -2751,14 +2752,17 @@ function fotoAdjOpen(id,i){const e=cById(id);if(!e||!(e.fotos||[])[i])return;
    const u=o.toDataURL('image/jpeg',.88);e.fotoOr=e.fotoOr||[];if(!e.fotoOr[i])e.fotoOr[i]=e.fotos[i];e.fotos[i]=u;commit();closeM();toast('Foto ajustada.')}};
  im.src=src}
 Object.assign(A,{fotoAdj(d){fotoAdjOpen(d.id,+d.i)}});
+/* 4.6 · os dois botões de foto: "Tirar foto" vai direto à câmera (capture); "Subir foto" não tem capture, para abrir a galeria ou os arquivos */
+const fotoBtn=(ico,txt,cam,at)=>`<label class="btn soft sm" style="cursor:pointer">${ic(ico)} ${txt}<input type="file" accept="image/*"${cam?' capture="environment"':''} hidden ${at}></label>`;
+const fotoBtns=(cam,up)=>fotoBtn('camera','Tirar foto',1,cam)+fotoBtn('upload','Subir foto',0,up);
 /* botão "Ajustar" em cada foto da aba Fotos + manter fotoOr alinhado */
-function tFotos(c){return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Fotos</h3><div class="row" style="gap:6px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} Tirar ou escolher foto<input type="file" accept="image/*" capture="environment" hidden data-c="photo" data-id="${c.id}"></label>${btn('pasteImg',ic('edit')+' Colar imagem','','soft sm')}</div></div>
- <div class="sml mut" style="margin-bottom:10px">A primeira foto vira o retrato. Use "Ajustar" para mover e dar zoom até o rosto ficar no centro. No celular, o botão abre a câmera ou a galeria.</div>
+function tFotos(c){return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h3>Fotos</h3><div class="row" style="gap:6px">${fotoBtns(`data-c="photo" data-id="${c.id}"`,`data-c="photo" data-id="${c.id}"`)}${btn('pasteImg',ic('edit')+' Colar foto','','soft sm')}</div></div>
+ <div class="sml mut" style="margin-bottom:10px">A primeira foto vira o retrato. Use "Ajustar" para mover e dar zoom até o rosto ficar no centro. "Tirar foto" abre a câmera do celular; "Subir foto" pega uma imagem que já está no aparelho.</div>
  <div class="grid3" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${(c.fotos||[]).map((p,i)=>`<div style="position:relative"><img src="${p}" alt="Foto ${i+1}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px">${i?`<button class="btn sm soft" style="position:absolute;left:6px;bottom:6px" data-a="mainPhoto" data-id="${c.id}" data-i="${i}">Principal</button>`:'<span class="chip" style="position:absolute;left:6px;bottom:8px;--c:var(--sun)">Principal</span>'}<button class="btn sm soft" style="position:absolute;right:6px;bottom:6px" data-a="fotoAdj" data-id="${c.id}" data-i="${i}">Ajustar</button><button class="ib sm" style="position:absolute;right:6px;top:6px" data-a="delPhoto" data-id="${c.id}" data-i="${i}" aria-label="Remover">${ic('x')}</button></div>`).join('')||empty('Sem fotos.')}</div>`}
 Object.assign(A,{
  mainPhoto(d){const c=cById(d.id),i=+d.i,p=c.fotos.splice(i,1)[0];c.fotos.unshift(p);if(c.fotoOr){const o=c.fotoOr.splice(i,1)[0];c.fotoOr.unshift(o)}commit()},
  delPhoto(d){const c=cById(d.id),i=+d.i;c.fotos.splice(i,1);if(c.fotoOr)c.fotoOr.splice(i,1);commit()}});
-{const _ph=C.photo;C.photo=function(el){const f=el.files[0];if(!f)return;const e=cById(el.dataset.id);if(!e)return;shrink(f,u=>{(e.fotos=e.fotos||[]).push(u);commit();if(e.fotos.length===1)setTimeout(()=>fotoAdjOpen(e.id,0),250)})}}
+{const _ph=C.photo;C.photo=function(el){const f=el.files[0];if(!f)return;el.value='';const e=cById(el.dataset.id);if(!e)return;shrink(f,u=>{(e.fotos=e.fotos||[]).push(u);commit();if(e.fotos.length===1)setTimeout(()=>fotoAdjOpen(e.id,0),250)})}}
 function addPhotoTo(e,u){if(e){(e.fotos=e.fotos||[]).push(u);commit();toast('Foto colada em '+(e.nome||e.name)+'.');if(e.fotos.length===1)setTimeout(()=>fotoAdjOpen(e.id,0),300)}}
 
 /* ---------- item 5 · períodos por pessoa (coletivo, mandato individual, sem término) ---------- */
@@ -5106,7 +5110,7 @@ function paisReq(){const f=$('#frm'),p=f&&f.elements['f_pais'];if(!p)return;p.re
 function fldForm(c,preset,onSaved){
  const full=!!c||U.fullNew;U.fullNew=false;const B=fsOf({id:'fp_'},'basico'),pick=ks=>ks.map(k=>B.find(f=>f.k===k)).filter(Boolean).map(f=>Object.assign({},f));
  const defs=full?fDefs('fp_',['basico','endereco','familia']):pick(['nome','apelido','papel','pais','igrejaId','tels']).concat([{k:'conjuge',label:'Cônjuge (opcional)',type:'text'}]);if(!full)U.simpDefs=defs;
- openForm({title:c?'Editar contato do campo':'Novo contato do campo',defs,extra:(full?'<div id="depBox"></div>':'')+photoExtra(!!c)+(full?'':`<div class="row" style="margin-top:12px">${btn('fullNewOpen','Formulário completo','','ghost sm')}</div>`),
+ openForm({title:c?'Editar contato do campo':'Novo contato do campo',defs,extra:(full?'<div id="depBox"></div>':'')+photoExtra()+(full?'':`<div class="row" style="margin-top:12px">${btn('fullNewOpen','Formulário completo','','ghost sm')}</div>`),
   vals:c?fv15(c):Object.assign({papel:'pessoa',userStatus:(S.userStatuses||[])[0]},preset),save:(v,frm)=>contactSave(c,v,frm,onSaved),del:c?delContact(c.id):null});
  const f=$('#frm');f.dataset.cid=c?c.id:'';if(!c)f.dataset.sug=U.leadCtx?'lider':'contato';if(full)depBox(f,c?c.id:'');paisReq();
  if(!c&&f.elements.f_nome){f.elements.f_nome.required=true;f.elements.f_nome.focus()}}

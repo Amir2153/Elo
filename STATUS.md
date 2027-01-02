@@ -2,10 +2,16 @@
 
 Atualizado em 02/01/2027.
 
-- **Versão atual:** 4.5 (`elo-v40` em `sw.js`), de 02/01/2027. A anterior é a 4.4, de 30/12/2026.
-- **Próxima versão:** 4.6, quando o dono do app pedir.
+- **Versão atual:** 4.6 (`elo-v41` em `sw.js`), de 02/01/2027. A anterior é a 4.5, do mesmo dia.
+- **Próxima versão:** 4.7, quando o dono do app pedir.
 
 ## Pronto
+Entregue na 4.6:
+1. **Botão "Subir foto"** ao lado de "Tirar foto" e "Colar foto", na guia Fotos e nos formulários de novo e de edição: pessoas, igrejas, contatos e igrejas do Campo. "Tirar foto" abre a câmera; "Subir foto" abre a galeria ou os arquivos do aparelho. A foto nova entra junto das que já existem.
+2. **Imagem que o aparelho não consegue abrir** agora mostra um aviso, em vez de não acontecer nada.
+
+Os botões saem de `fotoBtns`, em `ext.js`. O logo da igreja e a foto em "Editar família" e "Cadastrar várias pessoas" já escolhiam do aparelho e não mudaram. Testes automáticos passaram no Chrome, em tamanho de computador e de celular, com dados fictícios. Falta testar em celular real e no iPhone (Safari).
+
 Entregue na 4.5:
 1. **Pessoa só é ligada por toque:** ao digitar um nome, a lista mostra quem já existe (com igreja, cônjuge e pais). Só liga quem for tocado na lista; sem tocar, entra como cadastro novo, mesmo com nome igual. Vale para filhos, outros parentes, netos, cônjuge, pastor da igreja e "Cadastrar várias pessoas".
 2. **Trocar o nome de quem já está ligado** pergunta se é correção do nome ou outra pessoa.
