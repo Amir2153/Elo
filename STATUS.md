@@ -1,11 +1,24 @@
 # Andamento do Elo
 
-Atualizado em 30/12/2026.
+Atualizado em 02/01/2027.
 
-- **Versão atual:** 4.4 (`elo-v39` em `sw.js`), de 30/12/2026. A anterior, 17.6, equivale à 4.3.
-- **Próxima versão:** 4.5, quando o dono do app pedir.
+- **Versão atual:** 4.5 (`elo-v40` em `sw.js`), de 02/01/2027. A anterior é a 4.4, de 30/12/2026.
+- **Próxima versão:** 4.6, quando o dono do app pedir.
 
 ## Pronto
+Entregue na 4.5:
+1. **Pessoa só é ligada por toque:** ao digitar um nome, a lista mostra quem já existe (com igreja, cônjuge e pais). Só liga quem for tocado na lista; sem tocar, entra como cadastro novo, mesmo com nome igual. Vale para filhos, outros parentes, netos, cônjuge, pastor da igreja e "Cadastrar várias pessoas".
+2. **Trocar o nome de quem já está ligado** pergunta se é correção do nome ou outra pessoa.
+3. **Separar dois cadastros juntados por engano:** aviso na ficha quando alguém aparece como filho de duas famílias, e "Não é a mesma pessoa?" na guia Família. O cadastro atual guarda tudo; o novo recebe só a ligação com a família escolhida. Nada é separado sozinho.
+
+Detalhes para quem for mexer no código:
+- A regra está em `fsWho` e no comentário acima de `FS_N`. `famFind` e `spFind`, que ligavam por nome igual, não existem mais.
+- Nome antigo sem ligação e não alterado fica como está ao salvar: não liga nem duplica.
+- `k.kmp` guarda que a pessoa foi confirmada como uma só em duas famílias.
+- CSV de reunião: a prévia continua perguntando. Cônjuge diferente do que está na ficha, se marcado, entra como pessoa nova.
+
+Testes automáticos passaram no Chrome, em tamanho de computador e de celular, com dados fictícios; os dados da 4.4 abrem sem mudança. Falta testar em celular real, no iPhone (Safari) e entre dois aparelhos reais.
+
 Entregue na 4.4:
 1. **Proteger os dados:** pede armazenamento persistente ao navegador. Se a leitura do cofre falhar, mostra o erro com "Tentar de novo". Se o cofre sumir de um navegador que já teve um, avisa e oferece o backup, em vez de ir direto para a tela de criar cofre.
 2. **Ordenar tarefas** no Início e em Agenda > Tarefas: A a Z (nome do parceiro), data, estado e status (ordem das fases da parceria). Tocar de novo inverte, cada aparelho lembra e o que não tem valor vai para o fim. O Início ganhou "Ver todas".
@@ -14,7 +27,7 @@ Entregue na 4.4:
 
 Testes automáticos passaram no Chrome, em tamanho de computador e de celular, com dados fictícios, inclusive a passagem da 17.6 para a 4.4 sem mudar os dados. Falta testar em celular real, no iPhone (Safari), entre dois aparelhos reais e com o servidor real de sincronia.
 
-Detalhes para quem for mexer no código:
+Detalhes da 4.4:
 - `c.freq.skip` guarda as datas excluídas do contato regular; `c.bdx`, os lembretes de aniversário excluídos. Um aparelho ainda na 17.6 não conhece esses campos e pode recriar o que foi excluído.
 - Mudar a data do aniversário na ficha religa o lembrete.
 

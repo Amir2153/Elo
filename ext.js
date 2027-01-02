@@ -706,7 +706,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 4.4',APP_DATE='30/12/2026';
+const APP_VER='Atualização 4.5',APP_DATE='02/01/2027';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”. A numeração mudou: a 17.6 equivale à 4.3, e depois dela vem a 4.4.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -2315,14 +2315,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
 
 /* ---------- salvar contato ---------- */
 function contactSave(c,v,frm,onSaved){
- const wasP=c?isPartner(c):false,pf=c?c.fase:'';let tg=c;
+ const wasP=c?isPartner(c):false,pf=c?c.fase:'',cj0=c?c.conjuge:'';let tg=c;
  if(c)Object.assign(c,v);
  else{const n=Object.assign({id:newP(),fotos:[],groups:[],notas:'',userStatus:(S.userStatuses||[])[0]||''},inW()?{pais:'',papel:'pessoa',estagio:1,walk:{}}:{pais:'Brasil'},v);W.contacts.push(n);tg=n;U.cid=n.id;goV('pessoas');onSaved&&onSaved(n.id)}
  parcFix(tg,v,wasP,pf);telsPost(tg,false);
  if(!tiposOf(tg).some(isFinPh)){tg.via='';tg.viaIgrejaId=''}else if(tg.via!=='Parceria via igreja')tg.viaIgrejaId='';
  if(tiposOf(tg).length&&!tg.parceiroDesde)tg.parceiroDesde=TODAY;
  if(U.pendFoto){(tg.fotos=tg.fotos||[]).push(U.pendFoto);U.pendFoto=null}
- applyDeps(frm,tg.id);spouseSync(tg);famFresh(tg);famSave(tg,v);syncDates(tg);commit();needTipos(tg)}
+ applyDeps(frm,tg.id);spouseSync(tg,nrmG(cj0)!==nrmG(tg.conjuge));famFresh(tg);famSave(tg,v);syncDates(tg);commit();needTipos(tg)}
 const delContact=id=>()=>{const g0=cById(id)||{},gs=spOf(g0);W.contacts=W.contacts.filter(x=>x.id!==id);W.contacts.forEach(x=>{if(x.conjugeId===id){x.conjugeId='';if(nrmG(x.conjuge)===nrmG(g0.nome)){x.conjuge='';x.anivConjuge=''}}if(gs)(x.fam||[]).forEach(m=>{if(m.pid===gs.id&&m.sp){m.sp='';m.cas='';if(m.ec==='Casado(a)')m.ec=''}});if(Array.isArray(x.fam)){const f=x.fam.filter(m=>m.pid!==id);if(f.length!==x.fam.length)x.fam=f}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);W.churches.forEach(ch=>ch.societies.forEach(s=>{s.leaders=s.leaders.filter(l=>l!==id);if(s.roles)delete s.roles[id];Object.keys(s.yrs||{}).forEach(y=>{const e=s.yrs[y];e.leaders=e.leaders.filter(l=>l!==id);if(e.roles)delete e.roles[id]})}));U.cid=null;commit()};
 const photoExtra=(has)=>`<div class="row" style="margin-top:12px"><label class="btn soft sm" style="cursor:pointer">${ic('camera')} ${has?'Adicionar foto':'Foto'}<input type="file" accept="image/*" hidden id="nfoto"></label><button type="button" class="btn soft sm" data-a="pasteImg">Colar imagem</button><img id="nfprev" alt="" style="display:none;width:56px;height:56px;border-radius:14px;object-fit:cover"><span class="sml mut">No computador: copie a imagem e use Ctrl+V.</span></div>`;
 function contactForm(id,preset={},onSaved){
@@ -2345,25 +2345,27 @@ function simpleContactForm(preset,onSaved){
  depBox(frm,'');parcToggle(frm);const n=frm.elements['f_nome'];if(n){n.focus()}
  if(preset&&preset.nome)n.dispatchEvent(new Event('input',{bubbles:true}))}
 Object.assign(A,{
- fullNewOpen(){const f=$('#frm');if(!f)return;let v={};try{v=readForm(f,U.simpDefs||[])}catch(e){}closeM();U.fullNew=true;contactForm(null,v)}
+ fullNewOpen(){const f=$('#frm');if(!f)return;const pk=(f.elements['f_conjuge']||{dataset:{}}).dataset.pid;let v={};try{v=readForm(f,U.simpDefs||[])}catch(e){}closeM();U.fullNew=true;contactForm(null,v);
+  /* o cônjuge escolhido na lista continua escolhido */
+  const i=pk&&$('#frm').elements['f_conjuge'];if(i){i.dataset.pid=pk;fsMark(i)}}
 });
 function churchForm(id,preset={}){
  const c=id?chById(id):null,fd=id?isF(id):inW();U.pendFoto=null;
  openForm({title:c?'Editar igreja':'Nova igreja',vals:c?fv15(c):Object.assign({pais:fd?'':'Brasil'},preset),defs:fd?fChDefs():sectionDefs(['basico','endereco','parceria'],S.fieldsIgr),
   extra:`<div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="geoChurch">${ic('map')} Localizar pelo endereço</button><span class="sml mut">Usa o OpenStreetMap (precisa de internet). Você também pode digitar latitude e longitude.</span></div>${photoExtra(!!(c&&c.fotos&&c.fotos.length))}`,
-  save:v=>{const wasP=c?isPartner(c):false,pf=c?c.fase:'';let t=c;
+  save:v=>{const wasP=c?isPartner(c):false,pf=c?c.fase:'',ps0=c?c.pastor:'';let t=c;
    if(c)Object.assign(c,v);else{const n=Object.assign({id:newC(),societies:[],tipos:[],fotos:[]},v);if(!n.tipos)n.tipos=[];W.churches.push(n);t=n;U.chid=n.id;goV('igrejas')}
-   parcFix(t,v,wasP,pf);telsPost(t,true);pastorEnsure(t);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
+   parcFix(t,v,wasP,pf);telsPost(t,true);pastorEnsure(t,ps0);if(U.pendFoto){(t.fotos=t.fotos||[]).push(U.pendFoto);U.pendFoto=null}
    commit();needTipos(t)},
   del:c?()=>{W.churches=W.churches.filter(x=>x.id!==id);W.contacts.forEach(p=>{if(p.igrejaId===id)p.igrejaId='';if(p.viaIgrejaId===id){p.viaIgrejaId='';p.via=''}});S.tasks=S.tasks.filter(t=>t.contactId!==id);S.history=S.history.filter(h=>h.contactId!==id);S.gifts=S.gifts.filter(g=>g.contactId!==id);if(S.prayers)S.prayers=S.prayers.filter(p=>p.contactId!==id);U.chid=null;commit()}:null});
  if(fd)paisReq();if(!c){const f=$('#frm');f.dataset.sug='igreja';const n=f.elements['f_name'];if(preset&&preset.name&&n)n.dispatchEvent(new Event('input',{bubbles:true}))}}
 function tabForm(tab,c){
  const ch=isCh(c),defs=blkDefs(tab,fsOf(c,tab).filter(f=>f.vis!==false));
  openForm({title:'Editar '+({basico:'dados básicos',endereco:'endereço',parceria:'parceria',familia:'família'}[tab]),defs,vals:fv15(c),save:v=>{
-  const wasP=isPartner(c),pf=c.fase;Object.assign(c,v);
+  const wasP=isPartner(c),pf=c.fase,cj0=c.conjuge,ps0=c.pastor;Object.assign(c,v);
   if(tab==='basico'||tab==='parceria')parcFix(c,v,wasP,pf);else if(c.fase==='__parc')c.fase=pf;
-  if('tels' in v)telsPost(c,ch);if(ch&&tab==='basico')pastorEnsure(c);
-  if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c);if(tab==='familia'){famFresh(c);famSave(c,v)}syncDates(c)}
+  if('tels' in v)telsPost(c,ch);if(ch&&tab==='basico')pastorEnsure(c,ps0);
+  if(!ch){if(tab==='basico'||tab==='familia')spouseSync(c,nrmG(cj0)!==nrmG(c.conjuge));if(tab==='familia'){famFresh(c);famSave(c,v)}syncDates(c)}
   commit();needTipos(c)}});$('#frm').dataset.cid=c.id;if(isF(c.id))paisReq();
  if(!ch&&tab==='parceria')viaToggle($('#frm'))}
 
@@ -2620,9 +2622,10 @@ document.addEventListener('keydown',e=>{const t=e.target;if(!t||t.name!=='f_igre
  else if(e.key==='Escape'){l.hidden=true}},true);
 
 /* ---------- item 8 · pastor cria o contato ---------- */
-function pastorEnsure(ch){const nm=String(ch&&ch.pastor||'').trim();if(!nm)return;
- const ex=W.contacts.find(x=>nrmG(x.nome)===nrmG(nm)&&(!x.igrejaId||x.igrejaId===ch.id));
- if(ex){if(!ex.igrejaId)ex.igrejaId=ch.id;return}
+function pastorEnsure(ch,was){const nm=String(ch&&ch.pastor||'').trim(),pk=PSK&&pById(PSK);PSK='';if(!nm)return;
+ /* só liga a quem foi tocado na lista; nome igual não basta (4.5) */
+ if(pk&&nrmG(pk.nome)===nrmG(nm)){if(!pk.igrejaId)pk.igrejaId=ch.id;return}
+ if(nrmG(was)===nrmG(nm)&&W.contacts.some(x=>nrmG(x.nome)===nrmG(nm)))return;
  const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
  W.contacts.push({id:newP(),nome:nm,fotos:[],groups:[],notas:'',igrejaId:ch.id,fase:inW()?undefined:first,tipos:[],userStatus:us,pais:ch.pais||(inW()?'':'Brasil'),...(inW()?{papel:'pastor',estagio:1,walk:{}}:{}),cidade:ch.city||'',estado:ch.state||''});
  setTimeout(()=>toast('Contato do pastor "'+nm+'" criado e ligado à igreja.'),400)}
@@ -2657,7 +2660,7 @@ function rzSetup(){const m=$('#modal');const sh=m&&m.querySelector('.sheet');if(
 .socmv{display:flex;gap:2px;align-items:center}.socmv .ib{width:26px;height:26px;font-size:11px}.soc .dgs{cursor:grab;color:#9aa79f;padding:0 4px}.soc.dgo{outline:2px dashed var(--pri,#2f7d5b)}
 .perl{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}.perl .nm{font-weight:800;text-decoration:underline;cursor:pointer}.perl .pr{color:#6b736d;font-size:13px}
 `;document.head.appendChild(st)}
-function bRow(){return `<div class="bt bt2"><input name="b_n" placeholder="Nome"><input name="b_c" placeholder="Cônjuge (opcional)"><input name="b_w" type="tel" placeholder="WhatsApp"><input name="b_s" list="dlBS" placeholder="Sociedade"><input name="b_k" list="dlCargos" placeholder="Cargo"><select name="b_y" aria-label="Ano"><option value="">Ano</option>${yearOpts(0)}</select><span class="bph"><img alt="" hidden><label class="ib sm" title="Escolher foto" style="cursor:pointer">${ic('camera')}<input type="file" accept="image/*" hidden class="bfile"></label><button type="button" class="ib sm" data-a="bPaste" title="Colar imagem da área de transferência">📋</button></span><button type="button" class="ib sm" data-a="bDel" aria-label="Remover">${ic('x')}</button></div>`}
+function bRow(){return `<div class="bt bt2"><input name="b_n" autocomplete="off" placeholder="Nome"><input name="b_c" autocomplete="off" placeholder="Cônjuge (opcional)"><input name="b_w" type="tel" placeholder="WhatsApp"><input name="b_s" list="dlBS" placeholder="Sociedade"><input name="b_k" list="dlCargos" placeholder="Cargo"><select name="b_y" aria-label="Ano"><option value="">Ano</option>${yearOpts(0)}</select><span class="bph"><img alt="" hidden><label class="ib sm" title="Escolher foto" style="cursor:pointer">${ic('camera')}<input type="file" accept="image/*" hidden class="bfile"></label><button type="button" class="ib sm" data-a="bPaste" title="Colar imagem da área de transferência">📋</button></span><button type="button" class="ib sm" data-a="bDel" aria-label="Remover">${ic('x')}</button></div>`}
 function bPhoto(row,u){row.dataset.foto=u;const im=row.querySelector('.bph img');if(im){im.src=u;im.hidden=false}}
 document.addEventListener('change',e=>{const f=e.target;if(f&&f.classList&&f.classList.contains('bfile')&&f.files[0]){const row=f.closest('.bt');shrink(f.files[0],u=>bPhoto(row,u))}});
 Object.assign(A,{
@@ -2675,7 +2678,7 @@ Object.assign(A,{
   <div class="bt bt2 bth"><span>Nome</span><span>Cônjuge</span><span>WhatsApp</span><span>Sociedade</span><span>Cargo</span><span>Ano</span><span>Foto</span><span></span></div>
   <div id="bRows">${[1,2,3,4,5].map(bRow).join('')}</div><datalist id="dlBS"></datalist>
   <div class="row" style="margin-top:6px">${btn('bAdd','+ Linha','','soft sm')}</div>
-  <div class="sml mut" style="margin-top:8px">Cargo e ano em branco usam o valor do grupo. Foto: escolha o arquivo ou cole uma imagem (Ctrl+V com o cursor na linha). Se o cônjuge for preenchido, o cadastro dele(a) é criado junto. Sociedade nova é criada; quem já está cadastrado só é ligado, sem duplicar.</div>
+  <div class="sml mut" style="margin-top:8px">Cargo e ano em branco usam o valor do grupo. Foto: escolha o arquivo ou cole uma imagem (Ctrl+V com o cursor na linha). Se o cônjuge for preenchido, o cadastro dele(a) é criado junto. Sociedade nova é criada; para ligar a quem já está cadastrado, toque no nome na lista que aparece. Sem tocar, entra como pessoa nova.</div>
   <div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeM">Cancelar</button><button class="btn">Cadastrar</button></div></form>`;
   m.classList.add('on');const f=$('#bfrm');bFill();
   f.elements['b_ch'].onchange=bFill;f.elements['b_fase'].onchange=()=>{f.querySelector('.bpt').style.display=f.elements['b_fase'].value==='__parc'?'':'none'};
@@ -2692,7 +2695,7 @@ function socAddMember(ch,name,pid,cargo,yr){
  const y=String(yr||CY());if(!s.yrs[y])s.yrs[y]={leaders:[],roles:{}};const e=s.yrs[y];
  if(!e.leaders.includes(pid))e.leaders.push(pid);e.roles[pid]=e.roles[pid]||cargo||'Membro';socMirror(s)}
 function batchSave(f){
- const g=n=>f.elements[n]?f.elements[n].value.trim():'',rows=[...f.querySelectorAll('#bRows .bt')].map(r=>{const q=n=>r.querySelector('[name='+n+']').value.trim();return{n:q('b_n'),c:q('b_c'),w:q('b_w'),s:q('b_s'),k:q('b_k'),y:q('b_y'),f:r.dataset.foto||''}}).filter(r=>r.n);
+ fsClose();const g=n=>f.elements[n]?f.elements[n].value.trim():'',rows=[...f.querySelectorAll('#bRows .bt')].map(r=>{const q=n=>r.querySelector('[name='+n+']').value.trim();const pk=n=>r.querySelector('[name='+n+']').dataset.pid||'';return{pn:pk('b_n'),pc:pk('b_c'),n:q('b_n'),c:q('b_c'),w:q('b_w'),s:q('b_s'),k:q('b_k'),y:q('b_y'),f:r.dataset.foto||''}}).filter(r=>r.n);
  if(!rows.length){toast('Escreva ao menos um nome.');return}
  const first=(S.phases.find(p=>!p.partner)||{}).id,us=(S.userStatuses||[])[0]||'';
  let chId=g('b_ch'),ch=null;
@@ -2702,14 +2705,16 @@ function batchSave(f){
  else ch=chId?chById(chId):null;
  let fase=g('b_fase'),tipos=[...f.querySelectorAll('input[name=b_t]:checked')].map(x=>x.value);
  const parc=fase==='__parc';if(parc){fase=first;if(!tipos.length){toast('Marque ao menos um tipo de parceria (ou escolha outra fase).');return}}else tipos=[];
- const k0=g('b_k0'),y0=g('b_y0');let novos=0,lig=0;
+ const k0=g('b_k0'),y0=g('b_y0');let novos=0,lig=0;const feitos=[],deCj=[];
  rows.forEach(r=>{
-  let p=S.contacts.find(x=>nrmG(x.nome)===nrmG(r.n)&&(!ch||!x.igrejaId||x.igrejaId===ch.id));
+  /* liga só a quem foi tocado na lista, ou ao cônjuge que outra linha deste mesmo lote acabou de criar */
+  let p=r.pn&&pById(r.pn);const k=p?-1:deCj.findIndex(x=>nrmG(x.nome)===nrmG(r.n)&&(!r.c||nrmG(x.conjuge)===nrmG(r.c)));
   if(p){lig++;if(ch&&!p.igrejaId)p.igrejaId=ch.id}
-  else{p={id:'p'+uid(),nome:r.n,fotos:[],groups:[],notas:'',igrejaId:ch?ch.id:'',fase,tipos:tipos.slice(),userStatus:us,pais:'Brasil'};if(tipos.length)p.parceiroDesde=TODAY;S.contacts.push(p);novos++}
+  else if(k>=0)p=deCj.splice(k,1)[0]
+  else{p={id:'p'+uid(),nome:r.n,fotos:[],groups:[],notas:'',igrejaId:ch?ch.id:'',fase,tipos:tipos.slice(),userStatus:us,pais:'Brasil'};if(tipos.length)p.parceiroDesde=TODAY;S.contacts.push(p);feitos.push(p);novos++}
   if(r.f){(p.fotos=p.fotos||[]).push(r.f)}
   if(r.w){const t=Array.isArray(p.tels)?p.tels:telsOf(p,false);if(!t.some(x=>digits(x.n)===digits(r.w)))t.push({id:uid(),l:t.length?'WhatsApp':'Telefone / WhatsApp',n:r.w});p.tels=t;telsPost(p,false)}
-  if(r.c){p.conjuge=r.c;try{spouseSync(p)}catch(e){}}
+  if(r.c&&!(spOf(p)&&!r.pc&&nrmG(spOf(p).nome)===nrmG(r.c))){const mu=nrmG(p.conjuge)!==nrmG(r.c),q=r.pc?null:feitos.find(x=>x!==p&&!x.conjugeId&&nrmG(x.nome)===nrmG(r.c)),n0=S.contacts.length;p.conjuge=r.c;SPK=r.pc||(q?q.id:'');try{spouseSync(p,mu)}catch(e){}SPK='';if(S.contacts.length>n0)deCj.push(S.contacts[S.contacts.length-1])}
   if(ch&&r.s)socAddMember(ch,r.s,p.id,r.k||k0||'Membro',r.y||y0);
   try{syncDates(p)}catch(e){}});
  closeM();U.view='contatos';U.sub.contatos=ch?'igrejas':'pessoas';if(ch){U.chid=ch.id;U.ctab='resumo'}commit();
@@ -4085,7 +4090,7 @@ function mtSheet(){
  ${P.length?`<div class="mtb"><h4 class="fsec">Pedidos de oração (${P.length})</h4>${P.map(([i,n])=>{const v=i.v,op=prOpenL().filter(p=>{const w=mtWho(M,i.w);return p.contactId===w||p.contactId===M.p||p.contactId===M.c});return row(i,n,mte(n,'title',v.title,{b:1,one:1,l:'Pedido'})+mte(n,'text',v.text,{l:'Detalhes',p:'Detalhes (opcional)'})+mteL('Por quem orar',mte(n,'who',v.who,{one:1,l:'Por quem orar',p:'Se for outra pessoa (opcional)'})),
   `${i.md!=='new'?`<div class="sml">${i.md==='ans'?'O arquivo diz que foi respondido':'É a atualização de um pedido'}. Ligar ao pedido: <select data-c="mtF" data-i="${n}" data-f="lk"><option value="">Guardar como pedido ${i.md==='ans'?'respondido novo':'novo'}</option>${op.map(p=>`<option value="${esc(p.id)}"${i.lk===p.id?' selected':''}>${esc(p.title)}</option>`).join('')}</select></div>`:''}<div class="mtg">${sel(n,'grau',PR_G,v.grau)}${inp(n,'date','date',v.date)}${wSel(i,n)}</div>`)}).join('')}</div>`:''}
  ${Cd.length?`<div class="mtb"><h4 class="fsec">Dados para a ficha (${Cd.length})</h4>${Cd.map(([i,n])=>{const o=i.o;if(i.on===undefined)i.on=o.mode==='fill'||o.mode==='kids'||o.mode==='note';const val=i.v.val;if(o.mode==='same')return `<div class="mti off"><label class="chk mtk"><input type="checkbox" disabled></label><div class="grow"><b>${esc(i.v.label)}</b><div class="sml mut">${esc(i.v.val)}: já está igual na ficha.</div></div></div>`;
-  return row(i,n,`<b>${esc(i.v.label)}</b>`,`${mte(n,'val',val,{l:i.v.label})}${o.mode==='kids'?mtKids(o,n):''}${o.mode==='fill'&&o.sp?mtAskP(o.sp):''}${o.mode==='diff'?`<div class="sml mtw">Na ficha está: ${esc(txPlain(o.cur))}. Só marque se quiser trocar.</div>`:o.mode==='note'?'<div class="sml mut">Não há um campo certo para isto. Será acrescentado no fim das Notas.</div>':''}<div class="sml mut">Ficha de ${esc(mtLab(M,i))}</div>`)}).join('')}</div>`:''}
+  return row(i,n,`<b>${esc(i.v.label)}</b>`,`${mte(n,'val',val,{l:i.v.label})}${o.mode==='kids'?mtKids(o,n):''}${o.mode==='fill'&&o.sp?mtAskP(o.sp):''}${o.mode==='diff'?`<div class="sml mtw">Na ficha está: ${esc(txPlain(o.cur))}. Só marque se quiser trocar.${o.f&&o.f.k==='conjuge'&&W.contacts.some(x=>nrmG(x.nome)===nrmG(o.val))?' Já existe um cadastro com esse nome: se marcar, entra como pessoa nova.':''}</div>`:o.mode==='note'?'<div class="sml mut">Não há um campo certo para isto. Será acrescentado no fim das Notas.</div>':''}<div class="sml mut">Ficha de ${esc(mtLab(M,i))}</div>`)}).join('')}</div>`:''}
  <div class="sh-f">${M.p?'':'<span class="sml mtw">Escolha primeiro de quem é.</span>'}<span class="sp"></span><button type="button" class="btn ghost" data-a="mtClose">Cancelar</button><button type="button" class="btn" data-a="mtSave"${M.p?'':' disabled'}>Salvar no Elo</button></div></div>`;
  d.classList.add('on');const sh=d.querySelector('.sheet');if(sh)sh.scrollTop=y}
 C.mtOn=el=>{const i=U.mt.it[+el.dataset.i];i.on=el.checked;el.closest('.mti').classList.toggle('off',!el.checked);if(i.fl)mtSheet()};
@@ -4234,10 +4239,6 @@ function kinTxt(c,only){const {P,K,pl,kl}=kinParts(c),o=[],s=spOf(c),a=P.map(nmS
 const kinLine=(c,only)=>{const t=kinTxt(c,only);return t?`<span class="kinl">${only==='up'?ic('kid')+' ':''}${esc(t)}</span>`:''};
 /* traz para a lista da família o nome e a data que estão hoje no cadastro de cada um */
 function famFresh(c){(c&&Array.isArray(c.fam)?c.fam:[]).forEach(m=>{const p=m.pid&&pById(m.pid);if(!p)return;if(m.nome!==p.nome)m.nome=p.nome;if(p.aniv&&m.aniv!==p.aniv)m.aniv=p.aniv})}
-/* cadastro que já existe para um nome digitado na família. Nome solto só vale na mesma igreja, para não ligar o Tito errado */
-function famFind(c,nome){const n=nrmG(nome);if(!n)return null;const s=spOf(c),L=W.contacts.filter(x=>x.id!==c.id&&(!s||x.id!==s.id)&&nrmG(x.nome)===n);if(!L.length)return null;
- const mine=new Set([c,s].flatMap(x=>((x&&x.fam)||[]).map(m=>m.pid)).filter(Boolean));
- return L.find(x=>mine.has(x.id))||(c.igrejaId&&L.find(x=>x.igrejaId===c.igrejaId))||(n.split(/\s+/).length>1&&L.length===1?L[0]:null)}
 
 /* ---------- 17.1 · filhos vindos do CSV ---------- */
 /* "Juan (22/03, 7 anos), Isaac (15/04)" vira nome + aniversário. ref = data da reunião, para achar o ano pela idade */
@@ -4551,7 +4552,7 @@ function kinView(c,kids){
  const info=(p,m)=>{const an=(p&&p.aniv)||m.aniv,ag=ageTxt(an),s=p&&spOf(p),sn=s?s.nome:(p&&p.conjuge)||m.sp,ec=m.ec&&m.ec!=='Casado(a)'?m.ec:sn?'Casado(a)':m.ec||'',cas=(p&&p.anivCasamento)||m.cas;
   return[an?`<span class="nw">${ic('cake')} ${fdm(an)}</span>`:'',ag,ec==='Casado(a)'?`<span class="nw">${ic('heart')} Casado(a)</span>${sn?' com '+esc(sn):''}${cas?' · '+fd(cas):''}`:esc(ec)]};
  return `<div class="kinL">${a.map(m=>{const p=m.pid&&pById(m.pid),nm=p?nmS(p):nmOf(m),rel=kids?'':esc(m.rel==='Esposa'||m.rel==='Marido'?'Cônjuge':m.rel==='Pai/Mãe'&&p?parLab(p):m.rel||'');
-  return row(p,nm,[rel].concat(info(p,m)),p?'':`<span class="sml mut" style="display:block">Sem cadastro no Elo.</span><span class="row" style="margin-top:4px;gap:6px">${btn('famLoDel','Remover da família',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'ghost sm')}${btn('famLoNew','Criar contato',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'soft sm')}</span>`)}).join('')}${au.map(o=>row(o.p,o.p.nome,[esc(o.rel+(o.via?', '+o.via:''))].concat(info(o.p,{}).slice(0,o.via.startsWith('cônjuge')?2:3)))).join('')}</div>`}
+  return row(p,nm,[rel].concat(info(p,m)),p?(isPar(m)||spOf(c)===p?'':`<button type="button" class="lnk fspl" data-a="famSplit" data-id="${esc(c.id)}" data-k="${esc(p.id)}">Não é a mesma pessoa?</button>`):`<span class="sml mut" style="display:block">Sem cadastro no Elo.</span><span class="row" style="margin-top:4px;gap:6px">${btn('famLoDel','Remover da família',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'ghost sm')}${btn('famLoNew','Criar contato',`data-id="${esc(c.id)}" data-m="${esc(m.id)}"`,'soft sm')}</span>`)}).join('')}${au.map(o=>row(o.p,o.p.nome,[esc(o.rel+(o.via?', '+o.via:''))].concat(info(o.p,{}).slice(0,o.via.startsWith('cônjuge')?2:3)))).join('')}</div>`}
 
 /* ---------- 17.1 · edição da família ---------- */
 const fxDate=(n,v,t)=>`<span class="fxd"><input type="date" name="${n}" title="${t}" aria-label="${t}" value="${esc(v||'')}"><span class="fxa"></span></span>`;
@@ -4589,26 +4590,6 @@ function famApply(c,v){
  const rem=old.filter(o=>!nw.some(n=>(o.pid&&n.pid===o.pid)||n.id===o.id));
  rem.forEach(o=>{const p=o.pid&&S.contacts.find(x=>x.id===o.pid);if(p&&Array.isArray(p.fam))p.fam=p.fam.filter(x=>x.pid!==c.id)});
  c.fam=nw;KIN=null;return{rem:rem.filter(isKid),nov:new Set(nw.filter(n=>!n.pid&&!old.some(o=>o.id===n.id&&nrmG(o.nome)===nrmG(n.nome))).map(n=>n.id))}}
-/* liga cada linha da família ao cadastro. nov = linhas que podem criar cadastro novo; nome que sobrou de um contato excluído não recria nada */
-function famSync(c,nov){
- const pr=[];if(!Array.isArray(c.fam))return pr;const sp=spOf(c),made=[];KIN=null;
- c.fam.forEach(m=>{const gk=m.g;delete m.g;
-  if(!m.nome&&!m.pid)return;let p=m.pid&&S.contacts.find(x=>x.id===m.pid);
-  if(!p){if(badNm(m.nome))return;p=famFind(c,m.nome);if(!p&&!(nov&&nov.has(m.id)))return}
-  if(!p){p=kinNew(c,m.nome,m.aniv);made.push(p.nome)}
-  else if(m.nome&&nrmG(p.nome)!==nrmG(m.nome)&&m.pid)p.nome=m.nome;
-  m.pid=p.id;m.nome=p.nome;
-  if(m.foto){(p.fotos=p.fotos||[]).unshift(m.foto)}delete m.foto;
-  if(m.aniv)p.aniv=m.aniv;else if(p.aniv)m.aniv=p.aniv;
-  p.fam=Array.isArray(p.fam)?p.fam:[];
-  const back=par=>{if(!p.fam.some(x=>x.pid===par.id))p.fam.push({id:uid(),nome:par.nome,rel:isKid(m)?parRel(par):(REL_INV[m.rel]||'Outro'),aniv:'',pid:par.id})};
-  back(c);if(isKid(m)&&sp&&(sp.fam||[]).some(x=>isKid(x)&&x.pid===p.id))back(sp);
-  if(m.ec==='Casado(a)'){if(m.sp&&nrmG(p.conjuge)!==nrmG(m.sp)){p.conjuge=m.sp;try{spouseSync(p)}catch(e){}}
-   if(m.cas&&m.cas!==p.anivCasamento){p.anivCasamento=m.cas;const s=spOf(p);if(s)s.anivCasamento=m.cas}}
-  KIN=null;(gk||[]).forEach(g=>{let k=kidsOf(p).find(x=>nmSame(x.nome,g.nome)===2)||famFind(p,g.nome);if(!k){k=kinNew(p,g.nome,g.aniv);made.push(k.nome)}else if(anivFill(k,g.aniv))k.aniv=g.aniv;kidLink(p,k);try{syncDates(k)}catch(e){}});if(gk&&gk.length)pr.push(p.id);
-  try{syncDates(p)}catch(e){}});
- {const seen=new Set();c.fam=c.fam.filter(m=>!m.pid||(!seen.has(m.pid)&&seen.add(m.pid)))}
- KIN=null;if(made.length)toast('Criei o cadastro de '+made.join(', ')+' (ligado à família).');return pr}
 
 /* ---------- 17.1 · reproduzir a família para o cônjuge ---------- */
 function spDiff(c,rem){const s=c&&spOf(c);if(!s)return null;const sf=(s.fam||[]).filter(isKid),K=(c.fam||[]).filter(m=>isKid(m)&&m.pid&&cById(m.pid)),no=c.nsp||[],it=[],lk=m=>sf.find(x=>x.pid===m.pid);
@@ -4709,7 +4690,7 @@ function mtSaveC(M,n){M.pc=new Map();KIN=null;const both=[];
     if(!relNow(c,p)){c.fam.push({id:uid(),nome:p.nome,rel:k.rel,aniv:p.aniv||'',pid:p.id});p.fam=(p.fam||[]).slice();if(!p.fam.some(m=>m.pid===c.id))p.fam.push({id:uid(),nome:c.nome,rel:REL_INV[k.rel]||'Outro',aniv:'',pid:c.id});KIN=null}});
    if(nt.length)note(c,(o.par?'Parentes: ':'Filhos: ')+nt.join('; ')+tail);return}
   if(o.f.k==='conjuge'){let x=null;if(o.sp){x=get(o.sp,c);if(!x)return}const old=spOf(c);if(old&&old!==x&&!o.sp){old.conjugeId='';old.conjuge=''}c.conjuge=x?x.nome:o.val;c.conjugeId=x?x.id:'';if(x){x.fam=(x.fam||[]).filter(m=>m.pid!==c.id);const q=spOf(x);if(q&&q!==c)q.conjugeId=''}
-   spouseSync(c);famFresh(c);syncDates(c);KIN=null;return}
+   spouseSync(c,!x);famFresh(c);syncDates(c);KIN=null;return}
   c[o.f.k]=o.val;if(!isCh(c)){const s=spOf(c);if(o.f.k==='anivConjuge'&&s){s.aniv=o.val;syncDates(s)}if(o.f.k==='aniv'&&s)s.anivConjuge=o.val;syncDates(c)}});
  both.forEach(([a,b])=>{const c=cById(a),s=c&&spOf(c),k=cById(b);if(s&&k&&!kidsOf(s).includes(k)){if((s.fam||[]).some(m=>m.pid===k.id))kinCut(s,k);kidLink(s,k)}});KIN=null}
 {const st=document.createElement('style');st.textContent=`
@@ -5219,23 +5200,28 @@ document.addEventListener('change',e=>{const el=e.target;if(el.name!=='phf'||!el
 const ph0=p=>p&&p.fotos&&p.fotos[0]||'';
 
 /* ---------- 17.5 · Editar família: procurar quem já existe, em todos os campos de nome ---------- */
-const FS_N=['fx_n','gx_n','fx_sp','f_conjuge'];
+/* 4.5 · regra: um nome só é ligado a um cadastro que já existe quando alguém toca nele na lista.
+   Digitar e não tocar cria cadastro novo, mesmo com nome igual. Nome antigo, sem ligação e não alterado, fica como está. */
+const FS_N=['fx_n','gx_n','fx_sp','f_conjuge','f_pastor','b_n','b_c'],fsF=i=>i.closest('#frm,#bfrm'),fsSpf=i=>['fx_sp','f_conjuge','b_c'].includes(i.name);
 const fsPid=i=>i.name==='fx_n'?i.closest('.fxr').querySelector('[name=fx_pid]').value:i.name==='gx_n'?i.closest('.fxgr').querySelector('[name=gx_pid]').value:i.dataset.pid||'';
-const fsMe=f=>{const c=f.dataset.cid&&cById(f.dataset.cid);if(c)return c;const g=f.elements['f_igrejaId'];return{id:f.dataset.cid||'',nome:(f.elements['f_nome']||{}).value||'',igrejaId:g?g.value:'',fam:[]}};
-/* cadastro que a regra do cônjuge acha sozinha para um nome */
-function spFind(tg,name){const L=W.contacts.filter(x=>x.id!==tg.id&&nrmG(x.nome)===nrmG(name)&&(!x.conjugeId||x.conjugeId===tg.id||!cById(x.conjugeId)));return L.find(x=>x.conjugeId===tg.id)||L.find(x=>tg.igrejaId&&x.igrejaId===tg.igrejaId)||(L.length===1&&(nmKey(name).split(/\s+/).length>1||!tg.igrejaId||!L[0].igrejaId)?L[0]:null)}
+const fsMe=f=>{const c=f.dataset.cid&&cById(f.dataset.cid);if(c)return c;const g=f.elements['f_igrejaId']||f.elements['b_ch'];return{id:f.dataset.cid||'',nome:(f.elements['f_nome']||{}).value||'',igrejaId:g?g.value:'',fam:[]}};
 /* de quem é a linha: o dono da ficha, ou o filho quando o campo é de neto ou de cônjuge do filho */
-function fsOwn(i,f){const me=fsMe(f);if(i.name==='fx_n'||i.name==='f_conjuge')return me;const r=i.closest('.fxr'),p=pById(r.querySelector('[name=fx_pid]').value);return p||{id:'',nome:r.querySelector('[name=fx_n]').value,igrejaId:me.igrejaId,fam:[]}}
-function fsWho(i,f){const v=i.value.trim(),pid=fsPid(i),p=pid&&pById(pid),o=fsOwn(i,f),spf=i.name==='fx_sp'||i.name==='f_conjuge';if(!v)return{v};
+function fsOwn(i,f){const me=fsMe(f);if(['fx_n','f_conjuge','f_pastor','b_n'].includes(i.name))return me;if(i.name==='b_c'){const b=i.closest('.bt').querySelector('[name=b_n]');return pById(b.dataset.pid)||{id:'',nome:b.value,igrejaId:me.igrejaId,fam:[]}}const r=i.closest('.fxr'),p=pById(r.querySelector('[name=fx_pid]').value);return p||{id:'',nome:r.querySelector('[name=fx_n]').value,igrejaId:me.igrejaId,fam:[]}}
+/* ok = ligado; ren = muda o nome do cadastro ligado; lo = nome antigo sem ligação; nw = cadastro novo (same = quem já tem o mesmo nome) */
+function fsWho(i,f){const v=i.value.trim(),pid=fsPid(i),p=pid&&pById(pid),o=fsOwn(i,f),spf=fsSpf(i);if(!v)return{v};
  if(p&&nrmG(p.nome)===nrmG(v))return{v,p,ok:1};const cur=spf&&o.id&&spOf(o);if(cur&&nrmG(cur.nome)===nrmG(v))return{v,p:cur,ok:1};
- if(i.dataset.nw==='1')return{v,nw:1};const A0=W.contacts.filter(x=>x.id!==o.id&&nrmG(x.nome)===nrmG(v)),a=spf?spFind(o,v):famFind(o,v);
- if(p&&!A0.length)return{v,p,ren:1};if(a)return{v,p:a,au:1};return A0.length?{v,amb:A0}:{v,nw:1}}
-const fsCh=p=>(chById(p.igrejaId)||{}).name||'',fsSp=p=>{const s=spOf(p),n=s?s.nome:p.conjuge;return n?'casado(a) com '+n:''};
-function fsMark(i){const f=i.closest('#frm');if(!f)return;const r=i.name==='f_conjuge'||i.name==='fx_sp'?i.parentElement:i.name==='gx_n'?i.closest('.fxgr'):i.closest('.fxr').querySelector('.fxm');let b=i.name==='fx_n'?r.nextElementSibling:r.querySelector(':scope>.fst');
- if(!b||!b.classList.contains('fst')){b=document.createElement('div');b.className='fst';i.name==='fx_n'?r.after(b):r.append(b)}
- const w=fsWho(i,f),n=p=>esc(p.nome)+(fsCh(p)?' · '+esc(fsCh(p)):'');b.classList.toggle('new',!!w.nw&&!!w.v);b.classList.toggle('amb',!!w.amb);
- b.innerHTML=!w.v?'':w.ok?`${ic('check')} Cadastro: ${n(w.p)}`:w.ren?`O cadastro “${esc(w.p.nome)}” passa a se chamar “${esc(w.v)}”.`:w.au?`${ic('check')} Já existe: será ligado a ${n(w.p)}.${i.name==='fx_n'||i.name==='gx_n'?' <button type="button" class="lnk" data-a="fsNew">É outra pessoa</button>':''}`:w.amb?`Já existe ${w.amb.length===1?'um cadastro':'mais de um cadastro'} com este nome. Escolha na lista ou responda ao salvar.`:'Novo contato: o cadastro será criado ao salvar.'}
-A.fsNew=(d,e)=>{const b=e.target.closest('.fst'),i=(b.closest('.fxgr')||b.closest('.fxr')).querySelector(b.closest('.fxgr')?'[name=gx_n]':'[name=fx_n]');i.dataset.nw='1';fsMark(i)};
+ const same=W.contacts.filter(x=>x.id!==o.id&&nrmG(x.nome)===nrmG(v));if(i.dataset.nw==='1')return{v,nw:1,same};
+ if(p&&i.name==='fx_n')return{v,p,ren:1};
+ if((f.dataset.cid&&i.name!=='gx_n'&&nrmG(i.defaultValue)===nrmG(v))||(spf&&o.id&&nrmG(o.conjuge)===nrmG(v)))return{v,lo:1,same};
+ return{v,nw:1,same}}
+const fsCh=p=>(chById(p.igrejaId)||{}).name||'',fsSp=p=>{const s=spOf(p),n=s?s.nome:p.conjuge;return n?'casado(a) com '+n:''},fsPa=p=>parentsOf(p).length?kinTxt(p,'up'):'',fsId=p=>[fsCh(p)||'sem igreja',fsSp(p),fsPa(p)].filter(Boolean).join(' · ');
+function fsMark(i){const f=fsF(i);if(!f)return;const bt=i.closest('.bt'),r=bt||(['f_conjuge','fx_sp','f_pastor'].includes(i.name)?i.parentElement:i.name==='gx_n'?i.closest('.fxgr'):i.closest('.fxr').querySelector('.fxm'));let b=i.name==='fx_n'?r.nextElementSibling:r.querySelector(':scope>.fst'+(bt?'[data-n='+i.name+']':''));
+ if(!b||!b.classList.contains('fst')){b=document.createElement('div');b.className='fst';if(bt)b.dataset.n=i.name;i.name==='fx_n'?r.after(b):r.append(b)}
+ const w=fsWho(i,f),n=p=>esc(p.nome)+(fsCh(p)?' · '+esc(fsCh(p)):''),lk=(a,t)=>` <button type="button" class="lnk" data-a="${a}">${t}</button>`,S0=w.same||[];b._i=i;b.classList.toggle('new',!!w.nw&&!S0.length);b.classList.toggle('amb',!!w.ren||!!w.lo||(!!w.nw&&!!S0.length));
+ const tem=S0.length?`Já existe ${S0.length===1?'<b>'+esc(S0[0].nome)+'</b> ('+esc(fsId(S0[0]))+')':S0.length+' cadastros com este nome'}. Se for a mesma pessoa, toque no nome na lista.${lk('fsSee','Ver a lista')}`:'';
+ b.innerHTML=!w.v?'':w.ok?`${ic('check')} Ligado a: ${n(w.p)}`:w.ren?`O cadastro “${esc(w.p.nome)}” passa a se chamar “${esc(w.v)}”.${lk('fsNew','É outra pessoa')}`:w.lo?`Nome sem cadastro ligado. ${tem}${lk('fsNew','Criar cadastro novo')}`:`<b>Pessoa nova:</b> o cadastro será criado ao salvar. ${tem}`}
+A.fsNew=(d,e)=>{const i=e.target.closest('.fst')._i;i.dataset.nw='1';fsMark(i)};
+A.fsSee=(d,e)=>{const i=e.target.closest('.fst')._i;i.focus();fsOpen(i)};
 let FSO=null;
 function fsBox(){let b=$('#fsl');if(!b){b=document.createElement('div');b.id='fsl';b.setAttribute('role','listbox');document.body.appendChild(b);b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',e=>{e.stopPropagation();const x=e.target.closest('[data-id]');if(x&&FSO)fsPick(FSO.i,pById(x.dataset.id))})}return b}
 const fsClose=()=>{const b=$('#fsl');if(b){b.classList.remove('on');b.innerHTML=''}FSO=null};
@@ -5243,31 +5229,39 @@ function fsPos(){if(!FSO)return;if(!FSO.i.isConnected){fsClose();return}const b=
 /* começo do nome primeiro; entre iguais, família e mesma igreja primeiro */
 function fsHits(i,f){const q=i.value.trim();if(!q)return[];const o=fsOwn(i,f),me=fsMe(f),s=spOf(me),fam=new Set([me,s,o].flatMap(x=>((x&&x.fam)||[]).map(m=>m.pid)).filter(Boolean)),bo=c=>(fam.has(c.id)?0:me.igrejaId&&c.igrejaId===me.igrejaId?1:2);
  const L=W.contacts.filter(c=>c.id!==me.id&&c.id!==o.id).map(c=>({c,k:pkItem(c.id,c.nome)}));let R=L.map(x=>[x,pkRank(q,x.k)]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]||bo(a[0].c)-bo(b[0].c)||nmKey(a[0].c.nome).localeCompare(nmKey(b[0].c.nome),'pt')).map(x=>x[0]);if(!R.length)R=pkFind(q,L);return R.slice(0,12).map(x=>x.c)}
-function fsOpen(i){const f=i.closest('#frm');if(!f)return;const R=fsHits(i,f);if(!R.length){fsClose();return}const b=fsBox();FSO={i,R,n:-1};
- b.innerHTML=`<div class="pkn">Já cadastrados: toque para ligar</div>${R.map((c,n)=>`<div class="pko" role="option" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}</b><small>${esc([fsCh(c),fsSp(c)].filter(Boolean).join(' · ')||'Sem igreja')}</small></div></div>`).join('')}`;b.classList.add('on');b.scrollTop=0;fsPos()}
-function fsPick(i,p){fsClose();if(!p||!i.isConnected)return;const f=i.closest('#frm');i.value=p.nome;delete i.dataset.nw;const img=(l,x)=>{if(l&&ph0(x)&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=`<img src="${ph0(x)}" alt="">`};
+function fsOpen(i){const f=fsF(i);if(!f)return;const R=fsHits(i,f);if(!R.length){fsClose();return}const b=fsBox();FSO={i,R,n:-1};
+ b.innerHTML=`<div class="pkn">Já cadastrados. Toque no nome só se for a mesma pessoa; sem tocar, entra como nova.</div>${R.map((c,n)=>`<div class="pko" role="option" data-id="${c.id}">${avatar(c)}<div class="grow"><b>${esc(c.nome)}</b><small>${esc(fsId(c))}</small></div></div>`).join('')}`;b.classList.add('on');b.scrollTop=0;fsPos()}
+function fsPick(i,p){fsClose();if(!p||!i.isConnected)return;const f=fsF(i);i.value=p.nome;['nw','rn','two'].forEach(k=>delete i.dataset[k]);const img=(l,x)=>{if(l&&ph0(x)&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=`<img src="${ph0(x)}" alt="">`};
  if(i.name==='fx_n'){const r=i.closest('.fxr'),g=n=>r.querySelector('[name='+n+']');if(g('fx_pid').value!==p.id){/* a linha passa a ser de outra pessoa: nada da anterior fica */if(g('fx_pid').value){g('fx_a').value='';g('fx_e').value='';g('fx_sp').value='';g('fx_sp').dataset.pid='';g('fx_c').value='';r.querySelector('.fxs').style.display='none';r.querySelectorAll('.fxph').forEach(l=>{l.querySelector('input[type=hidden]').value='';l.querySelector('.fxi').innerHTML=ic('camera')})}
-   g('fx_id').value=uid();g('fx_pid').value=p.id;const x=r.querySelector('.fxg');if(x){x.querySelectorAll('.fxgr[data-ex]').forEach(y=>y.remove());const K=kidsOf(p);x.querySelector('.fxgb').insertAdjacentHTML('beforebegin',K.map(fxgRow).join(''));if(K.length)x.classList.remove('vz')}}if(p.aniv)g('fx_a').value=p.aniv;img(r.querySelector('.fxm>.fxph'),p);const s=spOf(p),sn=s?s.nome:p.conjuge||'';if(sn&&!g('fx_sp').value){g('fx_e').value='Casado(a)';r.querySelector('.fxs').style.display='flex';g('fx_sp').value=sn;if(s){g('fx_sp').dataset.pid=s.id;img(r.querySelector('.fxs .fxph'),s)}if(p.anivCasamento)g('fx_c').value=p.anivCasamento;fsMark(g('fx_sp'))}fxgT(r)}
+   g('fx_id').value=uid();g('fx_pid').value=p.id;i.dataset.pk='1';const x=r.querySelector('.fxg');if(x){x.querySelectorAll('.fxgr[data-ex]').forEach(y=>y.remove());const K=kidsOf(p);x.querySelector('.fxgb').insertAdjacentHTML('beforebegin',K.map(fxgRow).join(''));if(K.length)x.classList.remove('vz')}}if(p.aniv)g('fx_a').value=p.aniv;img(r.querySelector('.fxm>.fxph'),p);const s=spOf(p),sn=s?s.nome:p.conjuge||'';if(sn&&!g('fx_sp').value){g('fx_e').value='Casado(a)';r.querySelector('.fxs').style.display='flex';g('fx_sp').value=sn;if(s){g('fx_sp').dataset.pid=s.id;img(r.querySelector('.fxs .fxph'),s)}if(p.anivCasamento)g('fx_c').value=p.anivCasamento;fsMark(g('fx_sp'))}fxgT(r)}
  else if(i.name==='gx_n'){const r=i.closest('.fxgr');r.querySelector('[name=gx_pid]').value=p.id;if(p.aniv)r.querySelector('[name=gx_a]').value=p.aniv;img(r.querySelector('.fxph'),p)}
- else{i.dataset.pid=p.id;img(i.parentElement.parentElement.querySelector('.fxph'),p)}
+ else{i.dataset.pid=p.id;if(i.name==='fx_sp'||i.name==='f_conjuge')img(i.parentElement.parentElement.querySelector('.fxph'),p)}
  f.querySelectorAll('input[type=date]').forEach(ageRefresh);fsMark(i)}
-document.addEventListener('input',e=>{const i=e.target;if(!i.name||!FS_N.includes(i.name)||!i.closest('#frm'))return;delete i.dataset.nw;if(i.name==='gx_n'&&!i.closest('.fxgr').dataset.ex){const h=i.closest('.fxgr').querySelector('[name=gx_pid]');h.value=''}if(i.dataset.pid&&i.dataset.pid!==''&&nrmG((pById(i.dataset.pid)||{}).nome)!==nrmG(i.value))i.dataset.pid='';fsOpen(i);fsMark(i);if(i.name==='fx_n')fxgT(i.closest('.fxr'))});
-document.addEventListener('focusin',e=>{const i=e.target;if(FSO&&FSO.i!==i)fsClose();if(i.name&&FS_N.includes(i.name)&&i.closest('#frm')&&i.value.trim()&&!fsPid(i)&&!fsWho(i,i.closest('#frm')).ok)fsOpen(i)});
+/* escolheu na lista e depois mudou o nome: desfaz a escolha e o que veio com ela */
+function fsUn(i){const r=i.closest('.fxr'),g=n=>r.querySelector('[name='+n+']'),p=pById(g('fx_pid').value);if(i.dataset.pk!=='1'||!p||nrmG(p.nome)===nrmG(i.value))return;delete i.dataset.pk;g('fx_pid').value='';g('fx_id').value=uid();
+ if(g('fx_a').value===(p.aniv||''))g('fx_a').value='';const s=spOf(p),sn=s?s.nome:p.conjuge||'',ico=l=>{if(l&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=ic('camera')};ico(r.querySelector('.fxm>.fxph'));
+ if(sn&&nrmG(g('fx_sp').value)===nrmG(sn)){g('fx_e').value='';g('fx_sp').value='';g('fx_sp').dataset.pid='';g('fx_c').value='';r.querySelector('.fxs').style.display='none';ico(r.querySelector('.fxs .fxph'));fsMark(g('fx_sp'))}
+ r.querySelectorAll('.fxgr[data-ex]').forEach(x=>x.remove());r.querySelectorAll('input[type=date]').forEach(ageRefresh)}
+document.addEventListener('input',e=>{const i=e.target;if(!i.name||!FS_N.includes(i.name)||!fsF(i))return;['nw','rn','two'].forEach(k=>delete i.dataset[k]);if(i.name==='fx_n')fsUn(i);if(i.name==='gx_n'&&!i.closest('.fxgr').dataset.ex){const h=i.closest('.fxgr').querySelector('[name=gx_pid]');h.value=''}if(i.dataset.pid&&i.dataset.pid!==''&&nrmG((pById(i.dataset.pid)||{}).nome)!==nrmG(i.value))i.dataset.pid='';fsOpen(i);fsMark(i);if(i.name==='fx_n')fxgT(i.closest('.fxr'))});
+document.addEventListener('focusin',e=>{const i=e.target;if(FSO&&FSO.i!==i)fsClose();if(i.name&&FS_N.includes(i.name)&&fsF(i)&&i.value.trim()&&!fsPid(i)){const w=fsWho(i,fsF(i));if(!w.ok)fsOpen(i);if(w.lo)fsMark(i)}});
 document.addEventListener('focusout',e=>{const i=e.target;if(FSO&&FSO.i===i)setTimeout(()=>{if(FSO&&FSO.i===i&&document.activeElement!==i)fsClose()},150)});
 document.addEventListener('keydown',e=>{if(!FSO||e.target!==FSO.i)return;const L=[...$('#fsl').querySelectorAll('.pko')];if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();FSO.n=(FSO.n+(e.key==='ArrowDown'?1:-1)+L.length)%L.length;if(FSO.n<0)FSO.n=0;L.forEach((x,k)=>x.classList.toggle('on',k===FSO.n));L[FSO.n].scrollIntoView({block:'nearest'})}else if(e.key==='Enter'&&FSO.n>=0){e.preventDefault();fsPick(FSO.i,FSO.R[FSO.n])}else if(e.key==='Escape'){e.stopPropagation();fsClose()}},true);
 addEventListener('resize',fsPos);if(window.visualViewport)visualViewport.addEventListener('resize',fsPos);document.addEventListener('scroll',e=>{if(FSO&&e.target.id!=='fsl')fsPos()},true);
 /* escolha e foto do cônjuge principal, lidas na hora de salvar */
-let SPK='',SPF='';
-document.addEventListener('submit',e=>{const f=e.target;if(!f||f.id!=='frm')return;SPK='';SPF='';fsClose();
+let SPK='',SPF='',SPN=false,PSK='';
+document.addEventListener('submit',e=>{const f=e.target;if(!f||f.id!=='frm')return;SPK='';SPF='';SPN=false;PSK='';fsClose();
  const stop=(t,m,o)=>{e.preventDefault();e.stopImmediatePropagation();dlgOpts(t,m,o)},I=[...f.querySelectorAll(FS_N.map(n=>'[name='+n+']').join(','))].filter(i=>i.value.trim()&&!(i.name==='fx_sp'&&i.closest('.fxr').querySelector('[name=fx_e]').value!=='Casado(a)'));if(!I.length)return;
  /* a mesma pessoa não pode ser filho e outro parente */
- const T=I.filter(i=>i.name==='fx_n').map(i=>({i,k:i.closest('.fxr').dataset.k,p:(w=>w.p&&!w.ren?w.p.id:'')(fsWho(i,f)),n:nrmG(i.value)}));
- const d=T.find((x,n)=>T.some((y,m)=>m<n&&(x.p&&y.p?x.p===y.p:!x.p&&!y.p&&x.n===y.n&&!x.i.dataset.nw)));
- if(d){const o=T.find(y=>y!==d&&(d.p&&y.p?d.p===y.p:d.n===y.n)),dif=o.k!==d.k,nm=d.i.value.trim(),rm=k=>{const x=[o,d].find(z=>z.k===k);x.i.closest('.fxr').remove();f.requestSubmit()};
-  if(dif){const rl=[o,d].find(z=>z.k==='p').i.closest('.fxr').querySelector('[name=fx_r]').value||'parente';stop('Filho(a) ou '+rl+'?','“'+nm+'” está em Filhos e também em Outros parentes ('+rl+'). Qual é o certo?',[['É filho(a)',()=>rm('p'),'soft'],['É '+rl,()=>rm('f'),'']])}
-  else stop('Nome repetido','“'+nm+'” aparece duas vezes na lista. Tire uma das linhas.',[['Tirar a repetida',()=>{d.i.closest('.fxr').remove();f.requestSubmit()},'']]);return}
- const q=I.find(i=>fsWho(i,f).amb);if(q){const w=fsWho(q,f),L=w.amb.slice(0,3);stop('É a mesma pessoa?','Já existe “'+w.v+'” no Elo. '+L.map(p=>[fsCh(p)||'sem igreja',fsSp(p)].filter(Boolean).join(', ')).join('; ')+'.',L.map((p,k)=>['É este'+(L.length>1?' ('+(fsCh(p)||'sem igreja')+')':''),()=>{fsPick(q,p);f.requestSubmit()},k?'soft':'']).concat([['É outra pessoa',()=>{q.dataset.nw='1';f.requestSubmit()},'ghost']]));return}
- const c=f.elements['f_conjuge'],h=f.elements['f_conjF'];if(c&&c.dataset.pid)SPK=c.dataset.pid;if(h&&h.value)SPF=h.value},true);
+ const T=I.filter(i=>i.name==='fx_n').map(i=>({i,k:i.closest('.fxr').dataset.k,p:(w=>w.ok?w.p.id:'')(fsWho(i,f)),n:nrmG(i.value)})),eq=(x,y)=>x.p&&y.p?x.p===y.p:x.n===y.n&&!x.i.dataset.two&&!y.i.dataset.two;
+ const d=T.find((x,n)=>T.some((y,m)=>m<n&&eq(x,y)));
+ if(d){const o=T.find(y=>y!==d&&eq(d,y)),dif=o.k!==d.k,nm=d.i.value.trim(),rm=k=>{const x=[o,d].find(z=>z.k===k),y=x===o?d:o;x.i.closest('.fxr').remove();/* é a mesma pessoa: a linha que fica herda o cadastro */if(x.p&&!y.p)fsPick(y.i,pById(x.p));f.requestSubmit()},two=d.p&&d.p===o.p?[]:[['São duas pessoas',()=>{d.i.dataset.two='1';f.requestSubmit()},'ghost']];
+  if(dif){const rl=[o,d].find(z=>z.k==='p').i.closest('.fxr').querySelector('[name=fx_r]').value||'parente';stop('Filho(a) ou '+rl+'?','“'+nm+'” está em Filhos e também em Outros parentes ('+rl+'). Qual é o certo?',[['É filho(a)',()=>rm('p'),'soft'],['É '+rl,()=>rm('f'),'']].concat(two))}
+  else stop('Nome repetido','“'+nm+'” aparece duas vezes na lista. Tire uma das linhas.',[['Tirar a repetida',()=>{(d.p&&!o.p?o:d).i.closest('.fxr').remove();f.requestSubmit()},'']].concat(two));return}
+ const gd=I.find(i=>i.name==='gx_n'&&!i.dataset.two&&(r=>{const w=fsWho(i,f),q=i.closest('.fxgr');return [...r.querySelectorAll('.fxgr')].some(x=>{if(x===q)return false;const e=x.querySelector('[name=gx_ex]'),n=x.querySelector('[name=gx_n]');return e?(w.ok?w.p.id===e.value:nrmG((pById(e.value)||{}).nome)===nrmG(i.value)):!!(q.compareDocumentPosition(x)&2)&&nrmG(n.value)===nrmG(i.value)&&(!fsPid(n)||!fsPid(i)||fsPid(n)===fsPid(i))})})(i.closest('.fxr')));
+ if(gd){stop('Nome repetido','“'+gd.value.trim()+'” aparece duas vezes entre os filhos da mesma pessoa.',[['Tirar a repetida',()=>{gd.closest('.fxgr').remove();f.requestSubmit()},''],['São duas pessoas',()=>{gd.dataset.two='1';f.requestSubmit()},'ghost']]);return}
+ /* trocar o nome de quem já está ligado mudaria o cadastro dele: pergunta antes */
+ const q=I.find(i=>!i.dataset.rn&&fsWho(i,f).ren);if(q){const w=fsWho(q,f);stop('Mudar o nome ou é outra pessoa?','Esta linha está ligada ao cadastro “'+w.p.nome+'” ('+fsId(w.p)+'). Você escreveu “'+w.v+'”.',[['Só corrigir o nome',()=>{q.dataset.rn='1';f.requestSubmit()},'soft'],['É outra pessoa: criar cadastro novo',()=>{q.dataset.nw='1';f.requestSubmit()},'']]);return}
+ const c=f.elements['f_conjuge'],h=f.elements['f_conjF'];if(c&&c.dataset.pid)SPK=c.dataset.pid;if(c&&c.dataset.nw==='1')SPN=true;const pa=f.elements['f_pastor'];if(pa&&pa.dataset.pid)PSK=pa.dataset.pid;if(h&&h.value)SPF=h.value},true);
 /* linhas da família */
 const fxgT=r=>{const n=r.querySelector('[name=fx_n]').value.trim(),a=r.querySelector('.fxgt'),h=r.querySelector('.fxgh');if(a)a.textContent='+ Neto(a), filho(a) de '+(n||'…');if(h)h.textContent='Filhos de '+(n||'…')};
 function fxgRow(k){return k?`<div class="fxgr" data-ex="1">${phB('gx_foto',ph0(k),'Foto de '+k.nome)}<b class="fxgn">${esc(k.nome)}</b><input type="hidden" name="gx_ex" value="${esc(k.id)}">${fxDate('gx_a',k.aniv,'Data de nascimento')}</div>`
@@ -5286,20 +5280,22 @@ FT.filhos=(d,val)=>fxBox(d,val,'f').replace('class="btn soft sm" data-a="fxAdd"'
  /* a ficha só é conhecida depois que o formulário abre */
  setTimeout(()=>{const g=$('#frm'),x=g&&g.dataset.cid&&cById(g.dataset.cid),s=x&&spOf(x),l=g&&g.querySelector('.fcj .fxph');if(l&&ph0(s)&&!l.querySelector('input[type=hidden]').value)l.querySelector('.fxi').innerHTML=`<img src="${ph0(s)}" alt="">`},0);return r}}
 function readFx(frm,kind){return [...frm.querySelectorAll('.fxr[data-k="'+kind+'"]')].map(r=>{const e=n=>r.querySelector('[name='+n+']'),g=n=>{const x=e(n);return x?x.value:''},nw=e('fx_n').dataset.nw==='1';
- /* nome trocado por outro que já existe: liga ao outro, em vez de mudar o nome do primeiro */
- let id=g('fx_id')||uid(),pid=g('fx_pid'),out=0;const p=pid&&pById(pid),nm=g('fx_n').trim();if(p&&nrmG(p.nome)!==nrmG(nm)&&(nw||famFind(fsMe(frm),nm))){pid='';id=uid();out=1}
+ /* é outra pessoa: a linha sai do cadastro antigo e cria um novo */
+ let id=g('fx_id')||uid(),pid=g('fx_pid'),out=0;const p=pid&&pById(pid),nm=g('fx_n').trim();if(p&&nrmG(p.nome)!==nrmG(nm)&&nw){pid='';id=uid();out=1}
  /* o que era da pessoa anterior não passa para a nova */
  const ps=out&&spOf(p),kS=out&&ps&&nrmG(ps.nome)===nrmG(g('fx_sp')),ec=kS?'':g('fx_e'),wed=ec==='Casado(a)',an=out&&g('fx_a')===(p.aniv||'')?'':g('fx_a');
- return{id,pid,nome:nm,rel:kind==='f'?'Filho(a)':(g('fx_r')||'Outro'),aniv:an,ec,sp:wed?g('fx_sp').trim():'',cas:wed?g('fx_c'):'',foto:g('fx_foto'),nw,spp:wed?e('fx_sp').dataset.pid||'':'',spf:wed?g('fx_spf'):'',
-  g:[...r.querySelectorAll('.fxgr')].map(x=>{const v=n=>{const y=x.querySelector('[name='+n+']');return y?y.value.trim():''},ni=x.querySelector('[name=gx_n]');return{ex:v('gx_ex'),pid:v('gx_pid'),nome:v('gx_n'),aniv:v('gx_a'),foto:v('gx_foto'),nw:!!ni&&ni.dataset.nw==='1'}}).filter(x=>x.nome||x.ex)}}).filter(m=>m.nome)}
+ return{id,pid,nome:nm,rel:kind==='f'?'Filho(a)':(g('fx_r')||'Outro'),aniv:an,ec,sp:wed?g('fx_sp').trim():'',cas:wed?g('fx_c'):'',foto:g('fx_foto'),nw,spp:wed?e('fx_sp').dataset.pid||'':'',spn:wed&&e('fx_sp').dataset.nw==='1',spt:wed&&nrmG(e('fx_sp').defaultValue)!==nrmG(g('fx_sp')),spf:wed?g('fx_spf'):'',
+  g:[...r.querySelectorAll('.fxgr')].map(x=>{const v=n=>{const y=x.querySelector('[name='+n+']');return y?y.value.trim():''};return{ex:v('gx_ex'),pid:v('gx_pid'),nome:v('gx_n'),aniv:v('gx_a'),foto:v('gx_foto')}}).filter(x=>x.nome||x.ex)}}).filter(m=>m.nome)}
 
 /* ---------- 17.5 · parentesco: mudar de um lado corrige o outro ---------- */
-function spouseSync(tg){
- const pk=SPK,pf=SPF;SPK='';SPF='';return wIn(tg.id,()=>{const name=String(tg.conjuge||'').trim();let sp=spOf(tg);const pp=pk&&pById(pk);
+/* chg = nome digitado agora: cria cadastro novo se ninguém foi tocado na lista. Sem mudança, um nome igual não é ligado nem duplicado */
+function spouseSync(tg,chg){
+ const pk=SPK,pf=SPF,fn=chg||SPN;SPK='';SPF='';SPN=false;return wIn(tg.id,()=>{const name=String(tg.conjuge||'').trim();let sp=spOf(tg);const pp=pk&&pById(pk);
  if(sp&&(nrmG(sp.nome)!==nrmG(name)||(pp&&pp!==sp&&nrmG(pp.nome)===nrmG(name)))){if(sp.conjugeId===tg.id){sp.conjugeId='';if(pp&&pp!==sp){sp.conjuge='';sp.anivConjuge=''}}tg.conjugeId='';sp=null}
  if(!name){tg.conjugeId='';return}
  if(!sp){
-  sp=pp&&pp.id!==tg.id&&nrmG(pp.nome)===nrmG(name)&&isF(pp.id)===isF(tg.id)?pp:spFind(tg,name);
+  sp=pp&&pp.id!==tg.id&&nrmG(pp.nome)===nrmG(name)&&isF(pp.id)===isF(tg.id)?pp:W.contacts.find(x=>x.conjugeId===tg.id&&x.id!==tg.id&&nrmG(x.nome)===nrmG(name));
+  if(!sp&&!fn&&W.contacts.some(x=>x.id!==tg.id&&nrmG(x.nome)===nrmG(name)))return;
   if(sp){const o=sp.conjugeId&&pById(sp.conjugeId);if(o&&o.id!==tg.id&&o.conjugeId===sp.id)o.conjugeId=''}
   else{
    sp=Object.assign({id:newP(),fotos:[],groups:(tg.groups||[]).slice(),notas:''},{nome:name,igrejaId:tg.igrejaId||'',fase:tg.fase,tipos:(tg.tipos||[]).slice(),userStatus:tg.userStatus,genero:oppG(tg.genero),via:tg.via||'',viaIgrejaId:tg.viaIgrejaId||'',parceiroDesde:tg.parceiroDesde||''});
@@ -5326,9 +5322,9 @@ function famApply(c,v){
 /* chg = linhas novas ou com parentesco mudado: nelas o outro lado é corrigido. Nas demais nada muda sozinho */
 function famSync(c,nov,chg){return wIn(c.id,()=>{
  const pr=[];if(!Array.isArray(c.fam))return pr;const sp=spOf(c),made=[];KIN=null;
- c.fam.forEach(m=>{const gk=m.g,foto=m.foto,nw=m.nw,spp=m.spp,spf=m.spf;['g','foto','nw','spp','spf'].forEach(k=>delete m[k]);
+ c.fam.forEach(m=>{const gk=m.g,foto=m.foto,nw=m.nw,spp=m.spp,spf=m.spf,spn=m.spn,spt=m.spt;['g','foto','nw','spp','spf','spn','spt'].forEach(k=>delete m[k]);
   if(!m.nome&&!m.pid)return;let p=m.pid&&pById(m.pid),lk=!m.pid;
-  if(!p){if(badNm(m.nome))return;p=nw?null:famFind(c,m.nome);if(!p&&!(nov&&nov.has(m.id)))return}
+  if(!p){if(badNm(m.nome)||!(nw||(nov&&nov.has(m.id))))return}
   if(!p){p=kinNew(c,m.nome,m.aniv);made.push(p.nome)}
   else if(m.nome&&nrmG(p.nome)!==nrmG(m.nome)&&m.pid)p.nome=m.nome;
   m.pid=p.id;m.nome=p.nome;if(foto)fotoPut(p,foto);
@@ -5336,10 +5332,10 @@ function famSync(c,nov,chg){return wIn(c.id,()=>{
   p.fam=Array.isArray(p.fam)?p.fam:[];
   if(chg&&chg.has(m.id))relPair(c,m,p);else if(!p.fam.some(x=>x.pid===c.id))p.fam.push({id:uid(),nome:c.nome,rel:relInv(m,c),aniv:'',pid:c.id});
   if(isKid(m)&&sp&&(sp.fam||[]).some(x=>isKid(x)&&x.pid===p.id)&&!p.fam.some(x=>x.pid===sp.id))p.fam.push({id:uid(),nome:sp.nome,rel:parRel(sp),aniv:'',pid:sp.id});
-  if(m.ec==='Casado(a)'){if(m.sp&&(nrmG(p.conjuge)!==nrmG(m.sp)||(spp&&p.conjugeId!==spp))){p.conjuge=m.sp;try{SPK=spp||'';SPF=spf||'';spouseSync(p)}catch(e){}SPK='';SPF=''}else if(spf)fotoPut(spOf(p),spf);
+  if(m.ec==='Casado(a)'){if(m.sp&&(nrmG(p.conjuge)!==nrmG(m.sp)||(spp&&p.conjugeId!==spp)||(spn&&!spOf(p)))){p.conjuge=m.sp;try{SPK=spp||'';SPF=spf||'';spouseSync(p,!!(spn||spt))}catch(e){}SPK='';SPF=''}else if(spf)fotoPut(spOf(p),spf);
    if(m.cas&&m.cas!==p.anivCasamento){p.anivCasamento=m.cas;const s=spOf(p);if(s)s.anivCasamento=m.cas}}
   KIN=null;let ng=0;(gk||[]).forEach(g=>{let k=g.ex?pById(g.ex):g.pid?pById(g.pid):null;if(g.ex){if(!k)return;if(g.foto)fotoPut(k,g.foto);if(g.aniv&&g.aniv!==k.aniv){k.aniv=g.aniv;try{syncDates(k)}catch(e){}}return}
-   ng++;if(!k&&!g.nw)k=kidsOf(p).find(x=>nmSame(x.nome,g.nome)===2)||famFind(p,g.nome);if(!k){k=kinNew(p,g.nome,g.aniv);made.push(k.nome)}else if(g.pid&&g.aniv)k.aniv=g.aniv;else if(anivFill(k,g.aniv))k.aniv=g.aniv;if(g.foto)fotoPut(k,g.foto);kidLink(p,k);const y=k.fam.find(z=>z.pid===p.id),w=p.fam.find(z=>z.pid===k.id);if(y&&!isPar(y))y.rel=parRel(p);if(w&&!isKid(w))w.rel='Filho(a)';try{syncDates(k)}catch(e){}});if(ng)pr.push(p.id);
+   ng++;if(!k){k=kinNew(p,g.nome,g.aniv);made.push(k.nome)}else if(g.pid&&g.aniv)k.aniv=g.aniv;else if(anivFill(k,g.aniv))k.aniv=g.aniv;if(g.foto)fotoPut(k,g.foto);kidLink(p,k);const y=k.fam.find(z=>z.pid===p.id),w=p.fam.find(z=>z.pid===k.id);if(y&&!isPar(y))y.rel=parRel(p);if(w&&!isKid(w))w.rel='Filho(a)';try{syncDates(k)}catch(e){}});if(ng)pr.push(p.id);
   try{syncDates(p)}catch(e){}});
  {const seen=new Set();c.fam=c.fam.filter(m=>!m.pid||(!seen.has(m.pid)&&seen.add(m.pid)))}
  KIN=null;if(made.length)toast('Criei o cadastro de '+made.join(', ')+' (ligado à família).');return pr})}
@@ -5351,7 +5347,7 @@ function kinBad(c){const out=[],ck=(p,k)=>{if((p.kok||[]).includes(k.id)||(k.kok
   if(up.length)why.push('os dois são filhos de '+joinE(up.map(nmS)));if(p.aniv&&k.aniv&&!noYear(p.aniv)&&!noYear(k.aniv)&&+k.aniv.slice(0,4)-+p.aniv.slice(0,4)<12)why.push('a diferença de idade não combina com pai ou mãe e filho(a)');
   if(why.length)out.push({p,k,why,sib:!!up.length||isIrm(m)||isIrm(x)})};
  kidsOf(c).forEach(k=>ck(c,k));parentsOf(c).forEach(p=>ck(p,c));return out}
-function kinBadBox(c){let L=[];try{L=kinBad(c)}catch(e){}return L.map(b=>`<div class="note kbad" style="margin-top:12px">${ic('users')} Confira o parentesco: <b>${esc(nmS(b.k))}</b> aparece como filho(a) de <b>${esc(nmS(b.p))}</b>, mas ${esc(b.why.join('; '))}.<div class="row" style="margin-top:8px">${btn('kinFix','São irmãos',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="ir"`,b.sib?'sm':'soft sm')}${btn('kinFix','É filho(a) mesmo',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="fi"`,'soft sm')}${btn('kinFix','Tirar a ligação',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="no"`,'ghost sm')}</div></div>`).join('')}
+function kinBadBox(c){let L=[];try{L=kinBad(c)}catch(e){}return L.map(b=>`<div class="note kbad" style="margin-top:12px">${ic('users')} Confira o parentesco: <b>${esc(nmS(b.k))}</b> aparece como filho(a) de <b>${esc(nmS(b.p))}</b>, mas ${esc(b.why.join('; '))}.<div class="row" style="margin-top:8px">${btn('kinFix','São irmãos',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="ir"`,b.sib?'sm':'soft sm')}${btn('kinFix','É filho(a) mesmo',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="fi"`,'soft sm')}${btn('kinFix','Tirar a ligação',`data-p="${b.p.id}" data-k="${b.k.id}" data-v="no"`,'ghost sm')}</div></div>`).join('')+kinMixBox(c)}
 function relSet(a,b,rel){a.fam=(a.fam||[]).slice();const m=a.fam.find(x=>x.pid===b.id);if(m)m.rel=rel;else a.fam.push({id:uid(),nome:b.nome,rel,aniv:b.aniv||'',pid:b.id})}
 A.kinFix=d=>{const p=cById(d.p),k=cById(d.k);if(!p||!k)return;const s=spOf(p);
  if(d.v==='ir'){relSet(p,k,'Irmão(ã)');relSet(k,p,'Irmão(ã)');if(s&&s!==k&&((s.fam||[]).some(m=>m.pid===k.id&&isKid(m))||(k.fam||[]).some(m=>m.pid===s.id&&isPar(m)))){relSet(s,k,'Cunhado(a)');relSet(k,s,'Cunhado(a)')}toast('Corrigido nas duas fichas: irmãos.')}
@@ -5373,7 +5369,7 @@ window.headKin=function(c){
   +grp('Filhos:',K.map(k=>cell(p1(lk(k,wed(k))),k.aniv)).join('')+kl.map(n=>cell(p1(lo(n,mf(n).ec==='Casado(a)')),mf(n).aniv)).join(''))
   +grp('Netos:',G.map(k=>cell(p1(lk(k)),k.aniv)).join('')+gl.map(m=>cell(p1(lo(m.nome)),m.aniv)).join(''))};
 /* funções que recebem a ficha trabalham sempre no lado dela, mesmo fora da tela do Campo */
-['famFind','contactSave','pastorEnsure'].forEach(k=>{const _f=window[k];window[k]=function(c){return c&&c.id?wIn(c.id,()=>_f.apply(this,arguments)):_f.apply(this,arguments)}});
+['contactSave','pastorEnsure'].forEach(k=>{const _f=window[k];window[k]=function(c){return c&&c.id?wIn(c.id,()=>_f.apply(this,arguments)):_f.apply(this,arguments)}});
 
 /* ---------- 17.5 · gráfico de ofertas: a linha é a média do período escolhido ---------- */
 function giftChart(L,{avg=null}={}){if(!L.length)return empty('Nenhuma oferta registrada.');
@@ -5735,3 +5731,36 @@ A.delTask=d=>{const t=S.tasks.find(x=>x.id===d.id);if(!t)return;askDelTask(t,()=
 .ordh{justify-content:space-between;flex-wrap:nowrap;margin-bottom:6px}.ordh h3{margin:0}.ordb{flex:none}.ordb .ic{width:17px;height:17px}
 .ordbar{gap:6px;margin:2px 0 8px}.hday .ordbar{justify-content:center}.ordbar .chip{min-height:34px;padding:6px 12px}
 `;document.head.appendChild(st)}
+
+/* ================= ATUALIZAÇÃO 4.5 ================= */
+/* ---------- 4.5 · duas pessoas de mesmo nome num cadastro só: separar ----------
+   Nada é separado sozinho. O cadastro atual guarda tudo; o novo recebe só a ligação com esta família. */
+/* pais agrupados por casal */
+function parGroups(k){const P=parentsOf(k),G=[];P.forEach(p=>{const s=spOf(p),g=s&&G.find(x=>x.includes(s));g?g.push(p):G.push([p])});return G}
+const mixKey=k=>parentsOf(k).map(p=>p.id).sort().join('|');
+function kinMixBox(c){let L=[];try{L=[c,...kidsOf(c)].filter(k=>parentsOf(k).length>2&&parGroups(k).length>1&&k.kmp!==mixKey(k))}catch(e){}
+ return L.map(k=>{const G=parGroups(k),nm=g=>joinE(g.map(nmS));return `<div class="note kbad" style="margin-top:12px">${ic('users')} <b>${esc(nmS(k))}</b> aparece em mais de uma família: ${esc(G.map(nm).join('; '))}. São duas pessoas com o mesmo nome?<div class="row" style="margin-top:8px;flex-wrap:wrap">${G.map(g=>btn('famSplit','Separar a de '+esc(nm(g)),`data-id="${esc(g[0].id)}" data-k="${esc(k.id)}"`,'soft sm')).join('')}${btn('famMixOk','É a mesma pessoa',`data-k="${esc(k.id)}"`,'ghost sm')}</div></div>`}).join('')}
+A.famMixOk=d=>{const k=pById(d.k);if(!k)return;k.kmp=mixKey(k);commit();toast('Certo. Não pergunto de novo.')};
+/* parentesco de k para o, lido dos dois lados; vazio = não há ligação */
+function tieOf(o,k){const m=(o.fam||[]).find(x=>x.pid===k.id);if(m)return m.rel||'Outro';const x=(k.fam||[]).find(y=>y.pid===o.id);return x?(isPar(x)?'Filho(a)':REL_INV[x.rel]||'Outro'):''}
+/* quem desta família está ligado a k: a pessoa, o cônjuge, os outros filhos e os avós */
+function splitSide(c,k){const s=spOf(c);return [...new Set([c,s,...kidsOf(c),...parentsOf(c),...(s?parentsOf(s):[])])].filter(o=>o&&o!==k&&(o===c||spOf(k)!==o)&&tieOf(o,k))}
+function splitDo(c,k,v){return wIn(c.id,()=>{
+ const L=splitSide(c,k).map(o=>({o,rel:tieOf(o,k)})),nome=String(v.nome||'').trim()||k.nome,an=v.an==='velho'?'':k.aniv||'',n=kinNew(c,nome,an);n.fam=[];
+ L.forEach(({o,rel})=>{o.fam=Array.isArray(o.fam)?o.fam:[];const i=o.fam.findIndex(m=>m.pid===k.id),ec=i>=0&&o.fam[i].ec!=='Casado(a)'&&o.fam[i].ec||'',m={id:uid(),nome,rel,aniv:an,ec,sp:'',cas:'',pid:n.id};
+  o.fam=i>=0?o.fam.map((x,j)=>j===i?m:x).filter(x=>x.pid!==k.id):o.fam.concat([m]);if(Array.isArray(k.fam))k.fam=k.fam.filter(x=>x.pid!==o.id);
+  n.fam.push({id:uid(),nome:o.nome,rel:relInv(m,o),aniv:'',pid:o.id})});
+ if(v.ft&&v.ft!=='velho'&&(k.fotos||[]).length){n.fotos=[k.fotos[0]];if((k.fotoOr||[])[0])n.fotoOr=[k.fotoOr[0]];if(v.ft==='novo'){k.fotos=k.fotos.slice(1);if(k.fotoOr)k.fotoOr=k.fotoOr.slice(1)}}
+ if(v.an==='novo'&&k.aniv){k.aniv='';W.contacts.forEach(x=>(x.fam||[]).forEach(m=>{if(m.pid===k.id)m.aniv=''}));const s=spOf(k);if(s)s.anivConjuge=''}
+ KIN=null;[k,n].forEach(x=>{try{syncDates(x)}catch(e){console.error(e)}});return n})}
+A.famSplit=d=>{const c=pById(d.id),k=pById(d.k);if(!c||!k)return;const L=splitSide(c,k);if(!L.length)return;
+ const pai=L.filter(o=>o===c||o===spOf(c)),fam=joinE(pai.map(nmS)),out=parentsOf(k).filter(p=>!L.includes(p)),s=spOf(k),K=kidsOf(k),fica=['tarefas, histórico, ofertas, notas e fotos'].concat(s?['o cônjuge ('+nmS(s)+')']:[],K.length?['os filhos ('+joinE(K.map(nmS))+')']:[],out.length?['os pais '+joinE(out.map(nmS))]:[]),
+  se=(n,l,o)=>`<div class="fld full" style="margin-top:10px"><label for="sp_${n}">${l}</label><select id="sp_${n}">${o.map(x=>`<option value="${x[0]}">${esc(x[1])}</option>`).join('')}</select></div>`,D=$('#dlg');
+ D.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Separar ${esc(nmS(k))} em dois cadastros</b></div>
+ <p class="sml">Crio um cadastro novo, ligado à família de <b>${esc(fam)}</b>. O cadastro atual continua existindo e fica com ${esc(joinE(fica))}.</p>
+ <div class="fld full"><label for="sp_nome">Nome no cadastro novo</label><input type="text" id="sp_nome" autocomplete="off" value="${esc(k.nome)}"></div>
+ ${k.aniv?se('an','De quem é o aniversário '+esc(noYear(k.aniv)?fdm(k.aniv):fd(k.aniv))+'?',[['dois','Não sei: deixar nos dois e conferir depois'],['novo','Do cadastro novo (família de '+fam+')'],['velho','Do cadastro atual']]):''}
+ ${(k.fotos||[]).length?se('ft','De quem é a foto principal?',[['velho','Do cadastro atual'],['novo','Do cadastro novo'],['dois','Deixar nos dois']]):''}
+ <div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeD">Cancelar</button><button type="button" class="btn" id="sp_ok">Separar</button></div></div>`;D.classList.add('on');
+ $('#sp_ok').onclick=()=>{const g=n=>{const e=$('#sp_'+n);return e?e.value:''},n=splitDo(c,k,{nome:g('nome'),an:g('an'),ft:g('ft')});closeD();commit();toast('Separado. '+n.nome+' agora tem cadastro próprio na família de '+fam+'.')}};
+{const st=document.createElement('style');st.textContent='.fspl{display:block;font-size:12px;margin-top:3px;padding:2px 0}.fst b{font-weight:800}';document.head.appendChild(st)}
