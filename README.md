@@ -19,14 +19,15 @@ App (PWA) para acompanhar parceiros de sustento e oração: contatos, igrejas co
 Abra o endereço → menu **⋮ → Add to Home screen → Install**. Depois da primeira abertura (menos de 1 MB) o app funciona **offline**; só o mapa e a busca de endereço usam internet, e os pedaços de mapa já vistos ficam guardados.
 
 ## Sincronizar celular ↔ computador
-Em **Configurações → Segurança e backup**: **Fazer backup agora** gera `elo-backup-AAAA-MM-DD.elo` (criptografado). Envie para si mesmo (Drive, e-mail, Telegram) e no outro aparelho use **Restaurar de um backup**. O arquivo mais recente substitui os dados do aparelho; não há mesclagem. Use um aparelho por vez para alterar dados e faça backup ao terminar.
+Em **Configurações → Segurança e backup**: **Salvar no Google Drive** envia o backup criptografado para a pasta escolhida (no celular, pelo aplicativo Drive, com o nome terminando em `.elo.txt`, que restaura igual); **Baixar backup** gera `elo-backup-AAAA-MM-DD.elo`. Envie para si mesmo (Drive, e-mail, Telegram) e no outro aparelho use **Restaurar de um backup**. O arquivo mais recente substitui os dados do aparelho; não há mesclagem. Use um aparelho por vez para alterar dados e faça backup ao terminar.
 Aparelho novo: na tela inicial, **Já tenho um backup (.elo)**.
 
 ## Atualizar o app
 Suba os arquivos novos e aumente `VERSION` em `sw.js` (ex.: `elo-v2`). O celular pega a versão nova na próxima abertura com internet (feche e abra o app duas vezes).
 
 ## Segurança (Configurações → Segurança)
-- **Biometria:** usa a digital/rosto do celular (WebAuthn com PRF) para abrir o cofre neste aparelho. A senha continua valendo.
+- **Prazo sem senha:** conta da entrada e vale mesmo com o app fechado. Nesse tempo a chave fica no aparelho, em formato não exportável; “Bloquear” apaga na hora.
+- **Biometria:** usa a digital, o rosto ou o bloqueio de tela (WebAuthn) para abrir o cofre neste aparelho. Com PRF, a chave do cofre fica cifrada pela biometria; sem PRF, fica no aparelho, não exportável, e o app só a usa depois da confirmação. A senha continua valendo.
 - **Autenticador (Google Authenticator):** QR code, código de 6 dígitos a cada entrada, sem reuso do mesmo código. É uma segunda barreira de acesso ao app; quem protege os dados é a senha.
 - **Código de recuperação:** gerado no aparelho (o Elo não tem servidor e não envia e-mails). O botão abre um rascunho para o seu e-mail; guarde também no Bitwarden. Usá-lo cria nova senha e desliga o autenticador.
 

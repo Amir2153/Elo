@@ -507,30 +507,63 @@ async function finishLogin(method){
 function showRec(code){
  const em=S.meta.recoveryEmail,body=encodeURIComponent('Código de recuperação do Elo (guarde este e-mail e apague-o se não for mais usar):\n\n'+code+'\n\nServe só para criar uma nova senha no aparelho que tem os dados. Gerado em '+TODAY+'.');
  openForm({title:'Anote este código agora',defs:[],saveLabel:'Já guardei',extra:`<div class="card" style="margin-top:10px;text-align:center"><div style="font-size:20px;font-weight:800;letter-spacing:1px;word-break:break-all">${esc(code)}</div></div><div class="row" style="margin-top:10px"><button type="button" class="btn soft sm" data-a="copyRec" data-code="${esc(code)}">Copiar</button>${em?`<a class="btn ghost sm" href="mailto:${esc(em)}?subject=${encodeURIComponent('Código de recuperação do Elo')}&body=${body}">Enviar para ${esc(em)}</a>`:''}</div><div class="sml mut" style="margin-top:10px">Ele não será mostrado de novo. Para trocar por outro, gere um novo código (o anterior deixa de valer).</div>`,save:()=>{}})}
-async function refreshFlags(){try{U.bio=await Vault.hasBio();U.rec=await Vault.hasRec()}catch(e){U.bio=U.rec=false}}
+async function refreshFlags(){try{U.bio=await Vault.hasBio();U.bioW=await Vault.bioWeak();U.rec=await Vault.hasRec()}catch(e){U.bio=U.rec=false}}
 const confirm_=m=>window.confirm(m);
-let idleT=null,lastAct=Date.now();
+let idleT=null,lastAct=Date.now(),sessT0=0;
+/* o prazo conta da entrada (senha ou biometria) e continua valendo com o app fechado. Vencido, não corta quem está usando: espera até 5 min sem uso */
+const lockM=()=>+(S&&S.settings&&S.settings.lockMin)||5;
+const lockDue=()=>{const n=Date.now(),m=lockM();return n-sessT0>m*60000&&n-lastAct>Math.min(m,5)*60000};
 function idleReset(){lastAct=Date.now()}
-function startIdle(){vaultMark();askPersist();startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},500);idleReset();clearInterval(idleT);idleT=setInterval(()=>{if(U.auth&&Date.now()-lastAct>(S?.settings?.lockMin||5)*60000)lockNow(true)},10000)}
+function startIdle(t0){sessT0=t0||Date.now();if(!t0)Vault.sessPut(lockM(),sessT0);vaultMark();askPersist();startSync();setTimeout(()=>{if(S&&U.auth&&!me())askMe()},500);idleReset();clearInterval(idleT);idleT=setInterval(()=>{if(U.auth&&lockDue())lockNow(true)},10000)}
 async function lockNow(auto){
+ Vault.sessDel();
  if(U.test)testExit(false,true);stopSync();clearInterval(idleT);U.tmpSecret=null;U.fails=0;await flush();Vault.lock();S=null;await refreshFlags();U.auth=false;U.mode='lock';U.cid=null;U.chid=null;U.kid=null;U.csv=null;U.route=null;U.mapSel=null;U.q='';
- closeM();closeD();render();if(auto)toast('Bloqueado por inatividade.')}
+ closeM();closeD();render();if(auto)toast('O prazo terminou. Entre de novo.')}
 window.__lt=0;['touchstart','touchmove','touchend'].forEach(ev=>document.addEventListener(ev,()=>{window.__lt=Date.now()},{passive:true,capture:true}));
 ['click','keydown','touchstart','scroll','input'].forEach(ev=>document.addEventListener(ev,idleReset,{passive:true,capture:true}));
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else if(U.auth&&S&&Date.now()-lastAct>(S.settings.lockMin||5)*60000)lockNow(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush();else if(U.auth&&S&&lockDue())lockNow(true)});
 addEventListener('pagehide',()=>{flush()});
+const isMob=()=>/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const bkName=()=>'elo-backup-'+iso(new Date())+'.elo';
+/* gera o arquivo já com a data de hoje como último backup; a data só vale se ok() for chamado */
+async function bkMake(){
+ const old=S.meta.lastBackup;await flush();S.meta.lastBackup=iso(new Date());
+ let txt;try{txt=await Vault.backup(S)}finally{S.meta.lastBackup=old}
+ return txt}
+function bkOk(msg){S.meta.lastBackup=iso(new Date());save();render();toast(msg)}
+/* o Chrome não deixa compartilhar ".elo"; nesse caso vai como ".elo.txt", que o Elo restaura igual */
+function bkFile(txt){const n=bkName(),L=[new File([txt],n,{type:'application/octet-stream'}),new File([txt],n+'.txt',{type:'text/plain'})];
+ try{return navigator.share&&navigator.canShare&&L.find(f=>navigator.canShare({files:[f]}))||null}catch(e){return null}}
+function bkDown(txt){const name=bkName(),a=document.createElement('a');a.href=URL.createObjectURL(new File([txt],name,{type:'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return name}
+async function bkShare(file){
+ U.bkF=null;
+ try{await navigator.share({files:[file],title:'Backup do Elo'});if(S)bkOk('Arquivo entregue ao aplicativo que você escolheu. Confira lá se o envio terminou.')}
+ catch(e){if(e.name==='AbortError'){toast('Backup não enviado.');return}
+  if(e.name==='NotAllowedError'){/* demorou para criptografar e o navegador pede outro toque */
+   U.bkF=file;const d=$('#dlg');d.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Backup pronto</b></div><p>Toque em Enviar e escolha o Drive.</p><div class="sh-f"><span class="sp"></span><button class="btn ghost" data-a="closeD">Cancelar</button><button class="btn" data-a="driveSend">Enviar</button></div></div>`;d.classList.add('on');return}
+  toast('Não consegui enviar: '+(e.message||'erro')+'. Use “Baixar backup”.')}}
 async function doBackup(share){
- S.meta.lastBackup=TODAY;await flush();
- const txt=await Vault.backup(S),name='elo-backup-'+TODAY+'.elo';
- const file=new File([txt],name,{type:'application/octet-stream'});
- if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Backup do Elo'});toast('Backup compartilhado.');render();return}catch(e){if(e.name==='AbortError')return}}
- const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- toast('Backup baixado: '+name);render()}
+ const txt=await bkMake(),f=share&&bkFile(txt);
+ if(f)return bkShare(f);
+ bkOk('Backup baixado: '+bkDown(txt))}
+/* Google Drive sem cadastro no Google: no celular, o aplicativo Drive recebe o arquivo e pergunta a pasta;
+   no computador, a janela de salvar abre a pasta do Google Drive para computador */
+async function driveBackup(){
+ if(isMob()){const f=bkFile(await bkMake());if(f)return bkShare(f)}
+ if(window.showSaveFilePicker){
+  let h;try{h=await showSaveFilePicker({id:'elo-backup',suggestedName:bkName(),types:[{description:'Backup do Elo',accept:{'application/octet-stream':['.elo']}}]})}
+  catch(e){if(e.name==='AbortError'){toast('Backup não salvo.');return}toast('Não consegui abrir a janela de salvar. Use “Baixar backup”.');return}
+  try{const txt=await bkMake(),w=await h.createWritable();await w.write(txt);await w.close();
+   if(await (await h.getFile()).text()!==txt)throw new Error('o arquivo gravado não confere');
+   bkOk('Backup salvo e conferido: '+h.name)}
+  catch(e){toast('O backup não ficou salvo ('+(e.message||'erro')+'). Use “Baixar backup”.')}
+  return}
+ bkOk('Backup baixado: '+bkDown(await bkMake())+'. Agora envie o arquivo para o Google Drive.')}
 function backupBanner(){
  if(!(S.contacts.length+S.churches.length))return '';
  const lb=S.meta.lastBackup,days=lb?Math.round((new Date(TODAY+'T12:00')-new Date(lb+'T12:00'))/864e5):999;
  if(days<=7)return '';
- return `<div class="ban">${ic('lock')} ${lb?'Seu último backup foi há '+days+' dias.':'Você ainda não fez backup.'} ${btn('backup','Fazer backup agora','','soft sm')}</div>`}
+ return `<div class="ban">${ic('lock')} ${lb?'Seu último backup foi há '+days+' dias.':'Você ainda não fez backup.'} ${btn('backup','Fazer backup agora','','soft sm')}${btn('backupDrive','Salvar no Google Drive','','soft sm')}</div>`}
 
 /* ============ início ============ */
 function vInicio(){
@@ -810,12 +843,15 @@ function securityTab(){
  const canShare=!!(navigator.canShare&&navigator.share);
  return `<div class="grid2" style="align-items:start"><div class="card"><h3>${ic('lock')} Segurança e backup</h3><div class="stack">
   <div class="note ${lb&&days<=7?'blue':''}">${lb?'Último backup: '+fd(lb)+(days>0?' (há '+days+' dia(s))':' (hoje)'):'Você ainda não fez nenhum backup.'} O arquivo .elo é criptografado com a senha do cofre. Guarde uma cópia fora do aparelho (Drive, computador).</div>
-  <div class="row">${btn('backup',ic('upload')+' Fazer backup agora','','soft')}${canShare?btn('backupShare','Compartilhar backup','','ghost'):''}${btn('restoreOpen','Restaurar de um backup','','ghost')}</div>
+  <div class="row">${btn('backupDrive',ic('upload')+' Salvar no Google Drive','','')}${btn('backup','Baixar backup','','soft')}${canShare?btn('backupShare','Compartilhar backup','','ghost'):''}${btn('restoreOpen','Restaurar de um backup','','ghost')}</div>
+  <div class="sml mut">${isMob()?'Google Drive: na lista que abrir, toque em <b>Drive</b>, escolha a conta e a pasta e toque em Salvar.':'Google Drive: na janela que abrir, escolha a pasta dentro do <b>Google Drive</b> (precisa do programa Google Drive para computador). Sem ele, toque em “Baixar backup” e arraste o arquivo para o <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener">site do Drive</a>.'}</div>
   <div class="row">${btn('changePw','Trocar senha','','ghost')}${btn('lock','Bloquear agora','','ghost')}</div>
-  <div class="fld"><label>Bloquear sozinho após</label><select data-c="lockMin">${[[1,'1 minuto'],[5,'5 minutos'],[15,'15 minutos'],[30,'30 minutos'],[60,'1 hora']].map(o=>`<option value="${o[0]}"${S.settings.lockMin==o[0]?' selected':''}>${o[1]} sem uso</option>`).join('')}</select></div>
-  <div class="sml mut">Como funciona: senha → PBKDF2 (600 mil voltas) → chave AES-256-GCM. Nada sai deste aparelho, exceto os backups que você mesmo baixa.</div></div></div>
+  <div class="fld"><label>Pedir a senha de novo depois de</label><select data-c="lockMin">${[[1,'1 minuto'],[5,'5 minutos'],[15,'15 minutos'],[30,'30 minutos'],[60,'1 hora']].map(o=>`<option value="${o[0]}"${S.settings.lockMin==o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></div>
+  <div class="sml mut">O prazo conta de quando você entrou e continua valendo se você sair do app, trocar de aplicativo, voltar ou fechar tudo. Se vencer enquanto você usa o app, ele espera uma pausa. Dentro do prazo, quem pegar o aparelho destravado abre o Elo sem senha: use “Bloquear agora” antes de emprestar.</div>
+  <div class="sml mut">Como funciona: senha → PBKDF2 (600 mil voltas) → chave AES-256-GCM. Nada sai deste aparelho, exceto a sincronia (criptografada) e os backups que você mesmo salva.</div></div></div>
  <div class="card"><h3>${ic('lock')} Acesso e autenticação</h3><div class="stack">
   <div class="row"><b>Biometria</b>${chip(U.bio?'ativada':'desativada',U.bio?'var(--mint)':'#EFEAE0')}${U.bio?btn('disableBio','Desativar','','ghost sm'):btn('enableBio','Ativar biometria','','soft sm')}</div>
+  ${U.bio&&U.bioW?'<div class="sml mut">Este aparelho confirma a biometria, mas não gera uma chave a partir dela. A chave do cofre fica guardada no aparelho e o Elo só a usa depois da confirmação. É um pouco menos protegido do que pedir a senha.</div>':''}
   <div class="row"><b>Autenticador (Google Authenticator)</b>${chip(S.security.totp?'ativo':'desativado',S.security.totp?'var(--mint)':'#EFEAE0')}${S.security.totp?btn('totpOff','Desativar','','danger sm'):btn('totpSetup','Ativar com QR code','','soft sm')}</div>
   ${S.security.totp?`<div class="row"><b>Aparelho confiável</b>${trustOk(S.security.totp)?chip('até '+fd(new Date(S.security.totp.trust.exp).toISOString().slice(0,10)),'var(--mint)')+btn('trustOff','Esquecer confiança deste aparelho','','ghost sm'):chip('não','#EFEAE0')+btn('trustOn','Confiar por 30 dias','','soft sm')+(S.security.totp.trust?btn('trustOff','Esquecer confiança deste aparelho','','ghost sm'):'')}</div>`:''}
   ${S.security.totp?`<label class="chk"><input type="checkbox" data-c="totpBio" ${S.security.totp.withBio?'checked':''}> Pedir o código também depois da biometria</label>`:''}
@@ -890,9 +926,9 @@ const A={
   catch(e){S=null;toast(e&&e.name==='OperationError'?'Código incorreto.':(e.message||'Não consegui recuperar.'))}},
  enableBio(){
   if(!Vault.bioSupported()){toast('Este navegador não suporta biometria.');return}
-  openForm({title:'Ativar biometria',defs:[],saveLabel:'Ativar',extra:`<div class="sml mut" style="margin:10px 0">Confirme a senha e depois use a digital ou o rosto quando o celular pedir. A senha continua valendo e é pedida de novo se você trocar de aparelho ou de senha.</div><div class="fld"><label for="bp">Senha do cofre</label><input id="bp" type="password" autocomplete="current-password"></div>`,
+  openForm({title:'Ativar biometria',defs:[],saveLabel:'Ativar',extra:`<div class="sml mut" style="margin:10px 0">Confirme a senha e depois use a digital ou o rosto quando o celular pedir, <b>duas vezes</b>: uma para criar e outra para conferir. A senha continua valendo e é pedida de novo se você trocar de aparelho ou de senha.</div><div class="fld"><label for="bp">Senha do cofre</label><input id="bp" type="password" autocomplete="current-password"></div>`,
   save:async()=>{const p=$('#bp').value;if(!p){toast('Digite a senha.');return}
-   try{await Vault.enableBio(p);U.bio=true;toast('Biometria ativada.');render()}catch(e){toast(e&&e.name==='OperationError'?'Senha incorreta.':e&&e.name==='NotAllowedError'?'Biometria cancelada.':(e.message||'Não consegui ativar.'))}}})},
+   try{await Vault.enableBio(p);await refreshFlags();toast('Biometria ativada.');render()}catch(e){toast(e&&e.name==='OperationError'?'Senha incorreta.':e&&e.name==='NotAllowedError'?'A biometria foi cancelada ou o celular não respondeu. Tente de novo.':(e.message||'Não consegui ativar.'))}}})},
  async disableBio(){await Vault.disableBio();U.bio=false;toast('Biometria desativada.');render()},
  makeRec(){
   openForm({title:'Código de recuperação',defs:[{k:'email',label:'Seu e-mail para guardar o código',type:'text'}],vals:{email:S.meta.recoveryEmail||''},saveLabel:'Gerar código',
@@ -908,6 +944,8 @@ const A={
   catch(e){toast(e.name==='OperationError'?'Senha do backup incorreta (ou arquivo danificado).':(e.message||'Não consegui abrir o backup.'))}},
  async backup(){await doBackup(false)},
  async backupShare(){await doBackup(true)},
+ async backupDrive(){await driveBackup()},
+ async driveSend(){const f=U.bkF;closeD();if(f)await bkShare(f)},
  restoreOpen(){
   openForm({title:'Restaurar de um backup',defs:[],saveLabel:'Restaurar',extra:`<div class="note" style="margin-top:10px">Isto substitui todos os dados deste aparelho pelos do backup.</div><div class="fld" style="margin-top:10px"><label for="rbf">Arquivo de backup (.elo)</label><input id="rbf" type="file" accept=".elo,application/json,text/plain,*/*"></div><div class="fld" style="margin-top:8px"><label for="rbp">Senha do backup</label><input id="rbp" type="password" autocomplete="off"></div>`,
   save:async()=>{const f=$('#rbf').files[0],p=$('#rbp').value;if(!f||!p){toast('Escolha o arquivo e digite a senha do backup.');return}
@@ -921,7 +959,7 @@ const A={
    if(!pwOk(n)){toast('A nova senha precisa de 20+ caracteres, com letras, números e símbolos.');return}
    if(n!==n2){toast('As duas senhas novas não são iguais.');return}
    toast('Trocando a senha…');
-   try{await Vault.changePassword(o,n,S);toast('Senha trocada. Faça um novo backup.')}catch(e){toast(e.name==='OperationError'?'Senha atual incorreta.':'Não consegui trocar a senha.')}}})},
+   try{await Vault.changePassword(o,n,S);sessT0=Date.now();Vault.sessPut(lockM(),sessT0);await refreshFlags();render();toast('Senha trocada. Faça um novo backup.')}catch(e){toast(e.name==='OperationError'?'Senha atual incorreta.':'Não consegui trocar a senha.')}}})},
  async geoChurch(){
   const g=n=>{const e=$('#frm [name=f_'+n+']');return e?e.value.trim():''};
   const st=g('state')||g('estado'),cy=g('city')||g('cidade'),cl=[[g('address')||g('rua'),cy,st,st.length===2?'Brasil':''],[cy,st,st.length===2?'Brasil':'']];
@@ -1000,7 +1038,7 @@ const A={
 };
 const C={
  totpBio(el){S.security.totp.withBio=el.checked;save()},
- lockMin(el){S.settings.lockMin=+el.value;save();idleReset();toast('Bloqueio automático atualizado.')},
+ lockMin(el){S.settings.lockMin=+el.value;save();Vault.sessMin(lockM());idleReset();toast('Prazo atualizado.')},
  cday(el){const i=+el.dataset.i,a=S.contactDays,k=a.indexOf(i);if(el.checked&&k<0)a.push(i);if(!el.checked&&k>=0)a.splice(k,1);a.sort();commit();if(!a.length)toast('Nenhum dia marcado: contatos regulares ficam pausados.')},
  pf(el){U.pf=el.value;render()},tt(el){U.tt=el.value;render()},tp(el){U.tp=el.value;render()},hp(el){U.hp=el.value;render()},ht(el){U.ht=el.value;render()},of(el){U.of=el.value;render()},
  anm(el){U.an.m=el.value;render()},anb(el){U.an.by=el.value;render()},anc(el){U.an.ch=el.value;render()},ant(el){U.an.top=el.value;render()},
@@ -1026,10 +1064,16 @@ function vaultErr(e){U.verr=e?[e.name!=='Error'&&e.name,e.message].filter(Boolea
 function askPersist(){try{const s=navigator.storage;if(s&&s.persist&&s.persisted)s.persisted().then(p=>p||s.persist()).catch(()=>{})}catch(e){}}
 async function bootMode(){
  let has;try{has=await vaultHas();if(!has&&vaultWas()){await napMs(600);has=await vaultHas()}}catch(e){vaultErr(e);return}
- if(has){vaultMark();askPersist();await refreshFlags()}
+ if(has){vaultMark();askPersist();await refreshFlags();
+  /* dentro do prazo: abre direto, sem senha */
+  let r=null;try{r=await Vault.resume()}catch(e){console.error(e)}
+  if(r){try{S=r.data;U.auth=true;U.mode='lock';U.view='inicio';migrate();startIdle(r.t0);render();return}
+   catch(e){console.error(e);clearTimeout(saveT);clearInterval(idleT);S=null;U.auth=false;Vault.lock();Vault.sessDel()}}}
  U.mode=has?'lock':vaultWas()?'gone':'setup';render()}
 async function boot(){
  render();
+ /* ext.js e sync.js carregam depois deste arquivo: esperar, porque o cofre pode abrir sozinho */
+ if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  await bootMode();
  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{})}
 boot();

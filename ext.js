@@ -536,7 +536,7 @@ function dadosCard2(){const pk=S.meta&&S.meta.pairKeep;
  return `<div class="card"><h3>Dados</h3><div class="sml mut" style="margin-bottom:8px">“Carregar exemplo” abre o <b>Ambiente Teste</b>: o mesmo app com parceiros inventados e as suas configurações. Nada do teste vai para os seus dados reais. “Apagar tudo” remove contatos, igrejas, ofertas e registros só deste aparelho (a Raquel e o relé não são tocados); as configurações ficam.</div><div class="row">${btn('demo','Carregar exemplo','','ghost')}${btn('wipe','Apagar tudo','','danger')}</div></div>
  ${pk?`<div class="card" style="margin-top:12px"><h3>Recuperar os dados neste aparelho</h3><div class="sml mut" style="margin-bottom:8px">Este aparelho foi apagado. Você pode copiar de volta tudo que está no relé (que é o que o aparelho da Raquel mantém atualizado). Também dá para restaurar de um backup .elo na aba Segurança.</div><div class="row">${btn('restoreRelay','Copiar do relé / aparelho da Raquel','','soft')}${btn('dropKeep','Não quero recuperar','','ghost sm')}</div></div>`:''}`}
 
-const BLOCK_TEST=['changePw','backup','backupShare','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
+const BLOCK_TEST=['changePw','backup','backupShare','backupDrive','restoreOpen','doRestoreFresh','syncCreate','syncJoin','syncOff','showPair','syncNow','togglePrimary','enableBio','disableBio','totpSetup','totpOff','trustOn','trustOff','makeRec','revokeRec','restoreRelay'];
 const SYS_KEYS=['relacoes','religioes','frentes','autos','respRules','respSel','taskDur','goal','phases','userStatuses','taskTypes','purposes','contactDays','requestTypes','fields','fieldsIgr','accounts','users','responsaveis','grupos','nos','feriados'];
 const DATA_KEYS=['churches','contacts','gifts','tasks','history','events','campaigns','requests','groupsCustom','anexos','prayers','praySess','evSeries','campo','campoIg'];
 function testBars(on){
@@ -707,7 +707,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.
 
 
 /* ================= ETAPA 2 ================= */
-const APP_VER='Atualização 4.6',APP_DATE='02/01/2027';
+const APP_VER='Atualização 4.7',APP_DATE='02/01/2027';
 function versionCard(){return `<div class="card" style="margin-top:12px"><h3>Versão do app</h3><div class="row"><b style="font-size:20px">${APP_VER}</b><span class="mut">${APP_DATE}</span></div><div class="sml mut" style="margin:6px 0">É o número da atualização que está rodando neste aparelho agora. Se o número for menor que o da última atualização que você subiu no GitHub, toque em “Atualizar agora”. A numeração mudou: a 17.6 equivale à 4.3, e depois dela vem a 4.4.</div>${btn('forceUpdate','Atualizar agora (baixar arquivos novos)','','soft')}</div>`}
 
 /* --- Editar parceria: via igreja esconde o que não é da pessoa --- */
@@ -1488,9 +1488,12 @@ function taskForm(id,preset={}){
    if(!v.date||!v.time){toast('Toda tarefa precisa de dia e hora.');setTimeout(()=>taskForm(id,t?{__v:v}:Object.assign({},preset,v,{al:readAl(frm)})),120);return}
    if(t)tkDiff(t,v);
    v.dur=Math.max(5,+v.dur||durOf(v.type));v.al=readAl(frm);const rep=readRep(frm,v.date);
-   saveTaskA13(t,v,rep)},
+   saveTaskA13(t,v,rep);
+   if(!t&&preset.__pray)setTimeout(()=>prAskTask(v,preset.__pray),0)},
   del:t?()=>{askDelTask(t)}:null});
  wireTaskForm($('#frm'));
+ /* cancelou a tarefa, mas também tinha marcado o pedido de oração: abre o pedido */
+ if(!t&&preset.__pray)document.querySelectorAll('#modal [data-a=closeM]').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>prForm(null,preset.__pray),0)));
  if(t&&t.dur&&$('#frm'))$('#frm').dataset.dur='1'}
 function saveTaskA13(t,v,rep){
  const cf=conflicts(v.date,v.time,v.dur,t&&t.id);
@@ -2408,12 +2411,25 @@ function histForm(id,preset={}){
  const h=id?S.history.find(x=>x.id===id):null;
  const base=h?Object.assign({},h):Object.assign({date:TODAY,type:S.taskTypes[0],purpose:S.purposes[0],by:me(),frente:'fr_outros'},preset);const md=h?modoOf(base):(preset.modo||'online');base.modo=md;
  openForm({title:h?'Editar registro':'Registrar histórico',vals:base,
-  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'iniciou',label:'Quem iniciou a conversa',type:'select',opts:iniOpts(base.contactId)},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Data',type:'date'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mkTask',label:'Tarefa',type:'check'}],
-  extra:'<div class="sml mut" style="margin-top:6px">Marque “Tarefa” para abrir a tela de Nova tarefa logo depois de salvar. Sem marcar, só fecha.</div>',
-  save:v=>{const mk=v.mkTask;delete v.mkTask;const _f=$('#frm'),_p=!!(_f&&_f.elements['f_mPres']&&_f.elements['f_mPres'].checked);v.modo=_p?'presencial':'online';v.presencial=_p;hClean(h,v);if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
-   if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose,...(v.frente?{frente:v.frente}:{})}),0)},
+  defs:[{k:'title',label:'Título',type:'text',full:1},{k:'modo',label:'Como foi o contato?',type:'modo'},{k:'contactId',label:'Parceiro ou igreja',type:'select',src:'contacts'},{k:'by',label:'Quem conversou',type:'select',opts:S.users},{k:'iniciou',label:'Quem iniciou a conversa',type:'select',opts:iniOpts(base.contactId)},{k:'frente',label:'Frente',type:'select',opts:frOpts()},{k:'date',label:'Data',type:'date'},{k:'type',label:'Canal',type:'select',src:'taskTypes'},{k:'result',label:'Resultado',type:'select',opts:['Concluído','Atendeu','Não atendeu','Respondido','Enviado','Pendente']},{k:'purpose',label:'Propósito',type:'select',src:'purposes'},{k:'campaignId',label:'Campanha',type:'select',src:'campaigns'},{k:'desc',label:'O que aconteceu: o que falei, como falei, histórias (pode colar a conversa do WhatsApp)',type:'textarea',rows:6},{k:'mk',label:'Depois de salvar',type:'mk'}],
+  extra:'<div class="sml mut" style="margin-top:6px">Com as duas marcadas, a tarefa vem primeiro e o pedido de oração em seguida. Sem marcar, só fecha.</div>',
+  save:v=>{const mk=v.mkTask,mp=v.mkPray;delete v.mkTask;delete v.mkPray;const _f=$('#frm'),_p=!!(_f&&_f.elements['f_mPres']&&_f.elements['f_mPres'].checked);v.modo=_p?'presencial':'online';v.presencial=_p;hClean(h,v);if(h)Object.assign(h,v);else S.history.push(Object.assign({id:uid()},v));commit();
+   if(mk)setTimeout(()=>taskForm(null,{contactId:v.contactId,type:v.type,purpose:v.purpose,...(v.frente?{frente:v.frente}:{}),...(mp?{__pray:prFromH(v)}:{})}),0);
+   else if(mp)setTimeout(()=>prForm(null,prFromH(v)),0)},
   del:h?()=>{S.history=S.history.filter(x=>x.id!==id);commit()}:null});
  const fr=$('#frm');if(fr)['mOnline','mPres'].forEach(k=>{const e=fr.elements['f_'+k];if(e)e.onchange=()=>{if(e.checked){const o=fr.elements['f_'+(k==='mOnline'?'mPres':'mOnline')];if(o)o.checked=false}}})}
+
+/* ---------- 4.7 · histórico: criar tarefa e/ou pedido de oração ao salvar ---------- */
+FT.mk=()=>`<div class="fld full"><label>Depois de salvar</label><div class="row" style="gap:10px 22px"><label class="chk"><input type="checkbox" name="f_mkTask"> Criar tarefa</label><label class="chk"><input type="checkbox" name="f_mkPray"> Criar pedido de oração</label></div></div>`;
+FRD.mk=f=>({__m:1,mkTask:f.elements.f_mkTask.checked,mkPray:f.elements.f_mkPray.checked});
+/* uma conversa inteira colada não serve de pedido: nesse caso o texto fica em branco */
+const prFromH=v=>({contactId:v.contactId||'',title:v.title||'',text:parseChat(v.desc)?'':v.desc||''});
+/* depois da tarefa: pergunta se aproveita as informações dela */
+function prAskTask(v,h){
+ const d=$('#dlg'),go=p=>{closeD();prForm(null,p)},c=v.contactId||h.contactId;
+ d.innerHTML=`<div class="ov" data-a="closeD"></div><div class="sheet"><div class="sh-h"><b>Pedido de oração</b></div><p>Tarefa salva. Usar a mesma informação da tarefa no pedido de oração? Você pode editar tudo antes de salvar.</p><div class="stack" style="margin:10px 0"><button type="button" class="btn" id="prSim">Sim, usar a da tarefa</button><button type="button" class="btn soft" id="prNao">Não, começar em branco</button></div><div class="sh-f"><span class="sp"></span><button type="button" class="btn ghost" data-a="closeD">Não criar pedido</button></div></div>`;d.classList.add('on');
+ $('#prSim').onclick=()=>go({contactId:c,title:(v.title||'').trim()||txPlain(v.desc||'').split('\n')[0].trim().slice(0,80),text:v.desc||''});
+ $('#prNao').onclick=()=>go({contactId:c})}
 
 /* ---------- tarefas: nome clicável e abrir o conteúdo ---------- */
 function taskDetail(t){return `<div class="texp"><div class="kv"><div><small>Data</small>${fd(t.date)} ${esc(t.time||'')}</div><div><small>Responsável</small>${esc(t.resp||'—')}</div><div><small>Propósito</small>${esc(t.purpose||'—')}</div><div><small>Repete</small>${esc(tkRep(t)||'—')}</div><div><small>Frente</small>${esc(frOf(t).name)}</div><div><small>Canal</small>${esc(t.type||'—')}</div></div>${tkBody(t)}${t.doneDate?`<div class="sml mut" style="margin-top:6px">Feito em ${fd(t.doneDate)} ${esc(t.doneTime||'')}</div>`:''}<div class="row" style="margin-top:8px">${btn('editTask','Editar','data-id="'+t.id+'"','soft sm')}${t.done?'':btn('taskDone','Concluído','data-id="'+t.id+'"','soft sm')}</div></div>`}
@@ -3795,11 +3811,14 @@ const hojeD=()=>iso(new Date());
 const prSoc=p=>{const ch=p.socId&&chById(p.contactId);return ch?(ch.societies||[]).find(s=>s.id===p.socId):null};
 const prOwn=p=>{const s=prSoc(p);return (s?s.name+' · ':'')+(p.contactId?nameOf(p.contactId):'Sem dono')};
 /* urgente com data aparece todos os dias até lá; os outros com data aparecem no próprio dia */
-const prHot=(p,d)=>p.st!=='respondido'&&!!p.date&&(p.date===d||(p.grau==='Urgente'&&p.date>=d));
-const prSort=(a,b)=>{const t=hojeD(),k=p=>(prHot(p,t)?(p.date===t?0:1):p.date&&p.date>t?2:3);return k(a)-k(b)||(k(a)<3?a.date.localeCompare(b.date):0)||PR_G.indexOf(a.grau)-PR_G.indexOf(b.grau)||String(b.req||'').localeCompare(String(a.req||''))};
+/* 4.7 · frequência do pedido (p.fq, em dias; vazio = rodízio normal): entra no dia quando já passou esse tempo desde a última oração por ele */
+const PR_FQ=[['1','Todos os dias'],['7','Toda semana'],['15','A cada 15 dias'],['30','Todo mês']],prFqN=p=>(PR_FQ.find(x=>x[0]===String(p.fq||''))||[])[1]||'';
+const prFqDue=(p,d)=>{const n=+p.fq||0;if(!n)return false;const s=prStats().rq[p.id];return !s||!s.size||dDiff([...s].sort().pop(),d)>=n};
+const prHot=(p,d)=>p.st!=='respondido'&&((!!p.date&&(p.date===d||(p.grau==='Urgente'&&p.date>=d)))||prFqDue(p,d));
+const prSort=(a,b)=>{const t=hojeD(),k=p=>(prHot(p,t)?(p.date===t?0:1):p.date&&p.date>t?2:3);return k(a)-k(b)||(k(a)<3?String(a.date||'9').localeCompare(String(b.date||'9')):0)||PR_G.indexOf(a.grau)-PR_G.indexOf(b.grau)||String(b.req||'').localeCompare(String(a.req||''))};
 const prWhen=p=>{if(!p.date)return '';const n=dDiff(hojeD(),p.date);return n===0?'é hoje':n===1?'amanhã':n>1?'em '+n+' dias':n===-1?'foi ontem':'foi há '+(-n)+' dias'};
 function prRow(p,own){const t=hojeD(),open=U.pro&&U.pro[p.id],an=p.st==='respondido',hj=!an&&p.date===t;
- return `<div class="prr${hj?' hj':''}${an?' an':''}"><div class="prh" data-a="prExp" data-id="${esc(p.id)}"><div class="grow"><b>${esc(p.title||'Pedido')}</b><span class="mut sml">${own?esc(prOwn(p)):(prSoc(p)?esc(prSoc(p).name):'')}${p.who?(own||prSoc(p)?' · ':'')+'por '+esc(p.who):''}</span></div><div class="prc">${p.date?`<span class="chip" style="--c:${hj?'var(--rose)':'var(--peach)'}">${fdm(p.date)}${p.time?' '+esc(p.time):''}${an?'':' · '+prWhen(p)}</span>`:''}${an?chip('Respondido'+(p.ans?' em '+fd(p.ans):''),'var(--mint)'):chip(p.grau||'Importante',PR_C[p.grau]||'var(--sun)')}</div></div>
+ return `<div class="prr${hj?' hj':''}${an?' an':''}"><div class="prh" data-a="prExp" data-id="${esc(p.id)}"><div class="grow"><b>${esc(p.title||'Pedido')}</b><span class="mut sml">${own?esc(prOwn(p)):(prSoc(p)?esc(prSoc(p).name):'')}${p.who?(own||prSoc(p)?' · ':'')+'por '+esc(p.who):''}</span></div><div class="prc">${p.date?`<span class="chip" style="--c:${hj?'var(--rose)':'var(--peach)'}">${fdm(p.date)}${p.time?' '+esc(p.time):''}${an?'':' · '+prWhen(p)}</span>`:''}${!an&&prFqN(p)?chip(prFqN(p),'var(--sky)'):''}${an?chip('Respondido'+(p.ans?' em '+fd(p.ans):''),'var(--mint)'):chip(p.grau||'Importante',PR_C[p.grau]||'var(--sun)')}</div></div>
  ${open?`<div class="prb">${p.text?txBlock(p.text,'sml'):'<div class="mut sml">Sem detalhes.</div>'}${(p.upd||[]).map(u=>`<div class="pru"><small class="mut">Atualização de ${fd(u.d)}</small>${txBlock(u.t,'sml')}</div>`).join('')}${an&&p.ansT?`<div class="pru"><small class="mut">Como Deus respondeu</small>${txBlock(p.ansT,'sml')}</div>`:''}<div class="sml mut" style="margin:6px 0">${p.req?'Pedido em '+fd(p.req)+'. ':''}${(()=>{const n=prStats().rq[p.id];return n?'Oramos por ele em '+n.size+' dia(s).':'Ainda não oramos por ele.'})()}</div>
   <div class="row">${btn('prEdit',ic('edit')+' Editar','data-id="'+esc(p.id)+'"','soft sm')}${an?btn('prReopen','Reabrir','data-id="'+esc(p.id)+'"','ghost sm'):btn('prAns',ic('check')+' Respondido','data-id="'+esc(p.id)+'"','soft sm')+btn('prUpd','+ Atualização','data-id="'+esc(p.id)+'"','ghost sm')}</div></div>`:''}</div>`}
 function tOracao(c){
@@ -3817,7 +3836,7 @@ function prForm(id,preset={}){
  const p=id?prL().find(x=>x.id===id):null,base=p?Object.assign({},p):Object.assign({grau:'Importante',req:hojeD()},preset);
  const socs=cid=>{const ch=cid&&chById(cid);return ch?(ch.societies||[]).map(s=>({v:s.id,l:s.name})):[]};
  openForm({title:p?'Editar pedido de oração':'Novo pedido de oração',vals:base,
-  defs:[{k:'title',label:'Pedido em poucas palavras',type:'text',full:1},{k:'contactId',label:'De quem é o pedido (pessoa ou igreja)',type:'select',src:'contacts'},{k:'socId',label:'Sociedade (vazio = a própria igreja)',type:'select',opts:socs(base.contactId)},{k:'who',label:'Por quem orar, se for outra pessoa (ex.: mãe dele)',type:'text'},{k:'grau',label:'Grau',type:'select',opts:PR_G},{k:'date',label:'Data do acontecimento (cirurgia, prova, entrevista)',type:'date'},{k:'time',label:'Hora (opcional)',type:'time'},{k:'req',label:'Data do pedido',type:'date'},{k:'text',label:'Detalhes',type:'textarea',full:1,rows:5}],
+  defs:[{k:'title',label:'Pedido em poucas palavras',type:'text',full:1},{k:'contactId',label:'De quem é o pedido (pessoa ou igreja)',type:'select',src:'contacts'},{k:'socId',label:'Sociedade (vazio = a própria igreja)',type:'select',opts:socs(base.contactId)},{k:'who',label:'Por quem orar, se for outra pessoa (ex.: mãe dele)',type:'text'},{k:'grau',label:'Grau',type:'select',opts:PR_G},{k:'fq',label:'Frequência de oração (vazio = rodízio normal)',type:'select',opts:PR_FQ.map(x=>({v:x[0],l:x[1]}))},{k:'date',label:'Data do acontecimento (cirurgia, prova, entrevista)',type:'date'},{k:'time',label:'Hora (opcional)',type:'time'},{k:'req',label:'Data do pedido',type:'date'},{k:'text',label:'Detalhes',type:'textarea',full:1,rows:5}],
   extra:'<div class="note" id="prAv" style="margin-top:8px;display:none"></div>'+alEd(p?(p.al||[]):(preset.al||[{m:0}]))+'<div class="sml mut" style="margin-top:4px">Os avisos só valem para pedidos com data. Sem hora marcada, o aviso conta a partir das 8h.</div>',
   save:()=>{},del:p?()=>{S.prayers=prL().filter(x=>x.id!==id);commit()}:null});
  const f=$('#frm'),cs=f.elements['f_contactId'],ss=f.elements['f_socId'],sw=ss.closest('.fld');
@@ -3825,7 +3844,7 @@ function prForm(id,preset={}){
  const vv=base.socId||'';soc();if(vv)ss.value=vv;cs.addEventListener('change',soc);
  const say=t=>{const a=$('#prAv');a.textContent=t;a.style.display='';a.scrollIntoView({block:'nearest'})};
  f.onsubmit=e=>{e.preventDefault();const g=k=>f.elements['f_'+k].value;
-  const v={title:g('title').trim(),contactId:g('contactId'),socId:sw.style.display==='none'?'':g('socId'),who:g('who').trim(),grau:g('grau')||'Importante',date:g('date'),time:g('time'),req:g('req')||hojeD(),text:g('text')};
+  const v={title:g('title').trim(),contactId:g('contactId'),socId:sw.style.display==='none'?'':g('socId'),who:g('who').trim(),grau:g('grau')||'Importante',fq:g('fq'),date:g('date'),time:g('time'),req:g('req')||hojeD(),text:g('text')};
   if(!v.title){const t=txPlain(v.text).split('\n')[0].trim();if(!t){say('Escreva o pedido em poucas palavras.');f.elements['f_title'].focus();return}v.title=t.slice(0,80)}
   if(!v.contactId){say('Escolha de quem é o pedido.');cs.focus();return}
   if(v.grau==='Urgente'&&!v.date&&!f.dataset.okd){f.dataset.okd=1;say('Pedido urgente pede uma data. Preencha a data do acontecimento ou toque em Salvar de novo para guardar sem data.');f.elements['f_date'].focus();return}
@@ -3863,12 +3882,13 @@ function prPool(o){/* quem pode ser sorteado, com a situação de cada um no per
   /* razão entre o tempo sem oração e o intervalo ideal: 1 = está na hora */
   const ratio=gap===null?1.6:gap/(P/need);
   return{c,P,need,cnt,last,gap,ps,hot,ratio,today:last===t,tier:hot.length&&last!==t?0:last===t?3:cnt<need?1:2}})}
+const prNear=(x,t)=>Math.min(...x.hot.map(p=>p.date&&p.date>=t?dDiff(t,p.date):999));
 function prDraw(n,o={}){
  const st=prStats(),t=hojeD(),skip=new Set(o.skip||[]),L=prPool(o).filter(x=>!skip.has(x.c.id)).map(x=>Object.assign(x,{r:x.ratio*(.85+Math.random()*.3)}));
  L.sort((a,b)=>a.tier-b.tier||b.r-a.r);
  const hot=L.filter(x=>x.tier===0),rest=L.filter(x=>x.tier>0),pick=hot.concat(rest.slice(0,Math.max(0,n-hot.length)));
  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- const ord=pick.filter(x=>x.tier===0).sort((a,b)=>Math.min(...a.hot.map(p=>dDiff(t,p.date)))-Math.min(...b.hot.map(p=>dDiff(t,p.date)))).concat(sh(pick.filter(x=>x.tier>0)));
+ const ord=pick.filter(x=>x.tier===0).sort((a,b)=>prNear(a,t)-prNear(b,t)).concat(sh(pick.filter(x=>x.tier>0)));
  return ord.map(x=>{/* os do dia primeiro; os outros giram, começando pelos que há mais tempo não recebem oração */
   const lastR=p=>{const s=st.rq[p.id];return s?[...s].sort().pop():''},o2=x.ps.filter(p=>!x.hot.includes(p)).map(p=>({p,l:lastR(p),r:Math.random()})).sort((a,b)=>a.l.localeCompare(b.l)||PR_G.indexOf(a.p.grau)-PR_G.indexOf(b.p.grau)||a.r-b.r).map(y=>y.p);
   const ps=x.hot.concat(o2).slice(0,Math.max(3,x.hot.length));
@@ -3908,7 +3928,7 @@ function prSetup(){
  <div class="row propt"><label class="sml">Tempo por parceiro <select data-c="prpp">${[1,2,3,4,5,10].map(x=>`<option value="${x}"${x===prPP()?' selected':''}>${x} min</option>`).join('')}</select></label><label class="chk sml"><input type="checkbox" data-c="prsem"${o.semPed?' checked':''}> Incluir parceiros sem pedido registrado</label></div></div>
  ${U.prOnly?`<div class="note">Sorteio limitado aos ${U.prOnly.length} parceiros menos orados. ${btn('prOnlyX','Usar todos','','ghost sm')}</div>`:''}
  <div class="card"><h3>${ic('search')} Escolher quem entra no sorteio</h3>${prFilt()}</div>
- <div class="card"><h3>${ic('calendar')} Pedidos com data para hoje</h3>${hot.length?hot.flatMap(x=>x.hot).sort(prSort).map(p=>prRow(p,true)).join(''):empty('Nenhum pedido com data para hoje.')}</div></div>`}
+ <div class="card"><h3>${ic('calendar')} Pedidos para hoje</h3>${hot.length?hot.flatMap(x=>x.hot).sort(prSort).map(p=>prRow(p,true)).join(''):empty('Nenhum pedido com data ou frequência para hoje.')}</div></div>`}
 const prPP=()=>+devGet('prpp',3)||3,prQt=m=>Math.max(1,Math.round(m/prPP())),prO=()=>({semPed:devGet('prsem',true),only:U.prOnly||null});
 function prLiveV(s){
  const it=s.items.filter(i=>cById(i.c)),left=s.pl*60-prSecs(s),n=it.filter(i=>i.d).length;
@@ -3916,7 +3936,7 @@ function prLiveV(s){
  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Orar por</h3><span class="sml mut">${n} de ${it.length} marcados</span></div>
  ${it.map(i=>{const c=cById(i.c),ps=i.p.map(id=>(S.prayers||[]).find(p=>p.id===id)).filter(Boolean),ch=isCh(c)?null:chById(c.igrejaId);
   return `<div class="pri${i.d?' ok':''}"><button type="button" class="chkbox ${i.d?'on':''}" data-a="prTick" data-id="${esc(i.c)}" aria-label="Já orei por ${esc(nameOf(i.c))}">${i.d?ic('check'):''}</button><div class="grow"><div class="prn" data-a="prTick" data-id="${esc(i.c)}"><b>${esc(nameOf(i.c))}</b>${ch?`<span class="mut sml"> · ${esc(ch.name)}</span>`:''}</div>
-  ${ps.length?ps.map(p=>{const pl=txPlain(p.text).replace(/\s+/g,' ').trim(),op=U.pro&&U.pro['l'+p.id];return `<div class="prm">${prHot(p,hojeD())?chip(p.date===hojeD()?'Hoje':fdm(p.date),'var(--rose)'):''}<b>${esc(p.title)}</b>${prSoc(p)?` <span class="mut sml">(${esc(prSoc(p).name)})</span>`:''}${p.who?` <span class="mut sml">por ${esc(p.who)}</span>`:''}${pl?(op?txBlock(p.text,'sml'):`<div class="sml mut">${esc(pl.slice(0,140))}${pl.length>140?'…':''}</div>`):''}${pl.length>140||isRich(p.text)?`<button type="button" class="lnk sml" data-a="prExpL" data-id="${esc(p.id)}">${op?'Recolher':'Ler tudo'}</button>`:''}</div>`}).join(''):'<div class="sml mut">Sem pedido registrado. Ore pela vida, pela família e pelo ministério.</div>'}</div></div>`}).join('')}</div>
+  ${ps.length?ps.map(p=>{const pl=txPlain(p.text).replace(/\s+/g,' ').trim(),op=U.pro&&U.pro['l'+p.id];return `<div class="prm">${prHot(p,hojeD())?(p.date&&p.date>=hojeD()?chip(p.date===hojeD()?'Hoje':fdm(p.date),'var(--rose)'):chip(prFqN(p)||'Hoje','var(--sky)')):''}<b>${esc(p.title)}</b>${prSoc(p)?` <span class="mut sml">(${esc(prSoc(p).name)})</span>`:''}${p.who?` <span class="mut sml">por ${esc(p.who)}</span>`:''}${pl?(op?txBlock(p.text,'sml'):`<div class="sml mut">${esc(pl.slice(0,140))}${pl.length>140?'…':''}</div>`):''}${pl.length>140||isRich(p.text)?`<button type="button" class="lnk sml" data-a="prExpL" data-id="${esc(p.id)}">${op?'Recolher':'Ler tudo'}</button>`:''}</div>`}).join(''):'<div class="sml mut">Sem pedido registrado. Ore pela vida, pela família e pelo ministério.</div>'}</div></div>`}).join('')}</div>
  <button type="button" class="btn prgo" data-a="prFinish">${ic('check')} Finalizar tempo de oração</button><div class="row" style="justify-content:center">${btn('prCancel','Cancelar sem registrar','','ghost sm')}</div></div>`}
 function prPeds(){const all=prOpenL().filter(p=>{const c=cById(p.contactId);return c?prMatch(c,[p])&&prFmatch(p):!prAny()}).sort(prSort),t=hojeD(),g=[['Para hoje',all.filter(p=>prHot(p,t))],['Com data marcada',all.filter(p=>!prHot(p,t)&&p.date&&p.date>t)],['No rodízio',all.filter(p=>!prHot(p,t)&&!(p.date&&p.date>t))]];
  const an=(S.prayers||[]).filter(p=>p.st==='respondido'&&(c=>c?prMatch(c,[p])&&prFmatch(p):!prAny())(cById(p.contactId))).sort((a,b)=>String(b.ans||'').localeCompare(String(a.ans||'')));

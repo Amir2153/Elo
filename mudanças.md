@@ -4,7 +4,7 @@ Lista dos pedidos ainda não feitos. Só construir quando o dono do app mandar s
 
 Este repositório é público: escrever os pedidos sem nomes, valores ou outros dados reais.
 
-**Próxima versão: 4.7. Total pendente: 0**
+**Próxima versão: 4.8. Total pendente: 0**
 
 ## Pendentes
 

@@ -2,10 +2,25 @@
 
 Atualizado em 02/01/2027.
 
-- **Versão atual:** 4.6 (`elo-v41` em `sw.js`), de 02/01/2027. A anterior é a 4.5, do mesmo dia.
-- **Próxima versão:** 4.7, quando o dono do app pedir.
+- **Versão atual:** 4.7 (`elo-v42` em `sw.js`), de 02/01/2027. A anterior é a 4.6, do mesmo dia.
+- **Próxima versão:** 4.8, quando o dono do app pedir.
 
 ## Pronto
+Entregue na 4.7:
+1. **Salvar no Google Drive**, em Segurança e no aviso de backup. No celular, abre a lista de compartilhar: o aplicativo Drive pergunta a conta e a pasta. No computador, abre a janela de salvar, para escolher a pasta do Google Drive para computador, e confere o arquivo gravado. Cancelar não conta mais como backup feito.
+2. **Prazo sem senha** ("Pedir a senha de novo depois de"): conta da entrada e vale ao sair, voltar, trocar de app ou fechar tudo. Vencido durante o uso, espera uma pausa de até 5 minutos. "Bloquear" encerra na hora.
+3. **Biometria sem PRF:** no Android, a chave é criada no próprio aparelho, sem passar pelo Bitwarden. Se o aparelho não gerar chave (PRF), a biometria funciona mesmo assim, com proteção um pouco menor, avisada na tela.
+4. **Histórico:** caixas "Criar tarefa" e "Criar pedido de oração". Com as duas, a tarefa vem primeiro e o app pergunta se usa a informação dela no pedido.
+5. **Frequência no pedido de oração** (todos os dias, toda semana, 15 dias, todo mês; vazio = rodízio): o pedido entra em "Para hoje" e no sorteio quando passa esse tempo desde a última oração por ele.
+
+Detalhes para quem for mexer no código:
+- `sess` no IndexedDB guarda `{k: CryptoKey não exportável, t0, min}`. `bootMode` chama `Vault.resume`; qualquer falha cai na tela de senha. Com o app fechado, a sessão vencida só é apagada na próxima abertura.
+- `slots.bio.k` = biometria sem PRF; `slots.bio.ct` = com PRF (a de antes, que continua valendo).
+- O Chrome não compartilha `.elo`, por isso o nome `.elo.txt`. Envio direto pela API do Google exigiria um ID de cliente criado pelo dono do app no Google Cloud.
+- `p.fq` guarda a frequência, em dias. A 4.6 ignora o campo.
+
+Testes automáticos passaram no Chrome, em tamanho de computador e de celular, com dados fictícios e biometria simulada; os dados da 4.6 abrem sem mudança. Falta testar em celular real (biometria, aplicativo Drive) e no iPhone (Safari).
+
 Entregue na 4.6:
 1. **Botão "Subir foto"** ao lado de "Tirar foto" e "Colar foto", na guia Fotos e nos formulários de novo e de edição: pessoas, igrejas, contatos e igrejas do Campo. "Tirar foto" abre a câmera; "Subir foto" abre a galeria ou os arquivos do aparelho. A foto nova entra junto das que já existem.
 2. **Imagem que o aparelho não consegue abrir** agora mostra um aviso, em vez de não acontecer nada.
